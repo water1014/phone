@@ -780,7 +780,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                   ? Map<String, dynamic>.from(call['function'] as Map)
                   : <String, dynamic>{};
               final toolName = (function['name'] ?? '').toString();
-              final callId = (call['id'] ?? 'call_\${DateTime.now().microsecondsSinceEpoch}').toString();
+              final callId = (call['id'] ?? 'call_${DateTime.now().microsecondsSinceEpoch}').toString();
               Map<String, dynamic> arguments = {};
               try {
                 final rawArguments = function['arguments'];
@@ -805,7 +805,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                     text: current.text,
                     mine: false,
                     time: current.time,
-                    reasoning: '\${current.reasoning ?? ''}\${current.reasoning == null || current.reasoning!.isEmpty ? '' : '\n'}$status',
+                    reasoning: '${current.reasoning ?? ''}${current.reasoning == null || current.reasoning!.isEmpty ? '' : '\n'}$status',
                     isTyping: true,
                     inputTokens: plan.inputTokens ?? current.inputTokens,
                     outputTokens: plan.outputTokens ?? current.outputTokens,
@@ -828,7 +828,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                   );
                 } catch (error) {
                   succeeded = false;
-                  resultText = '工具执行失败：\${error.toString().replaceFirst('Exception: ', '')}';
+                  resultText = '工具执行失败：${error.toString().replaceFirst('Exception: ', '')}';
                 }
               }
               executedToolCalls++;
