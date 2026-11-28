@@ -13,6 +13,7 @@ class MemoryPage extends StatefulWidget {
 class _MemoryPageState extends State<MemoryPage> {
   static const _categories = ['全部', '待确认', '个人信息', '偏好习惯', '重要约定', '共同回忆', '重要记忆'];
   List<ChatMemoryRecord> _records = [];
+  final Map<String, List<ChatMemoryRelation>> _reviewRelations = {};
   String _category = '全部';
   String _query = '';
   bool _loading = true;
@@ -28,8 +29,17 @@ class _MemoryPageState extends State<MemoryPage> {
       await ChatMemoryStore.backfillFromArchive();
       final records = await ChatMemoryStore.load();
       if (!mounted) return;
+      final relations = <String, List<ChatMemoryRelation>>{};
+      for (final record in records) {
+        final hints = ChatMemoryStore.reviewRelations(record, records);
+        if (hints.isNotEmpty) relations[record.id] = hints;
+      }
+      if (!mounted) return;
       setState(() {
         _records = records;
+        _reviewRelations
+          ..clear()
+          ..addAll(relations);
         _loading = false;
       });
     } catch (_) {
@@ -246,6 +256,7 @@ class _MemoryPageState extends State<MemoryPage> {
                           separatorBuilder: (_, __) => const SizedBox(height: 10),
                           itemBuilder: (context, index) => _MemoryCard(
                             record: visible[index],
+                            relations: _reviewRelations[visible[index].id] ?? const [],
                             onEdit: () => _edit(visible[index]),
                             onLock: () => _toggleLock(visible[index]),
                             onDelete: () => _delete(visible[index]),
@@ -262,8 +273,9 @@ class _MemoryPageState extends State<MemoryPage> {
 }
 
 class _MemoryCard extends StatelessWidget {
-  const _MemoryCard({required this.record, required this.onEdit, required this.onLock, required this.onDelete, required this.onApprove, required this.onOpenSource});
+  const _MemoryCard({required this.record, required this.relations, required this.onEdit, required this.onLock, required this.onDelete, required this.onApprove, required this.onOpenSource});
   final ChatMemoryRecord record;
+  final List<ChatMemoryRelation> relations;
   final VoidCallback onEdit;
   final VoidCallback onLock;
   final VoidCallback onDelete;
@@ -319,6 +331,50 @@ class _MemoryCard extends StatelessWidget {
         ],
         const SizedBox(height: 4),
         Text(record.content, style: const TextStyle(fontSize: 14, height: 1.65, color: Color(0xFF292929))),
+        if (relations.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFFF9EF),
+              borderRadius: BorderRadius.circular(11),
+              border: Border.all(color: const Color(0xFFF0E5D2)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Row(children: [
+                  Icon(Icons.fact_check_outlined, size: 14, color: Color(0xFF987344)),
+                  SizedBox(width: 6),
+                  Text('记忆核对提示', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF80643F))),
+                ]),
+                const SizedBox(height: 5),
+                ...relations.map((relation) => Padding(
+                  padding: const EdgeInsets.only(top: 5),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        relation.kind == 'conflict' ? '可能与已有记忆矛盾' : '可能与已有记忆重复',
+                        style: const TextStyle(fontSize: 10, color: Color(0xFF8A6C45), fontWeight: FontWeight.w600),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        relation.record.content,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 11, height: 1.4, color: Color(0xFF756B5D)),
+                      ),
+                    ],
+                  ),
+                )),
+                const SizedBox(height: 5),
+                const Text('仅供你核对，不会自动合并、覆盖或删除任何记忆。', style: TextStyle(fontSize: 10, color: Color(0xFF9A8B77))),
+              ],
+            ),
+          ),
+        ],
         if (record.sourceText.isNotEmpty) ...[
           const SizedBox(height: 11),
           Container(
