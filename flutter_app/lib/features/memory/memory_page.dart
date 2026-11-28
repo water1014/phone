@@ -287,7 +287,7 @@ class _MemoryPageState extends State<MemoryPage> {
                         SizedBox(height: 4),
                         Text('一起记住的事', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w600, color: Color(0xFF171717))),
                       ])),
-                      Text('${_records.length.toString().padLeft(2, '0')}', style: const TextStyle(fontSize: 27, fontWeight: FontWeight.w300, color: Color(0xFF333333))),
+                      Text(_records.length.toString().padLeft(2, '0'), style: const TextStyle(fontSize: 27, fontWeight: FontWeight.w300, color: Color(0xFF333333))),
                     ]),
                     const SizedBox(height: 14),
                     const Text('把重要的片段留在这里。聊天原文会一直完整保存，这本记忆册只收藏值得反复想起的事。', style: TextStyle(fontSize: 11, height: 1.7, color: Color(0xFF858585))),
