@@ -15,8 +15,8 @@ class McpToolRuntime {
     final settings = await McpStore.loadToolSettings();
     for (final server in servers.where((item) => item.enabled)) {
       for (final tool in server.tools) {
-        final remoteName = 'mcp_\${server.id}__\${tool['name']}';
-        if (settings['remote:\${server.id}:\${tool['name']}'] != true) continue;
+        final remoteName = 'mcp_${server.id}__${tool['name']}';
+        if (settings['remote:${server.id}:${tool['name']}'] != true) continue;
         final schema = tool['inputSchema'] is Map
             ? Map<String, dynamic>.from(tool['inputSchema'] as Map)
             : <String, dynamic>{'type': 'object', 'properties': <String, dynamic>{}};
@@ -24,7 +24,7 @@ class McpToolRuntime {
           'type': 'function',
           'function': {
             'name': remoteName,
-            'description': '[\${server.name}] \${tool['description'] ?? tool['name']}',
+            'description': '[${server.name}] ${tool['description'] ?? tool['name']}',
             'parameters': schema,
           },
         });
@@ -44,11 +44,11 @@ class McpToolRuntime {
     if (definitionMatches.isEmpty) {
       final servers = await McpStore.loadServers();
       for (final server in servers.where((item) => item.enabled)) {
-        final prefix = 'mcp_\${server.id}__';
+        final prefix = 'mcp_${server.id}__';
         if (!name.startsWith(prefix)) continue;
         final remoteName = name.substring(prefix.length);
         final ask = await McpStore.confirmWrites();
-        if (ask && !await approve('调用远程 MCP 工具', '「\${server.name}」将执行工具 $remoteName。远程工具可能读取或修改服务端数据，请确认是否继续。')) {
+        if (ask && !await approve('调用远程 MCP 工具', '「${server.name}」将执行工具 $remoteName。远程工具可能读取或修改服务端数据，请确认是否继续。')) {
           return '用户取消了这次工具调用。';
         }
         return McpStore.callRemoteTool(server, remoteName, arguments);
@@ -58,7 +58,7 @@ class McpToolRuntime {
 
     final definition = definitionMatches.first;
     if (definition.write && await McpStore.confirmWrites()) {
-      final approved = await approve(definition.title, '宋祁希望使用「\${definition.title}」。\n参数：\${jsonEncode(arguments)}\n是否允许执行？');
+      final approved = await approve(definition.title, '宋祁希望使用「${definition.title}」。\n参数：${jsonEncode(arguments)}\n是否允许执行？');
       if (!approved) return '用户取消了这次写入操作，没有修改任何数据。';
     }
 
@@ -139,7 +139,7 @@ class McpToolRuntime {
           if (decoded is List) entries.addAll(decoded);
         }
         entries.insert(0, {
-          'id': 'diary_\${now.microsecondsSinceEpoch}',
+          'id': 'diary_${now.microsecondsSinceEpoch}',
           'type': type,
           'owner': 'ta',
           'title': title,
