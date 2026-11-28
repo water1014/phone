@@ -10,6 +10,7 @@ import '../features/music/music_page.dart';
 import '../features/diary/diary_page.dart';
 import '../features/workspace/workspace_page.dart';
 import '../features/memory/memory_page.dart';
+import '../features/mcp/mcp_page.dart';
 import 'theme/app_theme.dart';
 
 class XiaowoApp extends StatelessWidget {
@@ -23,6 +24,7 @@ class XiaowoApp extends StatelessWidget {
       GoRoute(path: '/workspace', builder: (context, state) => const WorkspacePage()),
       GoRoute(path: '/memory', builder: (context, state) => const MemoryPage()),
       GoRoute(path: '/stickers', builder: (context, state) => const StickerPage()),
+      GoRoute(path: '/mcp', builder: (context, state) => const McpPage()),
       GoRoute(
         path: '/chat',
         builder: (context, state) {
