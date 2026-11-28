@@ -68,10 +68,10 @@ class _StickerPageState extends State<StickerPage> {
     final category = await _askCategory();
     if (category == null || !mounted) return;
     final appDir = await getApplicationDocumentsDirectory();
-    final dir = Directory(appDir.path + '/chat_stickers');
+    final dir = Directory('${appDir.path}/chat_stickers');
     if (!await dir.exists()) await dir.create(recursive: true);
     final ext = picked.path.contains('.') ? picked.path.split('.').last : 'jpg';
-    final target = File(dir.path + '/sticker_' + DateTime.now().microsecondsSinceEpoch.toString() + '.' + ext);
+    final target = File('${dir.path}/sticker_${DateTime.now().microsecondsSinceEpoch}.$ext');
     await File(picked.path).copy(target.path);
     setState(() { _items.add({'source': target.path, 'category': category, 'type': 'file'}); _category = category; });
     await _save();
@@ -120,7 +120,7 @@ class _StickerPageState extends State<StickerPage> {
     } else if (action == 'delete') {
       final yes = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
         title: const Text('删除这个分类？'),
-        content: Text('「' + category + '」中的表情包会保留，并移动到「常用」。'),
+        content: Text('「$category」中的表情包会保留，并移动到「常用」。'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('取消')),
           FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('删除')),
@@ -172,7 +172,7 @@ class _StickerPageState extends State<StickerPage> {
           const SizedBox(height: 8),
           const Text('把喜欢的表情收在这里', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w600)),
           const SizedBox(height: 5),
-          Text(_items.length.toString() + ' 张收藏 · 聊天输入框中也可以直接发送', style: const TextStyle(color: Color(0xFFBEBEBE), fontSize: 11)),
+          Text('${_items.length} 张收藏 · 聊天输入框中也可以直接发送', style: const TextStyle(color: Color(0xFFBEBEBE), fontSize: 11)),
         ]),
       )),
       Padding(padding: const EdgeInsets.fromLTRB(18, 0, 18, 12), child: Row(children: [
