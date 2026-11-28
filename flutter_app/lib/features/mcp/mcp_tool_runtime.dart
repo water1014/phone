@@ -138,6 +138,12 @@ class McpToolRuntime {
         );
       case 'list_music_queue':
         return MusicPage.readQueueForTool();
+      case 'pause_music':
+        return MusicPage.pauseForTool();
+      case 'resume_music':
+        return MusicPage.resumeForTool();
+      case 'next_music':
+        return MusicPage.nextForTool();
       case 'search_workspace_files':
         final root = await getApplicationDocumentsDirectory();
         final directory = Directory('${root.path}/chat_generated');
