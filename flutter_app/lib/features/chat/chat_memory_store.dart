@@ -78,6 +78,15 @@ class ChatMemoryRecord {
   }
 }
 
+class ChatMemoryRelation {
+  const ChatMemoryRelation({required this.kind, required this.record, required this.score});
+
+  /// "duplicate" or "conflict". These are review hints, never automatic actions.
+  final String kind;
+  final ChatMemoryRecord record;
+  final double score;
+}
+
 class ChatHistoryMatch {
   const ChatHistoryMatch({
     required this.conversationTitle,
@@ -149,6 +158,81 @@ abstract final class ChatMemoryStore {
     if (RegExp(r'(约定|第一次|纪念|重要|那天|回忆)').hasMatch(text)) return '共同回忆';
     if (RegExp(r'(以后|记住|不要|别)').hasMatch(text)) return '重要约定';
     return '重要记忆';
+  }
+
+  static String _reviewComparableText(String text) {
+    return text.toLowerCase()
+        .replaceAll(RegExp(r'(不喜欢|不想|不希望|不习惯|不要|不能|不可以|不接受|喜欢|想|希望|习惯|要|可以|接受)'), '')
+        .replaceAll(RegExp(r'[\\s，。！？、；：,.!?;:（）()《》“”"\x27]'), '');
+  }
+
+  static Set<String> _reviewBigrams(String text) {
+    final value = _reviewComparableText(text);
+    final terms = <String>{};
+    if (value.length == 1) return {value};
+    for (var i = 0; i + 1 < value.length; i++) {
+      terms.add(value.substring(i, i + 2));
+    }
+    return terms;
+  }
+
+  static int? _reviewPolarity(String text) {
+    final value = text.toLowerCase();
+    final negative = RegExp(r'(不喜欢|不想|不希望|不习惯|不要|不能|不可以|不接受)').hasMatch(value);
+    final positive = RegExp(r'(喜欢|想|希望|习惯|要|可以|接受)').hasMatch(value);
+    if (negative == positive) return null;
+    return negative ? -1 : 1;
+  }
+
+  /// Finds possible duplicates and contradictions for human review.
+  /// No record is merged, overwritten, approved, or deleted here.
+  static List<ChatMemoryRelation> reviewRelations(
+    ChatMemoryRecord candidate,
+    List<ChatMemoryRecord> allRecords, {
+    int limit = 3,
+  }) {
+    final candidateText = candidate.content.trim();
+    if (candidateText.isEmpty) return const [];
+    final candidateTerms = _reviewBigrams(candidateText);
+    if (candidateTerms.isEmpty) return const [];
+    final candidatePolarity = _reviewPolarity(candidateText);
+    final relations = <ChatMemoryRelation>[];
+    for (final existing in allRecords) {
+      if (existing.id == candidate.id || existing.pending) continue;
+      if (existing.category != candidate.category &&
+          existing.content.trim() != candidateText) continue;
+      final existingText = existing.content.trim();
+      final existingTerms = _reviewBigrams(existingText);
+      if (existingTerms.isEmpty) continue;
+      final intersection = candidateTerms.intersection(existingTerms).length;
+      final score = (2 * intersection) / (candidateTerms.length + existingTerms.length);
+      final exact = _reviewComparableText(candidateText) ==
+          _reviewComparableText(existingText);
+      final existingPolarity = _reviewPolarity(existingText);
+      if (exact || score >= 0.76) {
+        relations.add(ChatMemoryRelation(
+          kind: 'duplicate',
+          record: existing,
+          score: exact ? 1 : score,
+        ));
+      } else if (candidatePolarity != null &&
+          existingPolarity != null &&
+          candidatePolarity != existingPolarity &&
+          score >= 0.42) {
+        relations.add(ChatMemoryRelation(
+          kind: 'conflict',
+          record: existing,
+          score: score,
+        ));
+      }
+    }
+    relations.sort((a, b) {
+      final kindOrder = (a.kind == 'conflict' ? 0 : 1).compareTo(
+        b.kind == 'conflict' ? 0 : 1,
+      );
+      return kindOrder != 0 ? kindOrder : b.score.compareTo(a.score);
+    });
+    return relations.take(limit).toList();
   }
 
   static const _backfillKey = 'chat.longTermMemories.backfilled.v1';
