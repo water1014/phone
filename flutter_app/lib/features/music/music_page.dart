@@ -429,7 +429,7 @@ class _MusicPageState extends State<MusicPage> {
   }
 
   static Future<String> resumeForTool() async {
-    if (_audio.audioSource == null) return '当前没有可继续播放的歌曲。';
+    if (_backgroundCurrentId <= 0 && _backgroundQueue.isEmpty) return '当前没有可继续播放的歌曲。';
     unawaited(_audio.play().catchError((Object error) {
       unawaited(_recordBackgroundError(error));
     }));
