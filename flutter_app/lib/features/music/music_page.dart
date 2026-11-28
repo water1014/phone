@@ -18,6 +18,12 @@ const _paper = Color(0xFFFAFAFA);
 
 class MusicPage extends StatefulWidget {
   const MusicPage({super.key});
+
+  static Future<String> searchSongsForTool(String query, {int limit = 8}) =>
+      _MusicPageState.searchSongsForTool(query, limit: limit);
+  static Future<String> playSongForTool(String query, {int index = 1}) =>
+      _MusicPageState.playSongForTool(query, index: index);
+  static Future<String> readQueueForTool() => _MusicPageState.readQueueForTool();
   @override
   State<MusicPage> createState() => _MusicPageState();
 }
@@ -393,6 +399,94 @@ class _MusicPageState extends State<MusicPage> {
 
   int _playRequest = 0;
   VoidCallback? _playerRefresh;
+
+  static Future<String> searchSongsForTool(String query, {int limit = 8}) async {
+    final keyword = query.trim();
+    if (keyword.isEmpty) throw Exception('请先提供歌曲名或歌手');
+    final cookie = _backgroundCookie.isNotEmpty
+        ? _backgroundCookie
+        : await _secure.read(key: _cookieKey) ?? '';
+    _backgroundCookie = cookie;
+    final songs = await _backgroundApi.search('', keyword, cookie: cookie);
+    final rows = songs.take(limit.clamp(1, 10)).map((song) => {
+      'id': song.id,
+      'name': song.name,
+      'artist': song.artist,
+      'album': song.album,
+      'durationMs': song.durationMs,
+      'cover': song.cover,
+    }).toList();
+    return jsonEncode(rows);
+  }
+
+  static Future<String> readQueueForTool() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (_backgroundQueue.isEmpty) {
+      _backgroundQueue = _decodeQueue(prefs.getString(_queueKey));
+      _backgroundCurrentId = prefs.getInt(_currentKey) ?? 0;
+    }
+    final current = _backgroundQueue.where((song) => song.id == _backgroundCurrentId);
+    return jsonEncode({
+      'current': current.isEmpty ? null : {
+        'id': current.first.id,
+        'name': current.first.name,
+        'artist': current.first.artist,
+      },
+      'queue': _backgroundQueue.map((song) => {
+        'id': song.id,
+        'name': song.name,
+        'artist': song.artist,
+        'album': song.album,
+      }).toList(),
+      'isPlaying': _audio.playing,
+    });
+  }
+
+  static Future<String> playSongForTool(String query, {int index = 1}) async {
+    final keyword = query.trim();
+    if (keyword.isEmpty) throw Exception('请先提供歌曲名或歌手');
+    final cookie = _backgroundCookie.isNotEmpty
+        ? _backgroundCookie
+        : await _secure.read(key: _cookieKey) ?? '';
+    _backgroundCookie = cookie;
+    final songs = await _backgroundApi.search('', keyword, cookie: cookie);
+    if (songs.isEmpty) throw Exception('没有找到匹配的歌曲');
+    final selectedIndex = (index - 1).clamp(0, songs.length - 1);
+    final song = songs[selectedIndex];
+    final url = await _backgroundApi.songUrl('', song.id, cookie: cookie);
+    await _audio.setAudioSource(AudioSource.uri(
+      Uri.parse(url),
+      tag: MediaItem(
+        id: song.id.toString(),
+        title: song.name,
+        artist: song.artist,
+        artUri: song.cover.isEmpty ? null : Uri.tryParse(song.cover),
+      ),
+    ));
+    _backgroundQueue = List<MusicSong>.unmodifiable(songs);
+    _backgroundCurrentId = song.id;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_queueKey, jsonEncode(_encodeQueue(_backgroundQueue)));
+    await prefs.setInt(_currentKey, song.id);
+    await _clearBackgroundError();
+    await _audio.play();
+    final page = _activePage;
+    if (page != null && page.mounted) {
+      page.setState(() {
+        page._queue = List<MusicSong>.from(_backgroundQueue);
+        page._current = song;
+        page._busy = false;
+        page._lyrics = [];
+      });
+      page._playerRefresh?.call();
+      unawaited(_backgroundApi.lyric('', song.id, cookie: cookie).then((response) {
+        if (!page.mounted || page._current?.id != song.id) return;
+        page.setState(() => page._lyrics = page._parseLyrics(MusicApiClient.lyricText(response) ?? ''));
+        page._playerRefresh?.call();
+      }).catchError((_) {}));
+    }
+    return '已开始播放《\${song.name}》，歌手：\${song.artist}。';
+  }
 
   Future<void> _play(MusicSong song, {List<MusicSong>? source}) async {
     if (!mounted) return;
