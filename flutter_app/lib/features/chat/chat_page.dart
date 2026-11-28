@@ -307,7 +307,11 @@ class _HeaderAction extends StatelessWidget {
 }
 
 class ChatPage extends StatefulWidget {
-  const ChatPage({super.key});
+  const ChatPage({super.key, this.initialConversationId, this.initialMessageText, this.initialMessageTime});
+
+  final String? initialConversationId;
+  final String? initialMessageText;
+  final DateTime? initialMessageTime;
   @override
   State<ChatPage> createState() => _ChatPageState();
 }
@@ -385,6 +389,13 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
   }
 
   Future<void> _loadChat() async {
+    final requestedId = widget.initialConversationId;
+    if (requestedId != null && requestedId.isNotEmpty) {
+      final conversations = await ChatConversationStore.loadConversations();
+      if (conversations.any((item) => item.id == requestedId)) {
+        await ChatConversationStore.switchTo(requestedId);
+      }
+    }
     final active = await ChatConversationStore.ensureActive();
     final saved = await ChatConversationStore.loadMessages(active.id);
     final apiConfig = await ChatApiConfigStore.load();
@@ -424,6 +435,17 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
           replyLayoutOverride: message.replyLayoutOverride,
         )));
       _loadingHistory = false;
+      final sourceText = widget.initialMessageText?.trim() ?? '';
+      if (sourceText.isNotEmpty) {
+        final locator = sourceText.length > 36 ? sourceText.substring(0, 36) : sourceText;
+        _searching = true;
+        _query = locator.toLowerCase();
+        _search.text = locator;
+        final sourceTime = widget.initialMessageTime;
+        _selectedDay = sourceTime == null
+            ? null
+            : DateTime(sourceTime.year, sourceTime.month, sourceTime.day);
+      }
     });
     _scrollToLatest(immediate: true);
     for (final delay in [100, 260]) {
