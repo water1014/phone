@@ -354,62 +354,42 @@ class _MemoryPageState extends State<MemoryPage> {
             Expanded(child: ListView(
               padding: const EdgeInsets.fromLTRB(18, 8, 18, 110),
               children: [
-                Container(
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    border: Border.all(color: const Color(0xFFECECEC)),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  padding: const EdgeInsets.fromLTRB(16, 17, 16, 15),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Row(children: [
-                      Container(
-                        width: 38, height: 38,
-                        decoration: const BoxDecoration(color: Color(0xFFF1F1F1), shape: BoxShape.circle),
-                        child: const Icon(Icons.auto_stories_outlined, color: Color(0xFF222222), size: 19),
-                      ),
-                      const SizedBox(width: 11),
-                      const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text('OUR MEMORY BOOK', style: TextStyle(fontSize: 9, letterSpacing: 1.4, color: Color(0xFF999999), fontWeight: FontWeight.w600)),
-                        SizedBox(height: 4),
-                        Text('一起记住的事', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w600, color: Color(0xFF171717))),
-                      ])),
-                      Text(_records.length.toString().padLeft(2, '0'), style: const TextStyle(fontSize: 27, fontWeight: FontWeight.w300, color: Color(0xFF333333))),
-                    ]),
-                    const SizedBox(height: 14),
-                    const Text('把重要的片段留在这里。聊天原文会一直完整保存，这本记忆册只收藏值得反复想起的事。', style: TextStyle(fontSize: 11, height: 1.7, color: Color(0xFF858585))),
-                    const SizedBox(height: 14),
-                    Row(children: [
-                      _MemoryStat(value: '$confirmed', label: '已收录'),
-                      const SizedBox(width: 18),
-                      _MemoryStat(value: '$pending', label: '待确认'),
-                      const Spacer(),
-                      TextButton.icon(
-                        onPressed: _editMemorySettings,
-                        icon: const Icon(Icons.tune_rounded, size: 14),
-                        label: const Text('整理规则', style: TextStyle(fontSize: 11)),
-                        style: TextButton.styleFrom(foregroundColor: const Color(0xFF777777), visualDensity: VisualDensity.compact),
-                      ),
-                    ]),
-                    const SizedBox(height: 8),
-                    TextField(
-                      onChanged: (value) => setState(() => _query = value),
-                      decoration: InputDecoration(
-                        hintText: '搜索记忆或当时说过的话',
-                        hintStyle: const TextStyle(fontSize: 12, color: Color(0xFFAAAAAA)),
-                        prefixIcon: const Icon(Icons.search_rounded, size: 18, color: Color(0xFF888888)),
-                        isDense: true,
-                        filled: true,
-                        fillColor: const Color(0xFFF7F7F7),
-                        contentPadding: const EdgeInsets.symmetric(vertical: 11),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(9), borderSide: BorderSide.none),
-                      ),
+                _MemoryArchiveCover(
+                  total: _records.length,
+                  confirmed: confirmed,
+                  pending: pending,
+                  onRules: _editMemorySettings,
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  onChanged: (value) => setState(() => _query = value),
+                  decoration: InputDecoration(
+                    hintText: '寻找一段记忆，或搜索当时说过的话',
+                    hintStyle: const TextStyle(fontSize: 12, color: Color(0xFFAAAAAA)),
+                    prefixIcon: const Icon(Icons.search_rounded, size: 18, color: Color(0xFF777777)),
+                    isDense: true,
+                    filled: true,
+                    fillColor: Colors.white,
+                    contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(11),
+                      borderSide: const BorderSide(color: Color(0xFFEAEAEA)),
                     ),
-                  ]),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(11),
+                      borderSide: const BorderSide(color: Color(0xFFEAEAEA)),
+                    ),
+                  ),
                 ),
                 const SizedBox(height: 17),
                 Row(children: [
-                  const Text('记忆目录', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF222222))),
+                  const Text('记忆索引', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF222222))),
+                  const SizedBox(width: 7),
+                  const Text('INDEX', style: TextStyle(fontSize: 8, letterSpacing: 1.2, color: Color(0xFFAAAAAA))),
+                  const Spacer(),
+                  Text('${visible.length} 条记录', style: const TextStyle(fontSize: 10, color: Color(0xFF999999))),
+                ]),
+                const SizedBox(height: 10),, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF222222))),
                   const Spacer(),
                   Text('${visible.length} 条记录', style: const TextStyle(fontSize: 10, color: Color(0xFF999999))),
                 ]),
@@ -453,6 +433,172 @@ class _MemoryPageState extends State<MemoryPage> {
       ),
     );
   }
+}
+
+
+class _MemoryArchiveCover extends StatelessWidget {
+  const _MemoryArchiveCover({
+    required this.total,
+    required this.confirmed,
+    required this.pending,
+    required this.onRules,
+  });
+
+  final int total;
+  final int confirmed;
+  final int pending;
+  final VoidCallback onRules;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: double.infinity,
+    clipBehavior: Clip.antiAlias,
+    decoration: BoxDecoration(
+      color: const Color(0xFF202326),
+      borderRadius: BorderRadius.circular(16),
+      boxShadow: [
+        BoxShadow(
+          color: Colors.black.withValues(alpha: .09),
+          blurRadius: 22,
+          offset: const Offset(0, 9),
+        ),
+      ],
+    ),
+    child: Stack(children: [
+      const Positioned.fill(child: CustomPaint(painter: _ArchiveCoverPainter())),
+      Positioned(
+        right: 18,
+        top: 24,
+        child: Container(
+          width: 76,
+          height: 76,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: Colors.white.withValues(alpha: .14)),
+          ),
+          child: Center(
+            child: Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white.withValues(alpha: .22)),
+              ),
+              child: const Icon(Icons.auto_awesome_rounded, size: 20, color: Color(0xFFE8EAEB)),
+            ),
+          ),
+        ),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(19, 18, 19, 16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Container(
+              width: 6,
+              height: 6,
+              decoration: const BoxDecoration(color: Color(0xFFD8E0E2), shape: BoxShape.circle),
+            ),
+            const SizedBox(width: 7),
+            const Text(
+              'PERSONAL MEMORY ARCHIVE',
+              style: TextStyle(
+                fontSize: 8,
+                letterSpacing: 1.55,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFFB8C0C3),
+              ),
+            ),
+            const Spacer(),
+            Text(
+              'NO. 001',
+              style: TextStyle(
+                fontSize: 8,
+                letterSpacing: 1.1,
+                color: Colors.white.withValues(alpha: .45),
+              ),
+            ),
+          ]),
+          const SizedBox(height: 22),
+          const Text(
+            '一起记住的事',
+            style: TextStyle(
+              fontSize: 22,
+              height: 1.2,
+              letterSpacing: .5,
+              fontWeight: FontWeight.w500,
+              color: Color(0xFFF5F6F6),
+            ),
+          ),
+          const SizedBox(height: 7),
+          const SizedBox(
+            width: 235,
+            child: Text(
+              '重要的约定、熟悉的小习惯，和那些不想遗忘的共同片段。',
+              style: TextStyle(fontSize: 10, height: 1.65, color: Color(0xFFB4BABC)),
+            ),
+          ),
+          const SizedBox(height: 20),
+          Row(children: [
+            _ArchiveCount(value: total.toString().padLeft(2, '0'), label: '全部收藏'),
+            const SizedBox(width: 21),
+            _ArchiveCount(value: confirmed.toString().padLeft(2, '0'), label: '已确认'),
+            const SizedBox(width: 21),
+            _ArchiveCount(value: pending.toString().padLeft(2, '0'), label: '待整理'),
+            const Spacer(),
+            IconButton(
+              onPressed: onRules,
+              tooltip: '记忆整理规则',
+              visualDensity: VisualDensity.compact,
+              icon: const Icon(Icons.tune_rounded, size: 17, color: Color(0xFFD5DADB)),
+            ),
+          ]),
+        ]),
+      ),
+    ]),
+  );
+}
+
+class _ArchiveCount extends StatelessWidget {
+  const _ArchiveCount({required this.value, required this.label});
+  final String value;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(value, style: const TextStyle(fontSize: 18, height: 1.1, fontWeight: FontWeight.w300, color: Color(0xFFF5F6F6))),
+      const SizedBox(height: 4),
+      Text(label, style: const TextStyle(fontSize: 9, color: Color(0xFFADB6B9))),
+    ],
+  );
+}
+
+class _ArchiveCoverPainter extends CustomPainter {
+  const _ArchiveCoverPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final line = Paint()
+      ..color = const Color(0xFF697478).withValues(alpha: .20)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = .7;
+    for (var i = 0; i < 5; i++) {
+      final inset = 18.0 + i * 13;
+      canvas.drawArc(
+        Rect.fromLTWH(size.width - 126 + inset * .18, -55 + inset, 190, 190),
+        .2,
+        4.9,
+        false,
+        line,
+      );
+    }
+    final glow = Paint()..color = const Color(0xFF87979B).withValues(alpha: .08);
+    canvas.drawCircle(Offset(size.width - 20, size.height + 16), 118, glow);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 class _MemoryStat extends StatelessWidget {
