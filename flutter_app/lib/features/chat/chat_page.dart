@@ -2271,6 +2271,8 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
   }
 
   Future<void> _showStickerPicker() async {
+    await _loadStickers();
+    if (!mounted) return;
     var selectedCategory = '全部';
     await showModalBottomSheet<void>(
       context: context,
