@@ -249,8 +249,9 @@ abstract final class McpStore {
 
   static Future<bool> isToolEnabled(String name) async {
     final settings = await loadToolSettings();
-    final definition = xiaowoBuiltInTools.where((item) => item.name == name).firstOrNull;
-    return settings[name] ?? (definition?.defaultEnabled ?? false);
+    final matches = xiaowoBuiltInTools.where((item) => item.name == name);
+    final fallback = matches.isEmpty ? false : matches.first.defaultEnabled;
+    return settings[name] ?? fallback;
   }
 
   static Future<bool> confirmWrites() async {
