@@ -47,6 +47,10 @@ class McpToolRuntime {
         final prefix = 'mcp_${server.id}__';
         if (!name.startsWith(prefix)) continue;
         final remoteName = name.substring(prefix.length);
+        final enabled = await McpStore.loadToolSettings();
+        if (enabled['remote:${server.id}:${remoteName}'] != true) {
+          throw Exception('这个远程工具尚未启用：$remoteName');
+        }
         final ask = await McpStore.confirmWrites();
         if (ask && !await approve('调用远程 MCP 工具', '「${server.name}」将执行工具 $remoteName。远程工具可能读取或修改服务端数据，请确认是否继续。')) {
           return '用户取消了这次工具调用。';
@@ -57,6 +61,7 @@ class McpToolRuntime {
     }
 
     final definition = definitionMatches.first;
+    if (!await McpStore.isToolEnabled(name)) throw Exception('这个小窝工具尚未启用：$name');
     if (definition.write && await McpStore.confirmWrites()) {
       final approved = await approve(definition.title, '宋祁希望使用「${definition.title}」。\n参数：${jsonEncode(arguments)}\n是否允许执行？');
       if (!approved) return '用户取消了这次写入操作，没有修改任何数据。';
