@@ -597,18 +597,6 @@ class _ArchiveCoverPainter extends CustomPainter {
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
-class _MemoryStat extends StatelessWidget {
-  const _MemoryStat({required this.value, required this.label});
-  final String value;
-  final String label;
-  @override
-  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
-    Text(value, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Color(0xFF333333))),
-    const SizedBox(width: 4),
-    Text(label, style: const TextStyle(fontSize: 10, color: Color(0xFF999999))),
-  ]);
-}
-
 class _MemoryCard extends StatelessWidget {
   const _MemoryCard({required this.record, required this.relations, required this.onEdit, required this.onLock, required this.onDelete, required this.onApprove, required this.onOpenSource});
   final ChatMemoryRecord record;
