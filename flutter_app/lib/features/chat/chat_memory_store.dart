@@ -424,7 +424,7 @@ abstract final class ChatMemoryStore {
         if (position < 0 || position >= messages.length) continue;
         final message = messages[position];
         if (message.isSystem || message.isTyping || message.text.trim().isEmpty) continue;
-        final key = '\${message.createdAt.microsecondsSinceEpoch}:\${message.mine}:\${message.text}';
+        final key = '${message.createdAt.microsecondsSinceEpoch}:${message.mine}:${message.text}';
         if (conversation.id == activeConversationId && recentMessageKeys.contains(key)) continue;
         final score = _score(message.text, terms, query);
         if (score < 3) continue;
