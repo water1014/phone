@@ -163,7 +163,7 @@ abstract final class ChatMemoryStore {
   static String _reviewComparableText(String text) {
     return text.toLowerCase()
         .replaceAll(RegExp(r'(不喜欢|不想|不希望|不习惯|不要|不能|不可以|不接受|喜欢|想|希望|习惯|要|可以|接受)'), '')
-        .replaceAll(RegExp(r'[\\s，。！？、；：,.!?;:（）()《》“”"\\x27]'), '');
+        .replaceAll(RegExp(r'[\s，。！？、；：,.!?;:（）()《》“”"\x27]'), '');
   }
 
   static Set<String> _reviewBigrams(String text) {
