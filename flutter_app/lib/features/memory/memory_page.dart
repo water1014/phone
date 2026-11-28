@@ -17,6 +17,7 @@ class _MemoryPageState extends State<MemoryPage> {
   String _category = '全部';
   String _query = '';
   bool _loading = true;
+  ChatMemorySettings _settings = const ChatMemorySettings();
 
   @override
   void initState() {
@@ -28,6 +29,7 @@ class _MemoryPageState extends State<MemoryPage> {
     try {
       await ChatMemoryStore.backfillFromArchive();
       final records = await ChatMemoryStore.load();
+      final settings = await ChatMemoryStore.loadSettings();
       if (!mounted) return;
       final relations = <String, List<ChatMemoryRelation>>{};
       for (final record in records) {
@@ -37,6 +39,7 @@ class _MemoryPageState extends State<MemoryPage> {
       if (!mounted) return;
       setState(() {
         _records = records;
+        _settings = settings;
         _reviewRelations
           ..clear()
           ..addAll(relations);
@@ -57,6 +60,73 @@ class _MemoryPageState extends State<MemoryPage> {
           item.sourceText.toLowerCase().contains(query);
       return categoryMatch && queryMatch;
     }).toList();
+  }
+
+  Future<void> _editMemorySettings() async {
+    var draft = _settings;
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('记忆整理规则'),
+          content: SizedBox(
+            width: 420,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('自动提出记忆建议'),
+                  subtitle: const Text('识别偏好、习惯、约定等稳定信息，并放入“待确认”，不会直接参与长期记忆。'),
+                  value: draft.autoSuggest,
+                  onChanged: (value) => setDialogState(
+                    () => draft = draft.copyWith(autoSuggest: value),
+                  ),
+                ),
+                const Divider(height: 18),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('明确要求记住时直接收录'),
+                  subtitle: const Text('开启后，说“记住这件事”会直接加入正式记忆；关闭后仍会保存为待确认。'),
+                  value: draft.explicitRequestsAutoApprove,
+                  onChanged: (value) => setDialogState(
+                    () => draft = draft.copyWith(explicitRequestsAutoApprove: value),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(11),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF7F7F5),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Text(
+                    '保护规则：锁定的记忆不会被自动删除；重复或矛盾只会显示核对提示。任何记忆整理都不会改写原始聊天。',
+                    style: TextStyle(fontSize: 11, height: 1.5, color: Color(0xFF777777)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('取消'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('保存设置'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (saved == true) {
+      await ChatMemoryStore.saveSettings(draft);
+      if (mounted) setState(() => _settings = draft);
+      await _load();
+    }
   }
 
   Future<void> _edit([ChatMemoryRecord? record]) async {
@@ -174,6 +244,11 @@ class _MemoryPageState extends State<MemoryPage> {
           ),
         ),
         actions: [
+          IconButton(
+            onPressed: _editMemorySettings,
+            tooltip: '记忆规则',
+            icon: const Icon(Icons.tune_rounded),
+          ),
           IconButton(onPressed: _load, tooltip: '刷新', icon: const Icon(Icons.refresh_rounded)),
           const SizedBox(width: 4),
         ],
