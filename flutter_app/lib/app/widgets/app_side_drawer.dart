@@ -47,6 +47,8 @@ class AppSideDrawer extends StatelessWidget {
     } else if (entry.id == 'music') {
       // Keep the home route underneath music so Android's edge-back gesture returns home.
       context.push('/music');
+    } else if (entry.id == 'mcp') {
+      context.push('/mcp');
     } else if (entry.id == 'stickers') {
       context.push('/stickers');
     } else if (entry.id == 'workspace') {
