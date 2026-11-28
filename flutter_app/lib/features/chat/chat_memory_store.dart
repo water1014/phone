@@ -78,6 +78,25 @@ class ChatMemoryRecord {
   }
 }
 
+class ChatMemorySettings {
+  const ChatMemorySettings({
+    this.autoSuggest = true,
+    this.explicitRequestsAutoApprove = true,
+  });
+
+  final bool autoSuggest;
+  final bool explicitRequestsAutoApprove;
+
+  ChatMemorySettings copyWith({
+    bool? autoSuggest,
+    bool? explicitRequestsAutoApprove,
+  }) => ChatMemorySettings(
+    autoSuggest: autoSuggest ?? this.autoSuggest,
+    explicitRequestsAutoApprove:
+        explicitRequestsAutoApprove ?? this.explicitRequestsAutoApprove,
+  );
+}
+
 class ChatMemoryRelation {
   const ChatMemoryRelation({required this.kind, required this.record, required this.score});
 
@@ -104,6 +123,26 @@ class ChatHistoryMatch {
 }
 
 abstract final class ChatMemoryStore {
+  static const _settingsKey = 'chat.longTermMemories.settings.v1';
+
+  static Future<ChatMemorySettings> loadSettings() async {
+    final prefs = await SharedPreferences.getInstance();
+    return ChatMemorySettings(
+      autoSuggest: prefs.getBool('$_settingsKey.autoSuggest') ?? true,
+      explicitRequestsAutoApprove:
+          prefs.getBool('$_settingsKey.explicitRequestsAutoApprove') ?? true,
+    );
+  }
+
+  static Future<void> saveSettings(ChatMemorySettings settings) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('$_settingsKey.autoSuggest', settings.autoSuggest);
+    await prefs.setBool(
+      '$_settingsKey.explicitRequestsAutoApprove',
+      settings.explicitRequestsAutoApprove,
+    );
+  }
+
   static const _storageKey = 'chat.longTermMemories.v1';
 
   static Future<List<ChatMemoryRecord>> load() async {
@@ -247,6 +286,7 @@ abstract final class ChatMemoryStore {
     final prefs = await SharedPreferences.getInstance();
     if (prefs.getBool(_backfillKey) == true) return;
     final records = await load();
+    final settings = await loadSettings();
     final knownSources = records
         .map((item) => '${item.sourceConversationId}:${item.sourceCreatedAt.microsecondsSinceEpoch}')
         .toSet();
@@ -255,6 +295,8 @@ abstract final class ChatMemoryStore {
       final messages = await ChatConversationStore.loadMessages(conversation.id);
       for (final message in messages) {
         if (!message.mine || message.isSystem || message.isTyping) continue;
+        final explicit = _isExplicitMemoryRequest(message.text);
+        if (!settings.autoSuggest && !explicit) continue;
         final candidate = _memoryCandidate(message.text);
         if (candidate == null) continue;
         final sourceKey = '${conversation.id}:${message.createdAt.microsecondsSinceEpoch}';
@@ -271,7 +313,7 @@ abstract final class ChatMemoryStore {
           sourceCreatedAt: message.createdAt,
           sourceText: message.text,
           createdAt: DateTime.now(),
-          pending: !_isExplicitMemoryRequest(message.text),
+          pending: !explicit || !settings.explicitRequestsAutoApprove,
         ));
         knownSources.add(sourceKey);
       }
@@ -285,6 +327,9 @@ abstract final class ChatMemoryStore {
     required String conversationId,
     required DateTime createdAt,
   }) async {
+    final settings = await loadSettings();
+    final explicit = _isExplicitMemoryRequest(text);
+    if (!settings.autoSuggest && !explicit) return;
     final candidate = _memoryCandidate(text);
     if (candidate == null) return;
     final records = await load();
@@ -303,7 +348,7 @@ abstract final class ChatMemoryStore {
       sourceCreatedAt: createdAt,
       sourceText: text,
       createdAt: DateTime.now(),
-      pending: !_isExplicitMemoryRequest(text),
+      pending: !explicit || !settings.explicitRequestsAutoApprove,
     ));
     await _save(records);
   }
