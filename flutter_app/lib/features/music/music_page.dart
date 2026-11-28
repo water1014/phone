@@ -411,7 +411,7 @@ class _MusicPageState extends State<MusicPage> {
         : await _secure.read(key: _cookieKey) ?? '';
     _backgroundCookie = cookie;
     final songs = await _backgroundApi.search('', keyword, cookie: cookie);
-    final rows = songs.take(limit.clamp(1, 10)).map((song) => {
+    final rows = songs.take(limit.clamp(1, 10).toInt()).map((song) => {
       'id': song.id,
       'name': song.name,
       'artist': song.artist,
@@ -484,7 +484,7 @@ class _MusicPageState extends State<MusicPage> {
     _backgroundCookie = cookie;
     final songs = await _backgroundApi.search('', keyword, cookie: cookie);
     if (songs.isEmpty) throw Exception('没有找到匹配的歌曲');
-    final selectedIndex = (index - 1).clamp(0, songs.length - 1);
+    final selectedIndex = (index - 1).clamp(0, songs.length - 1).toInt();
     final song = songs[selectedIndex];
     final url = await _backgroundApi.songUrl('', song.id, cookie: cookie);
     await _audio.setAudioSource(AudioSource.uri(
