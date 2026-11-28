@@ -21,6 +21,7 @@ class _McpPageState extends State<McpPage> {
   List<McpServerRecord> _servers = [];
   List<McpCallRecord> _calls = [];
   String? _connectingId;
+  String _toolQuery = '';
 
   @override
   void initState() { super.initState(); _load(); }
@@ -192,9 +193,43 @@ class _McpPageState extends State<McpPage> {
       child: Text(title, textAlign: TextAlign.center, style: TextStyle(fontSize: 11, fontWeight: _tab == index ? FontWeight.w700 : FontWeight.w400, color: _tab == index ? _ink : _muted))),
   ));
 
-  List<Widget> _builtInSection() => [
-    _sectionHeading('小窝内置工具', '让宋祁直接读取或操作小窝里的内容'),
-    for (final tool in xiaowoBuiltInTools) _toolTile(tool),
+  List<Widget> _builtInSection() {
+    final query = _toolQuery.trim().toLowerCase();
+    final visibleTools = xiaowoBuiltInTools.where((tool) =>
+      query.isEmpty || tool.title.toLowerCase().contains(query) ||
+      tool.name.toLowerCase().contains(query) || tool.description.toLowerCase().contains(query)
+    ).toList();
+    const groups = <({String title, String subtitle, List<String> names})>[
+      (title: '记忆与聊天', subtitle: '读取共同经历，也能在授权后保存重要记忆', names: ['search_memories', 'search_chat_history', 'save_memory']),
+      (title: '日记与收藏', subtitle: '查看日记和收藏的表情包，也可以写入新日记', names: ['list_diary_entries', 'list_stickers', 'create_diary_entry']),
+      (title: '音乐播放器', subtitle: '搜索歌曲、查看队列，并在确认后控制播放', names: ['search_music', 'list_music_queue', 'play_music', 'pause_music', 'resume_music', 'next_music']),
+      (title: '文件仓库', subtitle: '查找聊天生成的文件，安全读取文本内容', names: ['search_workspace_files', 'read_workspace_text_file']),
+    ];
+    return [
+    _sectionHeading('小窝工具', '像整理自己的工具抽屉一样，逐项决定宋祁可以使用什么'),
+    Container(
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(15), border: Border.all(color: _line)),
+      child: TextField(
+        onChanged: (value) => setState(() => _toolQuery = value),
+        decoration: const InputDecoration(
+          hintText: '搜索工具名称或用途',
+          prefixIcon: Icon(Icons.search_rounded, size: 18, color: _muted),
+          border: InputBorder.none,
+          contentPadding: EdgeInsets.symmetric(vertical: 13),
+        ),
+        style: const TextStyle(fontSize: 12, color: _ink),
+      ),
+    ),
+    const SizedBox(height: 17),
+    for (final group in groups) ...[
+      if (visibleTools.any((tool) => group.names.contains(tool.name))) ...[
+        _sectionHeading(group.title, group.subtitle),
+        for (final tool in visibleTools.where((tool) => group.names.contains(tool.name))) _toolTile(tool),
+        const SizedBox(height: 9),
+      ],
+    ],
+    if (visibleTools.isEmpty)
+      _card(children: const [Text('没有找到匹配的工具', style: TextStyle(fontSize: 11, color: _muted))]),
     const SizedBox(height: 12),
     _card(children: [SwitchListTile.adaptive(
       contentPadding: EdgeInsets.zero, activeColor: _ink,
@@ -230,6 +265,8 @@ class _McpPageState extends State<McpPage> {
     'list_stickers' => Icons.emoji_emotions_outlined,
     'save_memory' => Icons.bookmark_add_outlined,
     'create_diary_entry' => Icons.note_add_outlined,
+    'search_music' || 'play_music' || 'pause_music' || 'resume_music' || 'next_music' || 'list_music_queue' => Icons.music_note_rounded,
+    'search_workspace_files' || 'read_workspace_text_file' => Icons.folder_open_outlined,
     _ => Icons.extension_outlined,
   };
 
@@ -294,7 +331,17 @@ class _McpPageState extends State<McpPage> {
         Text('${call.time.month}/${call.time.day} ${call.time.hour.toString().padLeft(2, '0')}:${call.time.minute.toString().padLeft(2, '0')}', style: const TextStyle(fontSize: 9, color: _muted)),
       ]),
       const SizedBox(height: 7), Text(call.name, style: const TextStyle(fontSize: 9, color: _muted)),
-      if (call.result.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 7), child: Text(call.result, maxLines: 4, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, height: 1.5, color: _muted))),
+      if (call.result.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 7), child: Text(call.result, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, height: 1.5, color: _muted))),
+      ExpansionTile(
+        tilePadding: EdgeInsets.zero,
+        childrenPadding: const EdgeInsets.only(bottom: 8),
+        dense: true,
+        title: const Text('查看调用详情', style: TextStyle(fontSize: 10, color: _muted)),
+        children: [
+          if (call.arguments.isNotEmpty) Align(alignment: Alignment.centerLeft, child: SelectableText('参数：${call.arguments}', style: const TextStyle(fontSize: 9, height: 1.5, color: _muted))),
+          Align(alignment: Alignment.centerLeft, child: SelectableText('结果：${call.result}', style: const TextStyle(fontSize: 9, height: 1.5, color: _muted))),
+        ],
+      ),
     ]),
   ];
 
