@@ -682,7 +682,6 @@ class _MemoryCard extends StatelessWidget {
   const _MemoryCard({required this.record, required this.relations, required this.onEdit, required this.onLock, required this.onDelete, required this.onApprove, required this.onOpenSource, required this.onOpenDetail});
   final ChatMemoryRecord record;
   final List<ChatMemoryRelation> relations;
-  final String sourceTitle;
   final VoidCallback onEdit, onLock, onDelete, onApprove, onOpenSource, onOpenDetail;
 
   @override
@@ -777,57 +776,6 @@ class _MemoryCard extends StatelessWidget {
                 style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFF333333), side: const BorderSide(color: Color(0xFFE3E3E3)), visualDensity: VisualDensity.compact),
               )),
             ],
-            const SizedBox(height: 18),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: const Color(0xFFF2F1ED),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFFE9E7E1)),
-              ),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('来源档案 · SOURCE', style: TextStyle(fontSize: 9, letterSpacing: 1.1, color: Color(0xFF99958C), fontWeight: FontWeight.w600)),
-                const SizedBox(height: 10),
-                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  const Icon(Icons.forum_outlined, size: 15, color: Color(0xFF88857E)),
-                  const SizedBox(width: 8),
-                  Expanded(child: Text(
-                    record.sourceConversationId.isEmpty
-                        ? '手动添加的记忆'
-                        : (sourceTitle.isEmpty ? '原始聊天记录' : sourceTitle),
-                    style: const TextStyle(fontSize: 12, color: Color(0xFF45433F), fontWeight: FontWeight.w500),
-                  )),
-                ]),
-                const SizedBox(height: 8),
-                Row(children: [
-                  const Icon(Icons.schedule_rounded, size: 13, color: Color(0xFF99958C)),
-                  const SizedBox(width: 8),
-                  Text(
-                    record.sourceConversationId.isEmpty ? '没有关联聊天来源' : '$dateLabel · $timeLabel',
-                    style: const TextStyle(fontSize: 10, color: Color(0xFF858179)),
-                  ),
-                ]),
-                if (record.sourceConversationId.isNotEmpty) ...[
-                  const SizedBox(height: 7),
-                  Text(
-                    '来源会话 ${record.sourceConversationId.length > 12 ? '${record.sourceConversationId.substring(0, 12)}…' : record.sourceConversationId}',
-                    style: const TextStyle(fontSize: 9, color: Color(0xFFAAA69D), letterSpacing: .2),
-                  ),
-                ],
-              ]),
-            ),
-            if (record.sourceConversationId.isNotEmpty) ...[
-              const SizedBox(height: 2),
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton.icon(
-                  onPressed: onOpenSource,
-                  icon: const Icon(Icons.near_me_outlined, size: 14),
-                  label: const Text('定位到这段原始聊天', style: TextStyle(fontSize: 11)),
-                ),
-              ),
-            ],
             if (relations.isNotEmpty) ...[
               const SizedBox(height: 12),
               Container(
@@ -913,6 +861,7 @@ class _MemoryDetailSheet extends StatelessWidget {
 
   final ChatMemoryRecord record;
   final List<ChatMemoryRelation> relations;
+  final String sourceTitle;
   final VoidCallback onEdit, onLock, onApprove, onDelete, onOpenSource;
 
   @override
@@ -968,6 +917,57 @@ class _MemoryDetailSheet extends StatelessWidget {
                 Text(record.locked ? '已锁定' : '可整理', style: const TextStyle(fontSize: 10, color: Color(0xFF999999))),
               ]),
             ),
+            const SizedBox(height: 18),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF2F1ED),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFFE9E7E1)),
+              ),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('来源档案 · SOURCE', style: TextStyle(fontSize: 9, letterSpacing: 1.1, color: Color(0xFF99958C), fontWeight: FontWeight.w600)),
+                const SizedBox(height: 10),
+                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Icon(Icons.forum_outlined, size: 15, color: Color(0xFF88857E)),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text(
+                    record.sourceConversationId.isEmpty
+                        ? '手动添加的记忆'
+                        : (sourceTitle.isEmpty ? '原始聊天记录' : sourceTitle),
+                    style: const TextStyle(fontSize: 12, color: Color(0xFF45433F), fontWeight: FontWeight.w500),
+                  )),
+                ]),
+                const SizedBox(height: 8),
+                Row(children: [
+                  const Icon(Icons.schedule_rounded, size: 13, color: Color(0xFF99958C)),
+                  const SizedBox(width: 8),
+                  Text(
+                    record.sourceConversationId.isEmpty ? '没有关联聊天来源' : '$dateLabel · $timeLabel',
+                    style: const TextStyle(fontSize: 10, color: Color(0xFF858179)),
+                  ),
+                ]),
+                if (record.sourceConversationId.isNotEmpty) ...[
+                  const SizedBox(height: 7),
+                  Text(
+                    '来源会话 ${record.sourceConversationId.length > 12 ? '${record.sourceConversationId.substring(0, 12)}…' : record.sourceConversationId}',
+                    style: const TextStyle(fontSize: 9, color: Color(0xFFAAA69D), letterSpacing: .2),
+                  ),
+                ],
+              ]),
+            ),
+            if (record.sourceConversationId.isNotEmpty) ...[
+              const SizedBox(height: 2),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  onPressed: onOpenSource,
+                  icon: const Icon(Icons.near_me_outlined, size: 14),
+                  label: const Text('定位到这段原始聊天', style: TextStyle(fontSize: 11)),
+                ),
+              ),
+            ],
             if (relations.isNotEmpty) ...[
               const SizedBox(height: 22),
               const Text('关联记忆 · RELATED RECORDS', style: TextStyle(fontSize: 10, letterSpacing: .7, color: Color(0xFF777777), fontWeight: FontWeight.w600)),
