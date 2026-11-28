@@ -71,6 +71,64 @@ const xiaowoBuiltInTools = <XiaowoToolDefinition>[
     inputSchema: {'type': 'object', 'properties': {}},
   ),
   XiaowoToolDefinition(
+    name: 'search_music',
+    title: '搜索歌曲',
+    description: '使用小窝的网易云音乐模块搜索歌曲，只返回匹配结果，不会播放。',
+    inputSchema: {
+      'type': 'object',
+      'properties': {
+        'query': {'type': 'string', 'description': '歌曲名、歌手或关键词'},
+        'limit': {'type': 'integer', 'description': '返回数量，1 到 10'},
+      },
+      'required': ['query'],
+    },
+  ),
+  XiaowoToolDefinition(
+    name: 'play_music',
+    title: '播放歌曲',
+    description: '在小窝音乐播放器中搜索并播放歌曲。播放会改变当前播放状态，执行前需要用户确认。',
+    write: true,
+    defaultEnabled: false,
+    inputSchema: {
+      'type': 'object',
+      'properties': {
+        'query': {'type': 'string', 'description': '歌曲名或歌手'},
+        'index': {'type': 'integer', 'description': '搜索结果序号，从 1 开始，默认播放第一首'},
+      },
+      'required': ['query'],
+    },
+  ),
+  XiaowoToolDefinition(
+    name: 'list_music_queue',
+    title: '查看播放队列',
+    description: '读取小窝音乐播放器当前歌曲和播放队列，不会改变播放状态。',
+    inputSchema: {'type': 'object', 'properties': {}},
+  ),
+  XiaowoToolDefinition(
+    name: 'search_workspace_files',
+    title: '搜索仓库文件',
+    description: '搜索小窝中由聊天生成并归档的文件名称、类型和大小，不会读取文件内容。',
+    inputSchema: {
+      'type': 'object',
+      'properties': {
+        'query': {'type': 'string', 'description': '文件名关键词，可为空以列出最近文件'},
+        'limit': {'type': 'integer', 'description': '最多返回多少条，1 到 30'},
+      },
+    },
+  ),
+  XiaowoToolDefinition(
+    name: 'read_workspace_text_file',
+    title: '读取仓库文本文件',
+    description: '读取小窝 chat_generated 目录内的文本类文件。仅允许 txt、md、csv、json、html、htm、css、js，最多读取 12000 字符。',
+    inputSchema: {
+      'type': 'object',
+      'properties': {
+        'filename': {'type': 'string', 'description': '仓库中显示的完整文件名，不包含路径'},
+      },
+      'required': ['filename'],
+    },
+  ),
+  XiaowoToolDefinition(
     name: 'save_memory',
     title: '保存长期记忆',
     description: '将用户明确要求保存的内容写入小窝长期记忆。执行前需要用户确认。',
