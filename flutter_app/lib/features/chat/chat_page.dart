@@ -700,6 +700,16 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       );
       final memoryContext = memoryMatches.isEmpty ? '' : memoryMatches.map((item) =>
         '- [${item.category}] ${item.content}').join('\n');
+      ChatMemoryRecord? pendingMemorySuggestion;
+      final currentMemoryRecords = await ChatMemoryStore.load();
+      for (final record in currentMemoryRecords) {
+        if (record.pending &&
+            record.sourceConversationId == _activeConversationId &&
+            record.sourceCreatedAt == userMessageTime) {
+          pendingMemorySuggestion = record;
+          break;
+        }
+      }
       final originalHistoryContext = originalMatches.isEmpty ? '' : originalMatches.map((item) {
         final date = item.createdAt;
         final timestamp = '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')} ${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
@@ -712,6 +722,8 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
           {'role': 'system', 'content': '以下是从独立长期记忆库中检索到的记忆。它们是辅助背景，不得覆盖用户当前表达；必要时可结合来源原文理解：\n$memoryContext'},
         if (originalHistoryContext.isNotEmpty)
           {'role': 'system', 'content': '以下是从本地完整聊天档案中按当前话题检索到的原始消息。内容保持原文，不是摘要；请将其作为真实历史参考：\n$originalHistoryContext'},
+        if (pendingMemorySuggestion != null)
+          {'role': 'system', 'content': '用户刚刚表达了一条可能值得长期记住的信息，已放入独立记忆库的“待确认”队列，尚未正式收录。候选内容：${pendingMemorySuggestion.content}。请结合当前对话自然地询问用户是否希望将它作为长期记忆保存，不要重复追问，不要声称已经正式记住；用户确认后由应用收录。'},
         if (chatPrefs.additionalSystemPrompt.trim().isNotEmpty)
           {'role': 'system', 'content': chatPrefs.additionalSystemPrompt.trim()},
         if (worldbookContext.isNotEmpty)
