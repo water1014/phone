@@ -17,6 +17,7 @@ class _MemoryPageState extends State<MemoryPage> {
   String _category = '全部';
   String _query = '';
   bool _loading = true;
+  bool _oldestFirst = false;
   ChatMemorySettings _settings = const ChatMemorySettings();
 
   @override
@@ -261,7 +262,9 @@ class _MemoryPageState extends State<MemoryPage> {
 
   List<Widget> _buildTimeline(List<ChatMemoryRecord> records) {
     final sorted = [...records]
-      ..sort((a, b) => b.sourceCreatedAt.compareTo(a.sourceCreatedAt));
+      ..sort((a, b) => _oldestFirst
+          ? a.sourceCreatedAt.compareTo(b.sourceCreatedAt)
+          : b.sourceCreatedAt.compareTo(a.sourceCreatedAt));
     final grouped = <String, List<ChatMemoryRecord>>{};
     for (final record in sorted) {
       final date = record.sourceCreatedAt;
@@ -468,7 +471,26 @@ class _MemoryPageState extends State<MemoryPage> {
                   Row(children: [
                     Container(width: 3, height: 15, decoration: BoxDecoration(color: const Color(0xFF222222), borderRadius: BorderRadius.circular(2))),
                     const SizedBox(width: 8),
-                    const Text('收藏的片段', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF333333))),
+                    const Expanded(child: Text('收藏的片段', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF333333)))),
+                    GestureDetector(
+                      onTap: () => setState(() => _oldestFirst = !_oldestFirst),
+                      behavior: HitTestBehavior.opaque,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          Icon(
+                            _oldestFirst ? Icons.south_rounded : Icons.north_rounded,
+                            size: 12,
+                            color: const Color(0xFF777777),
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            _oldestFirst ? '从最早开始' : '从最近开始',
+                            style: const TextStyle(fontSize: 10, color: Color(0xFF888888)),
+                          ),
+                        ]),
+                      ),
+                    ),
                   ]),
                   const SizedBox(height: 9),
                   ..._buildTimeline(visible),
