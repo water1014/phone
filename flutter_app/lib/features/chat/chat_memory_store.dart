@@ -415,7 +415,7 @@ abstract final class ChatMemoryStore {
 
   static String _normalizeSearchText(String value) => value
       .toLowerCase()
-      .replaceAll(RegExp(r'[\\s，。！？、；：,.!?;:（）()《》“”"\\x27]'), '');
+      .replaceAll(RegExp(r'[\s，。！？、；：,.!?;:（）()《》“”"\x27]'), '');
 
   /// BM25-inspired local ranking over the inverted index. It combines exact
   /// phrase matches, rare-term weighting, and query-term coverage without
@@ -452,7 +452,7 @@ abstract final class ChatMemoryStore {
 
     // Longer overlapping phrases add a modest bonus, while exact phrase
     // matching remains the strongest signal.
-    for (final match in RegExp(r'[a-zA-Z0-9_]{3,}|[\\u4e00-\\u9fff]{3,}')
+    for (final match in RegExp(r'[a-zA-Z0-9_]{3,}|[\u4e00-\u9fff]{3,}')
         .allMatches(query.toLowerCase())) {
       final token = match.group(0)!;
       if (value.contains(token)) {
@@ -596,6 +596,7 @@ abstract final class ChatMemoryStore {
       for (final entry in rawPostings.entries) {
         if (entry.value is List) {
           documentFrequency[entry.key.toString()] =
+              (documentFrequency[entry.key.toString()] ?? 0) +
               (entry.value as List).length;
         }
       }
