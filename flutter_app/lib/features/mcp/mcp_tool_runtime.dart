@@ -17,8 +17,9 @@ class McpToolRuntime {
     final servers = await McpStore.loadServers();
     final settings = await McpStore.loadToolSettings();
     for (final server in servers.where((item) => item.enabled)) {
-      for (final tool in server.tools) {
-        final remoteName = 'mcp_${server.id}__${tool['name']}';
+      for (var index = 0; index < server.tools.length; index++) {
+        final tool = server.tools[index];
+        final remoteName = 'mcp_${server.id}__tool_$index';
         if (settings['remote:${server.id}:${tool['name']}'] != true) continue;
         final schema = tool['inputSchema'] is Map
             ? Map<String, dynamic>.from(tool['inputSchema'] as Map)
@@ -36,6 +37,19 @@ class McpToolRuntime {
     return result;
   }
 
+  static Future<String> titleForTool(String name) async {
+    final builtIn = xiaowoBuiltInTools.where((item) => item.name == name);
+    if (builtIn.isNotEmpty) return builtIn.first.title;
+    final servers = await McpStore.loadServers();
+    for (final server in servers) {
+      for (var index = 0; index < server.tools.length; index++) {
+        if (name != 'mcp_${server.id}__tool_$index') continue;
+        return '${server.name} · ${server.tools[index]['name'] ?? '远程工具'}';
+      }
+    }
+    return name;
+  }
+
   static Future<String> execute({
     required String name,
     required Map<String, dynamic> arguments,
@@ -47,18 +61,21 @@ class McpToolRuntime {
     if (definitionMatches.isEmpty) {
       final servers = await McpStore.loadServers();
       for (final server in servers.where((item) => item.enabled)) {
-        final prefix = 'mcp_${server.id}__';
-        if (!name.startsWith(prefix)) continue;
-        final remoteName = name.substring(prefix.length);
-        final enabled = await McpStore.loadToolSettings();
-        if (enabled['remote:${server.id}:$remoteName'] != true) {
-          throw Exception('这个远程工具尚未启用：$remoteName');
+        for (var index = 0; index < server.tools.length; index++) {
+          final tool = server.tools[index];
+          final functionName = 'mcp_${server.id}__tool_$index';
+          if (name != functionName) continue;
+          final remoteName = (tool['name'] ?? '').toString();
+          final enabled = await McpStore.loadToolSettings();
+          if (enabled['remote:${server.id}:$remoteName'] != true) {
+            throw Exception('这个远程工具尚未启用：$remoteName');
+          }
+          final ask = await McpStore.confirmWrites();
+          if (ask && !await approve('调用远程 MCP 工具', '「${server.name}」将执行工具 $remoteName。远程工具可能读取或修改服务端数据，请确认是否继续。')) {
+            return '用户取消了这次工具调用。';
+          }
+          return McpStore.callRemoteTool(server, remoteName, arguments);
         }
-        final ask = await McpStore.confirmWrites();
-        if (ask && !await approve('调用远程 MCP 工具', '「${server.name}」将执行工具 $remoteName。远程工具可能读取或修改服务端数据，请确认是否继续。')) {
-          return '用户取消了这次工具调用。';
-        }
-        return McpStore.callRemoteTool(server, remoteName, arguments);
       }
       throw Exception('工具不存在或已停用：$name');
     }
