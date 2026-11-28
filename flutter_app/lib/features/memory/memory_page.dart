@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../chat/chat_memory_store.dart';
+import '../chat/chat_conversation_store.dart';
 import '../../app/widgets/app_side_drawer.dart';
 
 class MemoryPage extends StatefulWidget {
@@ -14,6 +15,7 @@ class _MemoryPageState extends State<MemoryPage> {
   static const _categories = ['全部', '待确认', '个人信息', '偏好习惯', '重要约定', '共同回忆', '重要记忆'];
   List<ChatMemoryRecord> _records = [];
   final Map<String, List<ChatMemoryRelation>> _reviewRelations = {};
+  final Map<String, String> _conversationTitles = {};
   String _category = '全部';
   String _query = '';
   bool _loading = true;
@@ -31,6 +33,7 @@ class _MemoryPageState extends State<MemoryPage> {
       await ChatMemoryStore.backfillFromArchive();
       final records = await ChatMemoryStore.load();
       final settings = await ChatMemoryStore.loadSettings();
+      final conversations = await ChatConversationStore.loadConversations();
       if (!mounted) return;
       final relations = <String, List<ChatMemoryRelation>>{};
       for (final record in records) {
@@ -41,6 +44,9 @@ class _MemoryPageState extends State<MemoryPage> {
       setState(() {
         _records = records;
         _settings = settings;
+        _conversationTitles
+          ..clear()
+          ..addEntries(conversations.map((item) => MapEntry(item.id, item.title)));
         _reviewRelations
           ..clear()
           ..addAll(relations);
@@ -207,6 +213,7 @@ class _MemoryPageState extends State<MemoryPage> {
       builder: (sheetContext) => _MemoryDetailSheet(
         record: record,
         relations: _reviewRelations[record.id] ?? const [],
+        sourceTitle: _conversationTitles[record.sourceConversationId] ?? '',
         onEdit: () {
           Navigator.pop(sheetContext);
           _edit(record);
@@ -675,6 +682,7 @@ class _MemoryCard extends StatelessWidget {
   const _MemoryCard({required this.record, required this.relations, required this.onEdit, required this.onLock, required this.onDelete, required this.onApprove, required this.onOpenSource, required this.onOpenDetail});
   final ChatMemoryRecord record;
   final List<ChatMemoryRelation> relations;
+  final String sourceTitle;
   final VoidCallback onEdit, onLock, onDelete, onApprove, onOpenSource, onOpenDetail;
 
   @override
@@ -769,6 +777,57 @@ class _MemoryCard extends StatelessWidget {
                 style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFF333333), side: const BorderSide(color: Color(0xFFE3E3E3)), visualDensity: VisualDensity.compact),
               )),
             ],
+            const SizedBox(height: 18),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF2F1ED),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFFE9E7E1)),
+              ),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('来源档案 · SOURCE', style: TextStyle(fontSize: 9, letterSpacing: 1.1, color: Color(0xFF99958C), fontWeight: FontWeight.w600)),
+                const SizedBox(height: 10),
+                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Icon(Icons.forum_outlined, size: 15, color: Color(0xFF88857E)),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text(
+                    record.sourceConversationId.isEmpty
+                        ? '手动添加的记忆'
+                        : (sourceTitle.isEmpty ? '原始聊天记录' : sourceTitle),
+                    style: const TextStyle(fontSize: 12, color: Color(0xFF45433F), fontWeight: FontWeight.w500),
+                  )),
+                ]),
+                const SizedBox(height: 8),
+                Row(children: [
+                  const Icon(Icons.schedule_rounded, size: 13, color: Color(0xFF99958C)),
+                  const SizedBox(width: 8),
+                  Text(
+                    record.sourceConversationId.isEmpty ? '没有关联聊天来源' : '$dateLabel · $timeLabel',
+                    style: const TextStyle(fontSize: 10, color: Color(0xFF858179)),
+                  ),
+                ]),
+                if (record.sourceConversationId.isNotEmpty) ...[
+                  const SizedBox(height: 7),
+                  Text(
+                    '来源会话 ${record.sourceConversationId.length > 12 ? '${record.sourceConversationId.substring(0, 12)}…' : record.sourceConversationId}',
+                    style: const TextStyle(fontSize: 9, color: Color(0xFFAAA69D), letterSpacing: .2),
+                  ),
+                ],
+              ]),
+            ),
+            if (record.sourceConversationId.isNotEmpty) ...[
+              const SizedBox(height: 2),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  onPressed: onOpenSource,
+                  icon: const Icon(Icons.near_me_outlined, size: 14),
+                  label: const Text('定位到这段原始聊天', style: TextStyle(fontSize: 11)),
+                ),
+              ),
+            ],
             if (relations.isNotEmpty) ...[
               const SizedBox(height: 12),
               Container(
@@ -844,6 +903,7 @@ class _MemoryDetailSheet extends StatelessWidget {
   const _MemoryDetailSheet({
     required this.record,
     required this.relations,
+    required this.sourceTitle,
     required this.onEdit,
     required this.onLock,
     required this.onApprove,
@@ -861,6 +921,7 @@ class _MemoryDetailSheet extends StatelessWidget {
     final dateLabel = record.sourceConversationId.isEmpty
         ? '手动收藏'
         : '${date.year}年${date.month}月${date.day}日';
+    final timeLabel = '${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
     return DraggableScrollableSheet(
       initialChildSize: .82,
       minChildSize: .55,
