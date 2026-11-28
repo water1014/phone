@@ -148,7 +148,7 @@ abstract final class ChatMemoryStore {
   static Future<List<ChatMemoryRecord>> load() async {
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString(_storageKey);
-    if (raw == null || raw.isEmpty) return const [];
+    if (raw == null || raw.isEmpty) return <ChatMemoryRecord>[];
     try {
       final decoded = jsonDecode(raw) as List<dynamic>;
       return decoded
@@ -158,7 +158,7 @@ abstract final class ChatMemoryStore {
           .toList()
         ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
     } catch (_) {
-      return const [];
+      return <ChatMemoryRecord>[];
     }
   }
 
