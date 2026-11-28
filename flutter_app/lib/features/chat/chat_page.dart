@@ -774,7 +774,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                   ? Map<String, dynamic>.from(call['function'] as Map)
                   : <String, dynamic>{};
               final toolName = (function['name'] ?? '').toString();
-              final callId = (call['id'] ?? 'call_\${DateTime.now().microsecondsSinceEpoch}').toString();
+              final callId = (call['id'] ?? 'call_${DateTime.now().microsecondsSinceEpoch}').toString();
               Map<String, dynamic> arguments = {};
               try {
                 final rawArguments = function['arguments'];
@@ -787,8 +787,8 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
               } catch (_) {
                 arguments = {};
               }
-              final title = xiaowoBuiltInTools.where((item) => item.name == toolName).map((item) => item.title).firstOrNull
-                  ?? toolName;
+              final matchingToolTitles = xiaowoBuiltInTools.where((item) => item.name == toolName).map((item) => item.title);
+              final title = matchingToolTitles.isEmpty ? toolName : matchingToolTitles.first;
               if (mounted) {
                 setState(() {
                   final current = _messages[replyIndex];
@@ -796,7 +796,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                     text: current.text,
                     mine: false,
                     time: current.time,
-                    reasoning: '\${current.reasoning ?? ''}\${current.reasoning == null || current.reasoning!.isEmpty ? '' : '\n'}正在调用工具：$title',
+                    reasoning: '${current.reasoning ?? ''}${current.reasoning == null || current.reasoning!.isEmpty ? '' : '\n'}正在调用工具：$title',
                     isTyping: true,
                     inputTokens: plan.inputTokens ?? current.inputTokens,
                     outputTokens: plan.outputTokens ?? current.outputTokens,
@@ -815,7 +815,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                 );
               } catch (error) {
                 succeeded = false;
-                resultText = '工具执行失败：\${error.toString().replaceFirst('Exception: ', '')}';
+                resultText = '工具执行失败：${error.toString().replaceFirst('Exception: ', '')}';
               }
               await McpStore.recordCall(McpCallRecord(
                 name: toolName,
