@@ -104,6 +104,21 @@ class ChatStreamEvent {
   final bool finished;
 }
 
+class ChatToolPlan {
+  const ChatToolPlan({
+    this.content = '',
+    this.reasoning = '',
+    this.toolCalls = const [],
+    this.inputTokens,
+    this.outputTokens,
+  });
+  final String content;
+  final String reasoning;
+  final List<Map<String, dynamic>> toolCalls;
+  final int? inputTokens;
+  final int? outputTokens;
+}
+
 class ChatApiClient {
   ChatApiClient({Dio? dio}) : _dio = dio ?? Dio();
 
@@ -194,6 +209,72 @@ class ChatApiClient {
       result['x-opencode-session'] = session;
     }
     return result;
+  }
+
+
+  Future<ChatToolPlan> requestToolPlan({
+    required ChatApiConfig config,
+    required List<Map<String, dynamic>> messages,
+    required List<Map<String, dynamic>> tools,
+    CancelToken? cancelToken,
+  }) async {
+    if (config.apiKey.trim().isEmpty || config.baseUrl.trim().isEmpty || config.model.trim().isEmpty) {
+      throw Exception('聊天接口尚未配置完整');
+    }
+    final headers = await _headers(config);
+    Object? lastError;
+    for (final url in _completionCandidates(config.baseUrl)) {
+      try {
+        final response = await _dio.post<dynamic>(
+          url,
+          data: {
+            'model': config.model.trim(),
+            'messages': messages,
+            'stream': false,
+            'tools': tools,
+            'tool_choice': 'auto',
+          },
+          options: Options(
+            headers: headers,
+            responseType: ResponseType.json,
+            validateStatus: (status) => status != null && status < 500,
+            receiveTimeout: const Duration(minutes: 2),
+          ),
+          cancelToken: cancelToken,
+        );
+        final status = response.statusCode ?? 0;
+        if (status == 404 || status == 405) {
+          lastError = Exception('接口路径不存在：$url');
+          continue;
+        }
+        if (status < 200 || status >= 300) {
+          throw Exception('HTTP $status：\${response.data}');
+        }
+        final decoded = response.data is String
+            ? jsonDecode(response.data as String)
+            : response.data;
+        if (decoded is! Map) throw const FormatException('工具调用响应格式无效');
+        final choices = decoded['choices'];
+        final choice = choices is List && choices.isNotEmpty ? choices.first : null;
+        final message = choice is Map ? choice['message'] : null;
+        if (message is! Map) throw const FormatException('接口没有返回 assistant message');
+        final rawCalls = message['tool_calls'];
+        final calls = rawCalls is List
+            ? rawCalls.whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList()
+            : <Map<String, dynamic>>[];
+        final usage = decoded['usage'] is Map ? decoded['usage'] as Map : null;
+        return ChatToolPlan(
+          content: (message['content'] ?? '').toString(),
+          reasoning: (message['reasoning_content'] ?? message['reasoning'] ?? '').toString(),
+          toolCalls: calls,
+          inputTokens: (usage?['prompt_tokens'] as num?)?.toInt(),
+          outputTokens: (usage?['completion_tokens'] as num?)?.toInt(),
+        );
+      } on DioException catch (error) {
+        lastError = error;
+      }
+    }
+    throw Exception('工具调用请求失败：$lastError');
   }
 
   Stream<ChatStreamEvent> streamReply({
