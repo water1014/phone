@@ -24,6 +24,8 @@ import 'chat_message.dart';
 import 'chat_conversation_store.dart';
 import 'chat_memory_store.dart';
 import 'chat_document_generator.dart';
+import '../mcp/mcp_tool_runtime.dart';
+import '../mcp/mcp_store.dart';
 
 String _resolveWorldbookContext(String raw, String conversationContext) {
   try {
@@ -747,11 +749,115 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       int? pendingCacheMissTokens;
       int? pendingCacheCreationTokens;
       var lastUiFlush = DateTime.now();
-      await for (final event in _api.streamReply(
+      Stream<ChatStreamEvent> responseStream = _api.streamReply(
         config: config,
         messages: requestMessages,
         cancelToken: cancelToken,
-      )) {
+      );
+      final enabledToolSchemas = await McpToolRuntime.enabledToolSchemas();
+      if (enabledToolSchemas.isNotEmpty) {
+        try {
+          final plan = await _api.requestToolPlan(
+            config: config,
+            messages: requestMessages,
+            tools: enabledToolSchemas,
+            cancelToken: cancelToken,
+          );
+          if (plan.toolCalls.isNotEmpty) {
+            requestMessages.add({
+              'role': 'assistant',
+              'content': plan.content,
+              'tool_calls': plan.toolCalls,
+            });
+            for (final call in plan.toolCalls) {
+              final function = call['function'] is Map
+                  ? Map<String, dynamic>.from(call['function'] as Map)
+                  : <String, dynamic>{};
+              final toolName = (function['name'] ?? '').toString();
+              final callId = (call['id'] ?? 'call_\${DateTime.now().microsecondsSinceEpoch}').toString();
+              Map<String, dynamic> arguments = {};
+              try {
+                final rawArguments = function['arguments'];
+                if (rawArguments is Map) {
+                  arguments = Map<String, dynamic>.from(rawArguments);
+                } else if (rawArguments is String && rawArguments.trim().isNotEmpty) {
+                  final decoded = jsonDecode(rawArguments);
+                  if (decoded is Map) arguments = Map<String, dynamic>.from(decoded);
+                }
+              } catch (_) {
+                arguments = {};
+              }
+              final title = xiaowoBuiltInTools.where((item) => item.name == toolName).map((item) => item.title).firstOrNull
+                  ?? toolName;
+              if (mounted) {
+                setState(() {
+                  final current = _messages[replyIndex];
+                  _messages[replyIndex] = _ChatMessage(
+                    text: current.text,
+                    mine: false,
+                    time: current.time,
+                    reasoning: '\${current.reasoning ?? ''}\${current.reasoning == null || current.reasoning!.isEmpty ? '' : '\n'}正在调用工具：$title',
+                    isTyping: true,
+                    inputTokens: plan.inputTokens ?? current.inputTokens,
+                    outputTokens: plan.outputTokens ?? current.outputTokens,
+                  );
+                });
+              }
+              var resultText = '';
+              var succeeded = true;
+              try {
+                resultText = await McpToolRuntime.execute(
+                  name: toolName,
+                  arguments: arguments,
+                  activeConversationId: _activeConversationId,
+                  recentMessageKeys: recentMessageKeys,
+                  approve: _confirmMcpTool,
+                );
+              } catch (error) {
+                succeeded = false;
+                resultText = '工具执行失败：\${error.toString().replaceFirst('Exception: ', '')}';
+              }
+              await McpStore.recordCall(McpCallRecord(
+                name: toolName,
+                title: title,
+                arguments: jsonEncode(arguments),
+                result: resultText,
+                time: DateTime.now(),
+                success: succeeded,
+              ));
+              requestMessages.add({
+                'role': 'tool',
+                'tool_call_id': callId,
+                'name': toolName,
+                'content': resultText.length > 12000 ? resultText.substring(0, 12000) : resultText,
+              });
+            }
+            responseStream = _api.streamReply(
+              config: config,
+              messages: requestMessages,
+              cancelToken: cancelToken,
+            );
+          } else if (plan.content.trim().isNotEmpty) {
+            responseStream = Stream<ChatStreamEvent>.value(ChatStreamEvent(
+              textDelta: plan.content,
+              reasoningDelta: plan.reasoning,
+              inputTokens: plan.inputTokens,
+              outputTokens: plan.outputTokens,
+              finished: true,
+            ));
+          }
+        } catch (error) {
+          if (cancelToken.isCancelled) rethrow;
+          // Some OpenAI-compatible endpoints do not implement function calling.
+          // Fall back to the normal streaming chat request for those providers.
+          responseStream = _api.streamReply(
+            config: config,
+            messages: requestMessages,
+            cancelToken: cancelToken,
+          );
+        }
+      }
+      await for (final event in responseStream) {
         if (!mounted) return;
         pendingText += event.textDelta;
         pendingReasoning += event.reasoningDelta;
@@ -961,6 +1067,28 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       _activeCancelToken = null;
       if (mounted) setState(() => _sending = false);
     }
+  }
+
+  Future<bool> _confirmMcpTool(String title, String detail) async {
+    if (!mounted) return false;
+    final approved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Text('允许使用$title？', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+        content: SingleChildScrollView(child: Text(detail, style: const TextStyle(fontSize: 12, height: 1.6))),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('暂不')),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            style: FilledButton.styleFrom(backgroundColor: const Color(0xFF222222), foregroundColor: Colors.white),
+            child: const Text('允许执行'),
+          ),
+        ],
+      ),
+    );
+    return approved == true;
   }
 
   Future<void> _retryLastUserMessage() async {
