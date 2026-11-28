@@ -180,7 +180,7 @@ class _ChatBeautifyPageState extends State<ChatBeautifyPage> {
                 ]),
                 const SizedBox(height: 7),
                 Row(children: [
-                  Expanded(child: Text(prefs.customChatCss.isEmpty ? '尚未导入 CSS 文件' : '已保存 ' + prefs.customChatCss.length.toString() + ' 个字符的 CSS', style: const TextStyle(fontSize: 10, color: _muted))),
+                  Expanded(child: Text(prefs.customChatCss.isEmpty ? '尚未导入 CSS 文件' : '已保存 ${prefs.customChatCss.length} 个字符的 CSS', style: const TextStyle(fontSize: 10, color: _muted))),
                   if (prefs.customChatCss.isNotEmpty)
                     TextButton(onPressed: () async {
                       await _update(prefs.copyWith(customChatCss: ''));
