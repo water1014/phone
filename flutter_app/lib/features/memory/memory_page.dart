@@ -610,6 +610,26 @@ class _MemoryCard extends StatelessWidget {
     final dateText = record.sourceConversationId.isEmpty
       ? '手动收藏'
       : '${date.year} / ${date.month.toString().padLeft(2, '0')} / ${date.day.toString().padLeft(2, '0')}';
+    final categoryColor = record.pending
+      ? const Color(0xFF9A7441)
+      : record.category == '共同回忆'
+        ? const Color(0xFF667E83)
+        : record.category == '重要约定'
+          ? const Color(0xFF82765E)
+          : record.category == '个人信息'
+            ? const Color(0xFF687B70)
+            : record.category == '偏好习惯'
+              ? const Color(0xFF77728A)
+              : const Color(0xFF777777);
+    final categoryIcon = record.category == '共同回忆'
+      ? Icons.favorite_border_rounded
+      : record.category == '重要约定'
+        ? Icons.bookmark_border_rounded
+        : record.category == '个人信息'
+          ? Icons.person_outline_rounded
+          : record.category == '偏好习惯'
+            ? Icons.spa_outlined
+            : Icons.auto_awesome_outlined;
     return Container(
       margin: const EdgeInsets.only(left: 5),
       decoration: BoxDecoration(
@@ -621,15 +641,25 @@ class _MemoryCard extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: Stack(children: [
         Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _MemoryPaperPainter()))),
-        Positioned(left: 0, top: 0, bottom: 0, child: Container(width: 3, color: const Color(0xFFE6E6E6))),
+        Positioned(left: 0, top: 0, bottom: 0, child: Container(width: 3, color: categoryColor.withValues(alpha: .72))),
         Padding(
           padding: const EdgeInsets.fromLTRB(17, 15, 13, 14),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-                decoration: BoxDecoration(color: const Color(0xFFF3F3F3), borderRadius: BorderRadius.circular(4)),
-                child: Text(record.category, style: const TextStyle(fontSize: 10, color: Color(0xFF666666))),
+                decoration: BoxDecoration(
+                  color: categoryColor.withValues(alpha: .10),
+                  borderRadius: BorderRadius.circular(5),
+                ),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(categoryIcon, size: 12, color: categoryColor),
+                  const SizedBox(width: 5),
+                  Text(
+                    record.category,
+                    style: TextStyle(fontSize: 10, color: categoryColor, fontWeight: FontWeight.w600),
+                  ),
+                ]),
               ),
               const SizedBox(width: 7),
               Expanded(child: Text(dateText, style: const TextStyle(fontSize: 10, color: Color(0xFF999999)))),
