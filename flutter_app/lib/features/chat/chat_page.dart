@@ -353,6 +353,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
   Timer? _draftSaveTimer;
   String _query = '';
   DateTime? _selectedDay;
+  DateTime? _sourceMessageTime;
   _ChatMessage? _replyingTo;
 
   @override
@@ -442,6 +443,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
         _query = locator.toLowerCase();
         _search.text = locator;
         final sourceTime = widget.initialMessageTime;
+        _sourceMessageTime = sourceTime;
         _selectedDay = sourceTime == null
             ? null
             : DateTime(sourceTime.year, sourceTime.month, sourceTime.day);
@@ -1522,16 +1524,24 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     // conversation on every streaming update. Only create the index list when
     // the user is actively searching or viewing a specific day.
     final hasFilter = _selectedDay != null || _query.isNotEmpty;
-    final visible = hasFilter
-        ? _messages.asMap().entries.where((entry) {
-            final dayMatches = _selectedDay == null ||
-                (entry.value.time.year == _selectedDay!.year &&
-                 entry.value.time.month == _selectedDay!.month &&
-                 entry.value.time.day == _selectedDay!.day);
-            return dayMatches &&
-                (_query.isEmpty || _searchableText(entry.value).contains(_query));
-          }).toList()
-        : null;
+    final exactSourceMatches = _sourceMessageTime == null
+        ? <MapEntry<int, _ChatMessage>>[]
+        : _messages.asMap().entries.where((entry) =>
+            entry.value.time.isAtSameMomentAs(_sourceMessageTime!)).toList();
+    // Prefer the immutable source timestamp. Text search remains a fallback
+    // for older records whose original message timestamp cannot be matched.
+    final visible = exactSourceMatches.isNotEmpty
+        ? exactSourceMatches
+        : hasFilter
+            ? _messages.asMap().entries.where((entry) {
+                final dayMatches = _selectedDay == null ||
+                    (entry.value.time.year == _selectedDay!.year &&
+                     entry.value.time.month == _selectedDay!.month &&
+                     entry.value.time.day == _selectedDay!.day);
+                return dayMatches &&
+                    (_query.isEmpty || _searchableText(entry.value).contains(_query));
+              }).toList()
+            : null;
     final visibleCount = visible?.length ?? _messages.length;
     if (visibleCount == 0) {
       return Center(child: Text(_selectedDay != null ? '这一天还没有聊天记录' : (_query.isEmpty ? '还没有消息，在下面写一句吧。' : '没有找到相关消息'), style: const TextStyle(color: AppColors.muted, fontSize: 13)));
