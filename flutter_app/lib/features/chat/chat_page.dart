@@ -770,12 +770,15 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
           while (plan.toolCalls.isNotEmpty && toolRounds < maxToolRounds) {
             if (cancelToken.isCancelled) break;
             toolRounds++;
+            final callsToRun = plan.toolCalls
+                .take(maxToolCallsPerTurn - executedToolCalls)
+                .toList();
             requestMessages.add({
               'role': 'assistant',
               'content': plan.content,
-              'tool_calls': plan.toolCalls,
+              'tool_calls': callsToRun,
             });
-            for (final call in plan.toolCalls) {
+            for (final call in callsToRun) {
               final function = call['function'] is Map
                   ? Map<String, dynamic>.from(call['function'] as Map)
                   : <String, dynamic>{};
