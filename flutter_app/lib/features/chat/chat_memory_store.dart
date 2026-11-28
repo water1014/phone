@@ -204,7 +204,9 @@ abstract final class ChatMemoryStore {
     for (final existing in allRecords) {
       if (existing.id == candidate.id || existing.pending) continue;
       if (existing.category != candidate.category &&
-          existing.content.trim() != candidateText) continue;
+          existing.content.trim() != candidateText) {
+        continue;
+      }
       final existingText = existing.content.trim();
       final existingTerms = _reviewBigrams(existingText);
       if (existingTerms.isEmpty) continue;
