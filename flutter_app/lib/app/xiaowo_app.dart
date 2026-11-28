@@ -23,7 +23,20 @@ class XiaowoApp extends StatelessWidget {
       GoRoute(path: '/memory', builder: (context, state) => const MemoryPage()),
       GoRoute(
         path: '/chat',
-        builder: (context, state) => const ChatPage(),
+        builder: (context, state) {
+          final extra = state.extra;
+          if (extra is Map) {
+            final conversationId = extra['conversationId'] as String?;
+            final messageText = extra['messageText'] as String?;
+            final messageTimeRaw = extra['messageTime'] as String?;
+            return ChatPage(
+              initialConversationId: conversationId,
+              initialMessageText: messageText,
+              initialMessageTime: messageTimeRaw == null ? null : DateTime.tryParse(messageTimeRaw),
+            );
+          }
+          return const ChatPage();
+        },
         routes: [
           GoRoute(
             path: 'settings',
