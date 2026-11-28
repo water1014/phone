@@ -98,6 +98,31 @@ const xiaowoBuiltInTools = <XiaowoToolDefinition>[
       'required': ['query'],
     },
   ),
+
+  XiaowoToolDefinition(
+    name: 'pause_music',
+    title: '暂停音乐',
+    description: '暂停小窝当前播放的音乐。执行前需要用户确认。',
+    write: true,
+    defaultEnabled: false,
+    inputSchema: {'type': 'object', 'properties': {}},
+  ),
+  XiaowoToolDefinition(
+    name: 'resume_music',
+    title: '继续播放音乐',
+    description: '继续播放小窝当前歌曲。执行前需要用户确认。',
+    write: true,
+    defaultEnabled: false,
+    inputSchema: {'type': 'object', 'properties': {}},
+  ),
+  XiaowoToolDefinition(
+    name: 'next_music',
+    title: '切换下一首',
+    description: '切换到小窝当前播放队列的下一首歌曲。执行前需要用户确认。',
+    write: true,
+    defaultEnabled: false,
+    inputSchema: {'type': 'object', 'properties': {}},
+  ),
   XiaowoToolDefinition(
     name: 'list_music_queue',
     title: '查看播放队列',
