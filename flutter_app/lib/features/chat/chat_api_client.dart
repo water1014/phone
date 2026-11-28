@@ -248,7 +248,7 @@ class ChatApiClient {
           continue;
         }
         if (status < 200 || status >= 300) {
-          throw Exception('HTTP $status：\${response.data}');
+          throw Exception('HTTP $status：${response.data}');
         }
         final decoded = response.data is String
             ? jsonDecode(response.data as String)
