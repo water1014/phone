@@ -485,7 +485,7 @@ class _MusicPageState extends State<MusicPage> {
         page._playerRefresh?.call();
       }).catchError((_) {}));
     }
-    return '已开始播放《\${song.name}》，歌手：\${song.artist}。';
+    return '已开始播放《${song.name}》，歌手：${song.artist}。';
   }
 
   Future<void> _play(MusicSong song, {List<MusicSong>? source}) async {
