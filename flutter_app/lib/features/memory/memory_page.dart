@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import '../chat/chat_memory_store.dart';
 import '../../app/widgets/app_side_drawer.dart';
 
@@ -101,6 +102,20 @@ class _MemoryPageState extends State<MemoryPage> {
       await _load();
     }
     content.dispose();
+  }
+
+  void _openSource(ChatMemoryRecord record) {
+    if (record.sourceConversationId.isEmpty || record.sourceText.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('这条记忆没有可定位的原始聊天来源')),
+      );
+      return;
+    }
+    context.push('/chat', extra: {
+      'conversationId': record.sourceConversationId,
+      'messageText': record.sourceText,
+      'messageTime': record.sourceCreatedAt.toIso8601String(),
+    });
   }
 
   Future<void> _approve(ChatMemoryRecord record) async {
@@ -235,6 +250,7 @@ class _MemoryPageState extends State<MemoryPage> {
                             onLock: () => _toggleLock(visible[index]),
                             onDelete: () => _delete(visible[index]),
                             onApprove: () => _approve(visible[index]),
+                            onOpenSource: () => _openSource(visible[index]),
                           ),
                         ),
             ),
@@ -246,12 +262,13 @@ class _MemoryPageState extends State<MemoryPage> {
 }
 
 class _MemoryCard extends StatelessWidget {
-  const _MemoryCard({required this.record, required this.onEdit, required this.onLock, required this.onDelete, required this.onApprove});
+  const _MemoryCard({required this.record, required this.onEdit, required this.onLock, required this.onDelete, required this.onApprove, required this.onOpenSource});
   final ChatMemoryRecord record;
   final VoidCallback onEdit;
   final VoidCallback onLock;
   final VoidCallback onDelete;
   final VoidCallback onApprove;
+  final VoidCallback onOpenSource;
 
   @override
   Widget build(BuildContext context) {
@@ -318,6 +335,19 @@ class _MemoryCard extends StatelessWidget {
               ]),
               const SizedBox(height: 5),
               Text(record.sourceText, maxLines: 4, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, height: 1.5, color: Color(0xFF777777))),
+              if (record.sourceConversationId.isNotEmpty)
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton.icon(
+                    onPressed: onOpenSource,
+                    icon: const Icon(Icons.open_in_new_rounded, size: 14),
+                    label: const Text('查看原始聊天', style: TextStyle(fontSize: 11)),
+                    style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    ),
+                  ),
+                ),
             ]),
           ),
         ],
