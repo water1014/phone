@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:xiaowo/features/chat/chat_memory_store.dart';
 
 ChatMemoryRecord memory({
@@ -21,6 +22,10 @@ ChatMemoryRecord memory({
 }
 
 void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
   test('flags near-identical memories as possible duplicates', () {
     final existing = memory(id: 'old', content: '我喜欢喝咖啡');
     final candidate = memory(id: 'new', content: '我也喜欢喝咖啡');
@@ -50,6 +55,59 @@ void main() {
     final relations = ChatMemoryStore.reviewRelations(candidate, [candidate, existing]);
 
     expect(relations, isEmpty);
+  });
+
+  test('automatic memory suggestions can be disabled', () async {
+    await ChatMemoryStore.saveSettings(
+      const ChatMemorySettings(autoSuggest: false),
+    );
+
+    await ChatMemoryStore.captureUserMessage(
+      text: '我喜欢喝咖啡',
+      conversationId: 'conversation_settings',
+      createdAt: DateTime(2026, 11, 29),
+    );
+
+    expect(await ChatMemoryStore.load(), isEmpty);
+  });
+
+  test('explicit remember requests can be saved directly', () async {
+    await ChatMemoryStore.saveSettings(
+      const ChatMemorySettings(
+        autoSuggest: false,
+        explicitRequestsAutoApprove: true,
+      ),
+    );
+
+    await ChatMemoryStore.captureUserMessage(
+      text: '记住：我喜欢喝咖啡',
+      conversationId: 'conversation_explicit',
+      createdAt: DateTime(2026, 11, 29),
+    );
+
+    final records = await ChatMemoryStore.load();
+    expect(records, hasLength(1));
+    expect(records.single.content, '我喜欢喝咖啡');
+    expect(records.single.pending, isFalse);
+  });
+
+  test('explicit remember requests can require approval', () async {
+    await ChatMemoryStore.saveSettings(
+      const ChatMemorySettings(
+        autoSuggest: false,
+        explicitRequestsAutoApprove: false,
+      ),
+    );
+
+    await ChatMemoryStore.captureUserMessage(
+      text: '记住：我喜欢喝咖啡',
+      conversationId: 'conversation_pending',
+      createdAt: DateTime(2026, 11, 29),
+    );
+
+    final records = await ChatMemoryStore.load();
+    expect(records, hasLength(1));
+    expect(records.single.pending, isTrue);
   });
 
   test('archive search ranks an exact phrase above a partial keyword match', () {
