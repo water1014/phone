@@ -425,22 +425,41 @@ class _MemoryPageState extends State<MemoryPage> {
                 const SizedBox(height: 10),
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
-                  child: Row(children: _categories.map((item) => Padding(
-                    padding: const EdgeInsets.only(right: 7),
-                    child: GestureDetector(
-                      onTap: () => setState(() => _category = item),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 150),
-                        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
-                        decoration: BoxDecoration(
-                          color: _category == item ? const Color(0xFF171717) : Colors.white,
-                          border: Border.all(color: _category == item ? const Color(0xFF171717) : const Color(0xFFE8E8E8)),
-                          borderRadius: BorderRadius.circular(20),
+                  child: Row(children: _categories.map((item) {
+                    final count = item == '全部'
+                        ? _records.length
+                        : item == '待确认'
+                            ? pending
+                            : _records.where((record) => !record.pending && record.category == item).length;
+                    final selected = _category == item;
+                    return Padding(
+                      padding: const EdgeInsets.only(right: 7),
+                      child: GestureDetector(
+                        onTap: () => setState(() => _category = item),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 150),
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          decoration: BoxDecoration(
+                            color: selected ? const Color(0xFF171717) : Colors.white,
+                            border: Border.all(color: selected ? const Color(0xFF171717) : const Color(0xFFE8E8E8)),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Row(mainAxisSize: MainAxisSize.min, children: [
+                            Text(item, style: TextStyle(fontSize: 11, color: selected ? Colors.white : const Color(0xFF777777))),
+                            const SizedBox(width: 6),
+                            Text(
+                              '$count',
+                              style: TextStyle(
+                                fontSize: 9,
+                                color: selected ? const Color(0xFFD8D8D8) : const Color(0xFFAAAAAA),
+                                fontFeatures: const [FontFeature.tabularFigures()],
+                              ),
+                            ),
+                          ]),
                         ),
-                        child: Text(item, style: TextStyle(fontSize: 11, color: _category == item ? Colors.white : const Color(0xFF777777))),
                       ),
-                    ),
-                  )).toList()),
+                    );
+                  }).toList()),
                 ),
                 const SizedBox(height: 13),
                 if (visible.isEmpty)
