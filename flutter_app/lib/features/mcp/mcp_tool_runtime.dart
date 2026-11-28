@@ -180,6 +180,10 @@ class McpToolRuntime {
         final directory = Directory('${root.path}/chat_generated');
         final file = File('${directory.path}/$filename');
         if (!await file.exists()) throw Exception('仓库中没有找到这个文件');
+        final fileType = await FileSystemEntity.type(file.path, followLinks: false);
+        if (fileType != FileSystemEntityType.file) {
+          throw Exception('出于安全考虑，只能读取仓库内的普通文件');
+        }
         final stat = await file.stat();
         if (stat.size > 2 * 1024 * 1024) throw Exception('文件超过 2 MB，暂不通过聊天工具读取');
         final content = await file.readAsString();
