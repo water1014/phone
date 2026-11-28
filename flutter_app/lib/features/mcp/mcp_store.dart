@@ -336,7 +336,7 @@ abstract final class McpStore {
     }
     final raw = response.data?.toString() ?? '';
     if (raw.trim().isEmpty) return {};
-    if (raw.trimLeft().startsWith('data:')) {
+    if (raw.contains('data:')) {
       for (final line in raw.split('\n')) {
         if (!line.startsWith('data:')) continue;
         final data = line.substring(5).trim();
