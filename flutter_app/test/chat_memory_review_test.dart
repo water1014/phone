@@ -52,6 +52,44 @@ void main() {
     expect(relations, isEmpty);
   });
 
+  test('archive search ranks an exact phrase above a partial keyword match', () {
+    final exact = ChatMemoryStore.scoreArchiveSearch(
+      source: '我喜欢喝手冲咖啡',
+      query: '手冲咖啡',
+      candidateTerms: {'手冲', '冲咖', '咖啡'},
+      documentFrequency: {'手冲': 2, '冲咖': 2, '咖啡': 8},
+      documentCount: 20,
+    );
+    final partial = ChatMemoryStore.scoreArchiveSearch(
+      source: '我平时会喝咖啡',
+      query: '手冲咖啡',
+      candidateTerms: {'手冲', '冲咖', '咖啡'},
+      documentFrequency: {'手冲': 2, '冲咖': 2, '咖啡': 8},
+      documentCount: 20,
+    );
+
+    expect(exact, greaterThan(partial));
+  });
+
+  test('archive search gives rarer matching terms more weight', () {
+    final rare = ChatMemoryStore.scoreArchiveSearch(
+      source: '我喜欢手冲咖啡',
+      query: '手冲咖啡',
+      candidateTerms: {'手冲', '冲咖', '咖啡'},
+      documentFrequency: {'手冲': 1, '冲咖': 1, '咖啡': 1},
+      documentCount: 30,
+    );
+    final common = ChatMemoryStore.scoreArchiveSearch(
+      source: '我喜欢手冲咖啡',
+      query: '手冲咖啡',
+      candidateTerms: {'手冲', '冲咖', '咖啡'},
+      documentFrequency: {'手冲': 20, '冲咖': 20, '咖啡': 20},
+      documentCount: 30,
+    );
+
+    expect(rare, greaterThan(common));
+  });
+
   test('does not mutate or remove any memory records', () {
     final existing = memory(id: 'old', content: '我喜欢喝咖啡', category: '偏好习惯');
     final candidate = memory(id: 'new', content: '我不喜欢喝咖啡', category: '偏好习惯');
