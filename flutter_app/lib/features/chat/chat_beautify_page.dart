@@ -583,6 +583,7 @@ class _ChatBeautifyPageState extends State<ChatBeautifyPage> {
   Future<void> _reset(ChatPreferences p) async {
     await _update(p.copyWith(
       chatThemeName: '雾白',
+      customChatCss: '',
       chatPageColor: '#FAFAFA',
       chatHeaderColor: '#FAFAFA',
       chatComposerColor: '#FAFAFA',
