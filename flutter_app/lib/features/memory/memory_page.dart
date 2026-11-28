@@ -230,263 +230,311 @@ class _MemoryPageState extends State<MemoryPage> {
   @override
   Widget build(BuildContext context) {
     final visible = _visible;
+    final confirmed = _records.where((r) => !r.pending).length;
+    final pending = _records.where((r) => r.pending).length;
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F7F5),
+      backgroundColor: const Color(0xFFFAFAFA),
       appBar: AppBar(
-        backgroundColor: const Color(0xFFF7F7F5),
+        backgroundColor: const Color(0xFFFAFAFA),
         surfaceTintColor: Colors.transparent,
-        title: const Text('记忆', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
-        leading: Builder(
-          builder: (context) => IconButton(
-            tooltip: '打开导航',
-            icon: const Icon(Icons.menu_rounded),
-            onPressed: () => Scaffold.of(context).openDrawer(),
-          ),
-        ),
+        elevation: 0,
+        title: const Text('记忆', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF111111))),
+        centerTitle: true,
+        leading: Builder(builder: (context) => IconButton(
+          tooltip: '打开导航',
+          icon: const Icon(Icons.menu_rounded, size: 20, color: Color(0xFF222222)),
+          onPressed: () => Scaffold.of(context).openDrawer(),
+        )),
         actions: [
-          IconButton(
-            onPressed: _editMemorySettings,
-            tooltip: '记忆规则',
-            icon: const Icon(Icons.tune_rounded),
-          ),
-          IconButton(onPressed: _load, tooltip: '刷新', icon: const Icon(Icons.refresh_rounded)),
-          const SizedBox(width: 4),
+          IconButton(onPressed: _editMemorySettings, tooltip: '记忆规则', icon: const Icon(Icons.tune_rounded, size: 19)),
+          IconButton(onPressed: _load, tooltip: '刷新', icon: const Icon(Icons.refresh_rounded, size: 19)),
+          const SizedBox(width: 5),
         ],
       ),
       drawer: const AppSideDrawer(active: 'memory'),
       floatingActionButton: FloatingActionButton.extended(
+        backgroundColor: const Color(0xFF171717),
+        foregroundColor: Colors.white,
         onPressed: () => _edit(),
         icon: const Icon(Icons.add_rounded),
-        label: const Text('添加记忆'),
+        label: const Text('写下一条记忆'),
       ),
       body: SafeArea(
         top: false,
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(18, 8, 18, 14),
-              child: Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(17),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: const Color(0xFFEAEAE7)),
-                ),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Row(children: [
-                    Container(
-                      width: 38, height: 38,
-                      decoration: BoxDecoration(color: const Color(0xFFF0EEEA), borderRadius: BorderRadius.circular(13)),
-                      child: const Icon(Icons.auto_awesome_rounded, color: Color(0xFF665F55), size: 19),
+        child: _loading
+          ? const Center(child: CircularProgressIndicator(strokeWidth: 1.5, color: Color(0xFF222222)))
+          : Column(children: [
+            Expanded(child: ListView(
+              padding: const EdgeInsets.fromLTRB(18, 8, 18, 110),
+              children: [
+                Container(
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    border: Border.all(color: const Color(0xFFECECEC)),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  padding: const EdgeInsets.fromLTRB(16, 17, 16, 15),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(children: [
+                      Container(
+                        width: 38, height: 38,
+                        decoration: const BoxDecoration(color: Color(0xFFF1F1F1), shape: BoxShape.circle),
+                        child: const Icon(Icons.auto_stories_outlined, color: Color(0xFF222222), size: 19),
+                      ),
+                      const SizedBox(width: 11),
+                      const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text('OUR MEMORY BOOK', style: TextStyle(fontSize: 9, letterSpacing: 1.4, color: Color(0xFF999999), fontWeight: FontWeight.w600)),
+                        SizedBox(height: 4),
+                        Text('一起记住的事', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w600, color: Color(0xFF171717))),
+                      ])),
+                      Text('${_records.length.toString().padLeft(2, '0')}', style: const TextStyle(fontSize: 27, fontWeight: FontWeight.w300, color: Color(0xFF333333))),
+                    ]),
+                    const SizedBox(height: 14),
+                    const Text('把重要的片段留在这里。聊天原文会一直完整保存，这本记忆册只收藏值得反复想起的事。', style: TextStyle(fontSize: 11, height: 1.7, color: Color(0xFF858585))),
+                    const SizedBox(height: 14),
+                    Row(children: [
+                      _MemoryStat(value: '$confirmed', label: '已收录'),
+                      const SizedBox(width: 18),
+                      _MemoryStat(value: '$pending', label: '待确认'),
+                      const Spacer(),
+                      TextButton.icon(
+                        onPressed: _editMemorySettings,
+                        icon: const Icon(Icons.tune_rounded, size: 14),
+                        label: const Text('整理规则', style: TextStyle(fontSize: 11)),
+                        style: TextButton.styleFrom(foregroundColor: const Color(0xFF777777), visualDensity: VisualDensity.compact),
+                      ),
+                    ]),
+                    const SizedBox(height: 8),
+                    TextField(
+                      onChanged: (value) => setState(() => _query = value),
+                      decoration: InputDecoration(
+                        hintText: '搜索记忆或当时说过的话',
+                        hintStyle: const TextStyle(fontSize: 12, color: Color(0xFFAAAAAA)),
+                        prefixIcon: const Icon(Icons.search_rounded, size: 18, color: Color(0xFF888888)),
+                        isDense: true,
+                        filled: true,
+                        fillColor: const Color(0xFFF7F7F7),
+                        contentPadding: const EdgeInsets.symmetric(vertical: 11),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(9), borderSide: BorderSide.none),
+                      ),
                     ),
-                    const SizedBox(width: 11),
-                    const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('宋祁的长期记忆', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-                      SizedBox(height: 3),
-                      Text('独立保存，不会替代或改写聊天原文', style: TextStyle(fontSize: 11, color: Color(0xFF858585))),
-                    ])),
-                    Text('${_records.length}', style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w600)),
                   ]),
-                  const SizedBox(height: 15),
-                  TextField(
-                    onChanged: (value) => setState(() => _query = value),
-                    decoration: InputDecoration(
-                      hintText: '搜索记忆和来源原文',
-                      prefixIcon: const Icon(Icons.search_rounded, size: 19),
-                      isDense: true,
-                      filled: true,
-                      fillColor: const Color(0xFFF7F7F5),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: BorderSide.none),
-                    ),
-                  ),
+                ),
+                const SizedBox(height: 17),
+                Row(children: [
+                  const Text('记忆目录', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF222222))),
+                  const Spacer(),
+                  Text('${visible.length} 条记录', style: const TextStyle(fontSize: 10, color: Color(0xFF999999))),
                 ]),
-              ),
-            ),
-            SizedBox(
-              height: 42,
-              child: ListView(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                scrollDirection: Axis.horizontal,
-                children: _categories.map((item) => Padding(
-                  padding: const EdgeInsets.only(right: 7),
-                  child: ChoiceChip(
-                    label: Text(item),
-                    selected: _category == item,
-                    onSelected: (_) => setState(() => _category = item),
-                    visualDensity: VisualDensity.compact,
-                  ),
-                )).toList(),
-              ),
-            ),
-            const SizedBox(height: 8),
-            Expanded(
-              child: _loading
-                  ? const Center(child: CircularProgressIndicator())
-                  : visible.isEmpty
-                      ? _EmptyMemory(onAdd: () => _edit(), hasAny: _records.isNotEmpty)
-                      : ListView.separated(
-                          padding: const EdgeInsets.fromLTRB(17, 8, 17, 100),
-                          itemCount: visible.length,
-                          separatorBuilder: (_, __) => const SizedBox(height: 10),
-                          itemBuilder: (context, index) => _MemoryCard(
-                            record: visible[index],
-                            relations: _reviewRelations[visible[index].id] ?? const [],
-                            onEdit: () => _edit(visible[index]),
-                            onLock: () => _toggleLock(visible[index]),
-                            onDelete: () => _delete(visible[index]),
-                            onApprove: () => _approve(visible[index]),
-                            onOpenSource: () => _openSource(visible[index]),
-                          ),
+                const SizedBox(height: 10),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(children: _categories.map((item) => Padding(
+                    padding: const EdgeInsets.only(right: 7),
+                    child: GestureDetector(
+                      onTap: () => setState(() => _category = item),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 150),
+                        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: _category == item ? const Color(0xFF171717) : Colors.white,
+                          border: Border.all(color: _category == item ? const Color(0xFF171717) : const Color(0xFFE8E8E8)),
+                          borderRadius: BorderRadius.circular(20),
                         ),
-            ),
-          ],
-        ),
+                        child: Text(item, style: TextStyle(fontSize: 11, color: _category == item ? Colors.white : const Color(0xFF777777))),
+                      ),
+                    ),
+                  )).toList()),
+                ),
+                const SizedBox(height: 13),
+                if (visible.isEmpty)
+                  SizedBox(height: 250, child: _EmptyMemory(onAdd: () => _edit(), hasAny: _records.isNotEmpty))
+                else ...[
+                  Row(children: [
+                    Container(width: 3, height: 15, decoration: BoxDecoration(color: const Color(0xFF222222), borderRadius: BorderRadius.circular(2))),
+                    const SizedBox(width: 8),
+                    const Text('收藏的片段', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF333333))),
+                  ]),
+                  const SizedBox(height: 9),
+                  ...visible.asMap().entries.map((entry) => Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: _MemoryCard(
+                      record: entry.value,
+                      relations: _reviewRelations[entry.value.id] ?? const [],
+                      onEdit: () => _edit(entry.value),
+                      onLock: () => _toggleLock(entry.value),
+                      onDelete: () => _delete(entry.value),
+                      onApprove: () => _approve(entry.value),
+                      onOpenSource: () => _openSource(entry.value),
+                    ),
+                  )),
+                ],
+                const SizedBox(height: 12),
+                const Center(child: Text('每一段被认真留下的日子，都有它的位置。', style: TextStyle(fontSize: 10, color: Color(0xFFB0B0B0), letterSpacing: .3))),
+              ],
+            )),
+          ]),
       ),
     );
   }
+}
+
+class _MemoryStat extends StatelessWidget {
+  const _MemoryStat({required this.value, required this.label});
+  final String value;
+  final String label;
+  @override
+  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
+    Text(value, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Color(0xFF333333))),
+    const SizedBox(width: 4),
+    Text(label, style: const TextStyle(fontSize: 10, color: Color(0xFF999999))),
+  ]);
 }
 
 class _MemoryCard extends StatelessWidget {
   const _MemoryCard({required this.record, required this.relations, required this.onEdit, required this.onLock, required this.onDelete, required this.onApprove, required this.onOpenSource});
   final ChatMemoryRecord record;
   final List<ChatMemoryRelation> relations;
-  final VoidCallback onEdit;
-  final VoidCallback onLock;
-  final VoidCallback onDelete;
-  final VoidCallback onApprove;
-  final VoidCallback onOpenSource;
+  final VoidCallback onEdit, onLock, onDelete, onApprove, onOpenSource;
 
   @override
   Widget build(BuildContext context) {
     final date = record.sourceCreatedAt;
-    final sourceDate = '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+    final hasSource = record.sourceText.trim().isNotEmpty;
+    final dateText = record.sourceConversationId.isEmpty
+      ? '手动收藏'
+      : '${date.year} / ${date.month.toString().padLeft(2, '0')} / ${date.day.toString().padLeft(2, '0')}';
     return Container(
-      padding: const EdgeInsets.fromLTRB(15, 14, 11, 12),
+      margin: const EdgeInsets.only(left: 5),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFEAEAE7)),
+        borderRadius: const BorderRadius.horizontal(left: Radius.circular(3), right: Radius.circular(13)),
+        border: Border.all(color: const Color(0xFFEAEAEA)),
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .035), blurRadius: 16, offset: const Offset(0, 5))],
       ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-            decoration: BoxDecoration(color: const Color(0xFFF2F1EE), borderRadius: BorderRadius.circular(8)),
-            child: Text(record.category, style: const TextStyle(fontSize: 10, color: Color(0xFF6D675F))),
-          ),
-          const SizedBox(width: 7),
-          if (record.origin == 'manual')
-            const Text('手动添加', style: TextStyle(fontSize: 10, color: Color(0xFF999999))),
-          const Spacer(),
-          if (record.pending)
-            const Text('待确认', style: TextStyle(fontSize: 10, color: Color(0xFF9A7441))),
-          if (record.locked) const Icon(Icons.lock_rounded, size: 15, color: Color(0xFF8A7652)),
-          PopupMenuButton<String>(
-            tooltip: '更多操作',
-            icon: const Icon(Icons.more_horiz_rounded, color: Color(0xFF888888)),
-            onSelected: (value) {
-              if (value == 'approve') onApprove();
-              if (value == 'edit') onEdit();
-              if (value == 'lock') onLock();
-              if (value == 'delete') onDelete();
-            },
-            itemBuilder: (context) => [
-              if (record.pending) const PopupMenuItem(value: 'approve', child: Text('确认收录')),
-              const PopupMenuItem(value: 'edit', child: Text('编辑记忆')),
-              PopupMenuItem(value: 'lock', child: Text(record.locked ? '解除锁定' : '锁定记忆')),
-              if (!record.locked) const PopupMenuItem(value: 'delete', child: Text('删除记忆')),
-            ],
-          ),
-        ]),
-        const SizedBox(height: 7),
-        if (record.pending) ...[
-          const SizedBox(height: 8),
-          OutlinedButton.icon(onPressed: onApprove, icon: const Icon(Icons.check_rounded, size: 16), label: const Text('确认收录这条记忆')),
-        ],
-        const SizedBox(height: 4),
-        Text(record.content, style: const TextStyle(fontSize: 14, height: 1.65, color: Color(0xFF292929))),
-        if (relations.isNotEmpty) ...[
-          const SizedBox(height: 10),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: const Color(0xFFFFF9EF),
-              borderRadius: BorderRadius.circular(11),
-              border: Border.all(color: const Color(0xFFF0E5D2)),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Row(children: [
-                  Icon(Icons.fact_check_outlined, size: 14, color: Color(0xFF987344)),
-                  SizedBox(width: 6),
-                  Text('记忆核对提示', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF80643F))),
-                ]),
-                const SizedBox(height: 5),
-                ...relations.map((relation) => Padding(
-                  padding: const EdgeInsets.only(top: 5),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        relation.kind == 'conflict' ? '可能与已有记忆矛盾' : '可能与已有记忆重复',
-                        style: const TextStyle(fontSize: 10, color: Color(0xFF8A6C45), fontWeight: FontWeight.w600),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        relation.record.content,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 11, height: 1.4, color: Color(0xFF756B5D)),
-                      ),
-                    ],
-                  ),
-                )),
-                const SizedBox(height: 5),
-                const Text('仅供你核对，不会自动合并、覆盖或删除任何记忆。', style: TextStyle(fontSize: 10, color: Color(0xFF9A8B77))),
-              ],
-            ),
-          ),
-        ],
-        if (record.sourceText.isNotEmpty) ...[
-          const SizedBox(height: 11),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(11),
-            decoration: BoxDecoration(color: const Color(0xFFF8F8F6), borderRadius: BorderRadius.circular(12)),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                const Icon(Icons.format_quote_rounded, size: 14, color: Color(0xFF99958D)),
-                const SizedBox(width: 5),
-                const Text('来源原文', style: TextStyle(fontSize: 10, color: Color(0xFF88847D))),
-                const Spacer(),
-                Text(record.sourceConversationId.isEmpty ? '手动记录' : sourceDate, style: const TextStyle(fontSize: 10, color: Color(0xFF999999))),
-              ]),
-              const SizedBox(height: 5),
-              Text(record.sourceText, maxLines: 4, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, height: 1.5, color: Color(0xFF777777))),
-              if (record.sourceConversationId.isNotEmpty)
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton.icon(
-                    onPressed: onOpenSource,
-                    icon: const Icon(Icons.open_in_new_rounded, size: 14),
-                    label: const Text('查看原始聊天', style: TextStyle(fontSize: 11)),
-                    style: TextButton.styleFrom(
-                      visualDensity: VisualDensity.compact,
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    ),
-                  ),
-                ),
+      clipBehavior: Clip.antiAlias,
+      child: Stack(children: [
+        Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _MemoryPaperPainter()))),
+        Positioned(left: 0, top: 0, bottom: 0, child: Container(width: 3, color: const Color(0xFFE6E6E6))),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(17, 15, 13, 14),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                decoration: BoxDecoration(color: const Color(0xFFF3F3F3), borderRadius: BorderRadius.circular(4)),
+                child: Text(record.category, style: const TextStyle(fontSize: 10, color: Color(0xFF666666))),
+              ),
+              const SizedBox(width: 7),
+              Expanded(child: Text(dateText, style: const TextStyle(fontSize: 10, color: Color(0xFF999999)))),
+              if (record.pending) const Text('待确认', style: TextStyle(fontSize: 10, color: Color(0xFF9A7441))),
+              if (record.locked) const Padding(padding: EdgeInsets.only(left: 6), child: Icon(Icons.lock_outline_rounded, size: 14, color: Color(0xFF777777))),
+              PopupMenuButton<String>(
+                tooltip: '更多操作',
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 40, minHeight: 36),
+                icon: const Icon(Icons.more_horiz_rounded, size: 19, color: Color(0xFF888888)),
+                onSelected: (value) {
+                  if (value == 'approve') onApprove();
+                  if (value == 'edit') onEdit();
+                  if (value == 'lock') onLock();
+                  if (value == 'delete') onDelete();
+                },
+                itemBuilder: (context) => [
+                  if (record.pending) const PopupMenuItem(value: 'approve', child: Text('确认收录')),
+                  const PopupMenuItem(value: 'edit', child: Text('编辑记忆')),
+                  PopupMenuItem(value: 'lock', child: Text(record.locked ? '解除锁定' : '锁定记忆')),
+                  if (!record.locked) const PopupMenuItem(value: 'delete', child: Text('删除记忆')),
+                ],
+              ),
             ]),
-          ),
-        ],
+            const SizedBox(height: 10),
+            Text(record.content, style: const TextStyle(fontSize: 14, height: 1.85, color: Color(0xFF292929))),
+            if (record.pending) ...[
+              const SizedBox(height: 10),
+              Align(alignment: Alignment.centerLeft, child: OutlinedButton.icon(
+                onPressed: onApprove,
+                icon: const Icon(Icons.check_rounded, size: 15),
+                label: const Text('确认收进记忆册', style: TextStyle(fontSize: 11)),
+                style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFF333333), side: const BorderSide(color: Color(0xFFE3E3E3)), visualDensity: VisualDensity.compact),
+              )),
+            ],
+            if (relations.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(color: const Color(0xFFFAF8F3), border: Border.all(color: const Color(0xFFECE7DC)), borderRadius: BorderRadius.circular(7)),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Row(children: [
+                    Icon(Icons.bookmark_border_rounded, size: 14, color: Color(0xFF8A7652)),
+                    SizedBox(width: 5),
+                    Text('翻阅时的小提示', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Color(0xFF80643F))),
+                  ]),
+                  const SizedBox(height: 6),
+                  ...relations.map((relation) => Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(
+                      '${relation.kind == 'conflict' ? '可能与另一条记忆有出入' : '可能和另一条记忆是同一件事'}：${relation.record.content}',
+                      maxLines: 2, overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 10, height: 1.5, color: Color(0xFF756B5D)),
+                    ),
+                  )),
+                  const SizedBox(height: 4),
+                  const Text('这里只作提醒，不会自动改动任何记录。', style: TextStyle(fontSize: 9, color: Color(0xFF9A8B77))),
+                ]),
+              ),
+            ],
+            if (hasSource) ...[
+              const SizedBox(height: 13),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.fromLTRB(11, 10, 11, 8),
+                decoration: BoxDecoration(color: const Color(0xFFF8F8F7), borderRadius: BorderRadius.circular(7)),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Row(children: [
+                    Icon(Icons.format_quote_rounded, size: 15, color: Color(0xFF999999)),
+                    SizedBox(width: 5),
+                    Text('那时说过的话', style: TextStyle(fontSize: 10, color: Color(0xFF888888), fontWeight: FontWeight.w600)),
+                  ]),
+                  const SizedBox(height: 6),
+                  Text(record.sourceText, maxLines: 4, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, height: 1.7, color: Color(0xFF777777))),
+                  if (record.sourceConversationId.isNotEmpty)
+                    Align(alignment: Alignment.centerRight, child: TextButton.icon(
+                      onPressed: onOpenSource,
+                      icon: const Icon(Icons.arrow_forward_rounded, size: 13),
+                      label: const Text('回到那段聊天', style: TextStyle(fontSize: 10)),
+                      style: TextButton.styleFrom(foregroundColor: const Color(0xFF555555), visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 4)),
+                    )),
+                ]),
+              ),
+            ],
+          ]),
+        ),
       ]),
     );
   }
 }
 
+class _MemoryPaperPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final dot = Paint()..color = const Color(0xFFEDEDED);
+    for (double y = 9; y < size.height; y += 14) {
+      for (double x = 9; x < size.width; x += 14) {
+        canvas.drawCircle(Offset(x, y), .55, dot);
+      }
+    }
+    final hole = Paint()..color = const Color(0xFFF1F1F1);
+    final edge = Paint()..color = const Color(0xFFE5E5E5)..style = PaintingStyle.stroke..strokeWidth = .8;
+    for (double y = 24; y < size.height; y += 54) {
+      canvas.drawCircle(Offset(1, y), 5, hole);
+      canvas.drawCircle(Offset(1, y), 5, edge);
+    }
+  }
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
 class _EmptyMemory extends StatelessWidget {
   const _EmptyMemory({required this.onAdd, required this.hasAny});
   final VoidCallback onAdd;
