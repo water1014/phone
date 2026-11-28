@@ -163,7 +163,7 @@ abstract final class ChatMemoryStore {
   static String _reviewComparableText(String text) {
     return text.toLowerCase()
         .replaceAll(RegExp(r'(不喜欢|不想|不希望|不习惯|不要|不能|不可以|不接受|喜欢|想|希望|习惯|要|可以|接受)'), '')
-        .replaceAll(RegExp(r'[\\s，。！？、；：,.!?;:（）()《》“”"\x27]'), '');
+        .replaceAll(RegExp(r'[\\s，。！？、；：,.!?;:（）()《》“”"\\x27]'), '');
   }
 
   static Set<String> _reviewBigrams(String text) {
@@ -179,7 +179,11 @@ abstract final class ChatMemoryStore {
   static int? _reviewPolarity(String text) {
     final value = text.toLowerCase();
     final negative = RegExp(r'(不喜欢|不想|不希望|不习惯|不要|不能|不可以|不接受)').hasMatch(value);
-    final positive = RegExp(r'(喜欢|想|希望|习惯|要|可以|接受)').hasMatch(value);
+    final withoutNegative = value.replaceAll(
+      RegExp(r'(不喜欢|不想|不希望|不习惯|不要|不能|不可以|不接受)'),
+      '',
+    );
+    final positive = RegExp(r'(喜欢|想|希望|习惯|要|可以|接受)').hasMatch(withoutNegative);
     if (negative == positive) return null;
     return negative ? -1 : 1;
   }
@@ -209,13 +213,7 @@ abstract final class ChatMemoryStore {
       final exact = _reviewComparableText(candidateText) ==
           _reviewComparableText(existingText);
       final existingPolarity = _reviewPolarity(existingText);
-      if (exact || score >= 0.76) {
-        relations.add(ChatMemoryRelation(
-          kind: 'duplicate',
-          record: existing,
-          score: exact ? 1 : score,
-        ));
-      } else if (candidatePolarity != null &&
+      if (candidatePolarity != null &&
           existingPolarity != null &&
           candidatePolarity != existingPolarity &&
           score >= 0.42) {
@@ -223,6 +221,12 @@ abstract final class ChatMemoryStore {
           kind: 'conflict',
           record: existing,
           score: score,
+        ));
+      } else if (exact || score >= 0.76) {
+        relations.add(ChatMemoryRelation(
+          kind: 'duplicate',
+          record: existing,
+          score: exact ? 1 : score,
         ));
       }
     }
