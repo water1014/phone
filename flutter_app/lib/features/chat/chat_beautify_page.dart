@@ -39,7 +39,67 @@ Map<String, String> _cssDeclarations(String css, List<String> hints) {
       final colon = declaration.indexOf(':');
       if (colon < 1) continue;
       final key = declaration.substring(0, colon).trim().toLowerCase();
-      final value = declaration.substring(colon + 1).trim().replaceAll(RegExp(r'\s*!important\s*
+      final value = declaration.substring(colon + 1).split('!important').first.trim();
+      if (value.isNotEmpty) result[key] = value;
+    }
+  }
+  return result;
+}
+
+String? _cssColor(Map<String, String> declarations, List<String> keys) {
+  for (final key in keys) {
+    final value = declarations[key];
+    if (value == null || value.toLowerCase().contains('gradient') || value == 'transparent') continue;
+    final match = RegExp(r'#[0-9a-f]{3,8}\b|rgba?\([^)]*\)', caseSensitive: false).firstMatch(value);
+    if (match != null) return match.group(0);
+  }
+  return null;
+}
+
+double? _cssNumber(Map<String, String> declarations, List<String> keys) {
+  for (final key in keys) {
+    final value = declarations[key];
+    if (value == null) continue;
+    final match = RegExp(r'-?[0-9]+(?:\.[0-9]+)?').firstMatch(value);
+    final number = double.tryParse(match?.group(0) ?? '');
+    if (number != null) return number;
+  }
+  return null;
+}
+
+ChatPreferences _applySupportedCss(ChatPreferences current, String css) {
+  final page = _cssDeclarations(css, ['body', '#chat', '.chat-container', '.chat-page', '.chat-messages', '.messages-container']);
+  final header = _cssDeclarations(css, ['.chat-header', '.message-header', '.header-bar']);
+  final composer = _cssDeclarations(css, ['.chat-composer', '.input-area', '.chat-input-area', '.send-form']);
+  final input = _cssDeclarations(css, ['.chat-input', '.message-input', 'textarea', '.input-box']);
+  final mine = _cssDeclarations(css, ['.user-message', '.message.user', '.mes.user', '.mes[is_user="true"]', '.mes[is_user="1"]', '.user .bubble', '.message--user']);
+  final partner = _cssDeclarations(css, ['.assistant-message', '.message.assistant', '.mes:not', '.mes[is_user="false"]', '.mes[is_user="0"]', '.assistant .bubble', '.message--assistant', '.ai-message']);
+  final pageColor = _cssColor(page, ['background-color', 'background']);
+  final headerColor = _cssColor(header, ['background-color', 'background']);
+  final composerColor = _cssColor(composer, ['background-color', 'background']);
+  final inputColor = _cssColor(input, ['background-color', 'background']);
+  final mineColor = _cssColor(mine, ['background-color', 'background']);
+  final partnerColor = _cssColor(partner, ['background-color', 'background']);
+  final mineText = _cssColor(mine, ['color']);
+  final partnerText = _cssColor(partner, ['color']);
+  return current.copyWith(
+    customChatCss: css,
+    chatThemeName: 'CSS 自定义主题',
+    chatPageColor: pageColor == null ? current.chatPageColor : _hex(_beautyColor(pageColor, const Color(0xFFFAFAFA))),
+    chatHeaderColor: headerColor == null ? current.chatHeaderColor : _hex(_beautyColor(headerColor, const Color(0xFFFAFAFA))),
+    chatComposerColor: composerColor == null ? current.chatComposerColor : _hex(_beautyColor(composerColor, const Color(0xFFFAFAFA))),
+    chatInputColor: inputColor == null ? current.chatInputColor : _hex(_beautyColor(inputColor, Colors.white)),
+    myBubbleColor: mineColor == null ? current.myBubbleColor : _hex(_beautyColor(mineColor, const Color(0xFF333333))),
+    partnerBubbleColor: partnerColor == null ? current.partnerBubbleColor : _hex(_beautyColor(partnerColor, Colors.white)),
+    myTextColor: mineText == null ? current.myTextColor : _hex(_beautyColor(mineText, Colors.white)),
+    partnerTextColor: partnerText == null ? current.partnerTextColor : _hex(_beautyColor(partnerText, _ink)),
+    bubbleRadius: (_cssNumber(mine, ['border-radius']) ?? _cssNumber(partner, ['border-radius']) ?? current.bubbleRadius).clamp(8, 30).toDouble(),
+    chatInputRadius: (_cssNumber(input, ['border-radius']) ?? current.chatInputRadius).clamp(10, 32).toDouble(),
+    fontSize: (_cssNumber(mine, ['font-size']) ?? _cssNumber(partner, ['font-size']) ?? current.fontSize).clamp(12, 20).toDouble(),
+    chatSpacing: (_cssNumber(page, ['gap', 'row-gap']) ?? current.chatSpacing).clamp(2, 22).toDouble(),
+  );
+}
+
 class ChatBeautifyPage extends StatefulWidget {
   const ChatBeautifyPage({super.key});
 
