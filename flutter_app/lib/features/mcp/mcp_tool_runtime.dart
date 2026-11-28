@@ -103,7 +103,7 @@ class McpToolRuntime {
         final decoded = jsonDecode(raw);
         if (decoded is! List) return '日记数据格式暂时无法读取。';
         final type = (arguments['type'] ?? 'all').toString();
-        final limit = ((arguments['limit'] as num?)?.toInt() ?? 10).clamp(1, 20);
+        final limit = ((arguments['limit'] as num?)?.toInt() ?? 10).clamp(1, 20).toInt();
         final entries = decoded.whereType<Map>().where((entry) =>
           type == 'all' || (entry['type'] ?? 'long').toString() == type).toList();
         entries.sort((a, b) => (b['time'] ?? '').toString().compareTo((a['time'] ?? '').toString()));
@@ -129,12 +129,12 @@ class McpToolRuntime {
       case 'search_music':
         return MusicPage.searchSongsForTool(
           (arguments['query'] ?? '').toString(),
-          limit: ((arguments['limit'] as num?)?.toInt() ?? 8).clamp(1, 10),
+          limit: ((arguments['limit'] as num?)?.toInt() ?? 8).clamp(1, 10).toInt(),
         );
       case 'play_music':
         return MusicPage.playSongForTool(
           (arguments['query'] ?? '').toString(),
-          index: ((arguments['index'] as num?)?.toInt() ?? 1).clamp(1, 30),
+          index: ((arguments['index'] as num?)?.toInt() ?? 1).clamp(1, 30).toInt(),
         );
       case 'list_music_queue':
         return MusicPage.readQueueForTool();
@@ -149,7 +149,7 @@ class McpToolRuntime {
         final directory = Directory('${root.path}/chat_generated');
         if (!await directory.exists()) return '仓库里还没有聊天生成的文件。';
         final query = (arguments['query'] ?? '').toString().trim().toLowerCase();
-        final limit = ((arguments['limit'] as num?)?.toInt() ?? 15).clamp(1, 30);
+        final limit = ((arguments['limit'] as num?)?.toInt() ?? 15).clamp(1, 30).toInt();
         final files = <Map<String, dynamic>>[];
         await for (final entity in directory.list(followLinks: false)) {
           if (entity is! File) continue;
