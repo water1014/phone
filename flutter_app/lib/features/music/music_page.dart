@@ -24,6 +24,9 @@ class MusicPage extends StatefulWidget {
   static Future<String> playSongForTool(String query, {int index = 1}) =>
       _MusicPageState.playSongForTool(query, index: index);
   static Future<String> readQueueForTool() => _MusicPageState.readQueueForTool();
+  static Future<String> pauseForTool() => _MusicPageState.pauseForTool();
+  static Future<String> resumeForTool() => _MusicPageState.resumeForTool();
+  static Future<String> nextForTool() => _MusicPageState.nextForTool();
   @override
   State<MusicPage> createState() => _MusicPageState();
 }
@@ -419,6 +422,36 @@ class _MusicPageState extends State<MusicPage> {
     return jsonEncode(rows);
   }
 
+
+  static Future<String> pauseForTool() async {
+    await _audio.pause();
+    return '已暂停当前歌曲。';
+  }
+
+  static Future<String> resumeForTool() async {
+    if (_audio.audioSource == null) return '当前没有可继续播放的歌曲。';
+    unawaited(_audio.play().catchError((Object error) {
+      unawaited(_recordBackgroundError(error));
+    }));
+    return '已继续播放当前歌曲。';
+  }
+
+  static Future<String> nextForTool() async {
+    if (_backgroundQueue.isEmpty) {
+      final prefs = await SharedPreferences.getInstance();
+      _backgroundQueue = _decodeQueue(prefs.getString(_queueKey));
+      _backgroundCurrentId = prefs.getInt(_currentKey) ?? 0;
+    }
+    if (_backgroundQueue.length < 2) return '播放队列中没有下一首歌曲。';
+    final page = _activePage;
+    if (page != null && page.mounted) {
+      await page._next();
+    } else {
+      await _advanceBackgroundQueue();
+    }
+    return '已切换到下一首歌曲。';
+  }
+
   static Future<String> readQueueForTool() async {
     final prefs = await SharedPreferences.getInstance();
     if (_backgroundQueue.isEmpty) {
@@ -469,7 +502,9 @@ class _MusicPageState extends State<MusicPage> {
     await prefs.setString(_queueKey, jsonEncode(_encodeQueue(_backgroundQueue)));
     await prefs.setInt(_currentKey, song.id);
     await _clearBackgroundError();
-    await _audio.play();
+    unawaited(_audio.play().catchError((Object error) {
+      unawaited(_recordBackgroundError(error));
+    }));
     final page = _activePage;
     if (page != null && page.mounted) {
       page.setState(() {
