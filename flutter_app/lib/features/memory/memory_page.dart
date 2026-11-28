@@ -227,6 +227,93 @@ class _MemoryPageState extends State<MemoryPage> {
     }
   }
 
+  List<Widget> _buildTimeline(List<ChatMemoryRecord> records) {
+    final sorted = [...records]
+      ..sort((a, b) => b.sourceCreatedAt.compareTo(a.sourceCreatedAt));
+    final grouped = <String, List<ChatMemoryRecord>>{};
+    for (final record in sorted) {
+      final date = record.sourceCreatedAt;
+      final key = '${date.year}-${date.month.toString().padLeft(2, '0')}';
+      (grouped[key] ??= <ChatMemoryRecord>[]).add(record);
+    }
+
+    final widgets = <Widget>[];
+    String? lastYear;
+    for (final entry in grouped.entries) {
+      final parts = entry.key.split('-');
+      final year = parts.first;
+      final month = int.tryParse(parts.last) ?? 1;
+      if (lastYear != year) {
+        if (widgets.isNotEmpty) widgets.add(const SizedBox(height: 8));
+        widgets.add(
+          Padding(
+            padding: const EdgeInsets.only(top: 8, bottom: 7),
+            child: Row(children: [
+              Text(
+                year,
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w300,
+                  letterSpacing: 1.1,
+                  color: Color(0xFF333333),
+                ),
+              ),
+              const SizedBox(width: 10),
+              const Expanded(child: Divider(color: Color(0xFFE7E7E7), height: 1)),
+            ]),
+          ),
+        );
+        lastYear = year;
+      }
+      widgets.add(
+        Padding(
+          padding: const EdgeInsets.only(top: 5, bottom: 10),
+          child: Row(children: [
+            Container(
+              width: 5,
+              height: 5,
+              decoration: const BoxDecoration(
+                color: Color(0xFF999999),
+                shape: BoxShape.circle,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              '${month.toString().padLeft(2, '0')} 月',
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFF777777),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              '${entry.value.length} 条片段',
+              style: const TextStyle(fontSize: 10, color: Color(0xFFAAAAAA)),
+            ),
+          ]),
+        ),
+      );
+      for (final record in entry.value) {
+        widgets.add(
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: _MemoryCard(
+              record: record,
+              relations: _reviewRelations[record.id] ?? const [],
+              onEdit: () => _edit(record),
+              onLock: () => _toggleLock(record),
+              onDelete: () => _delete(record),
+              onApprove: () => _approve(record),
+              onOpenSource: () => _openSource(record),
+            ),
+          ),
+        );
+      }
+    }
+    return widgets;
+  }
+
   @override
   Widget build(BuildContext context) {
     final visible = _visible;
@@ -356,18 +443,7 @@ class _MemoryPageState extends State<MemoryPage> {
                     const Text('收藏的片段', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF333333))),
                   ]),
                   const SizedBox(height: 9),
-                  ...visible.asMap().entries.map((entry) => Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: _MemoryCard(
-                      record: entry.value,
-                      relations: _reviewRelations[entry.value.id] ?? const [],
-                      onEdit: () => _edit(entry.value),
-                      onLock: () => _toggleLock(entry.value),
-                      onDelete: () => _delete(entry.value),
-                      onApprove: () => _approve(entry.value),
-                      onOpenSource: () => _openSource(entry.value),
-                    ),
-                  )),
+                  ..._buildTimeline(visible),
                 ],
                 const SizedBox(height: 12),
                 const Center(child: Text('每一段被认真留下的日子，都有它的位置。', style: TextStyle(fontSize: 10, color: Color(0xFFB0B0B0), letterSpacing: .3))),
