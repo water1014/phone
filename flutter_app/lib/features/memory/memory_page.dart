@@ -389,10 +389,6 @@ class _MemoryPageState extends State<MemoryPage> {
                   const Spacer(),
                   Text('${visible.length} 条记录', style: const TextStyle(fontSize: 10, color: Color(0xFF999999))),
                 ]),
-                const SizedBox(height: 10),, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF222222))),
-                  const Spacer(),
-                  Text('${visible.length} 条记录', style: const TextStyle(fontSize: 10, color: Color(0xFF999999))),
-                ]),
                 const SizedBox(height: 10),
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
