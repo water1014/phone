@@ -1,7 +1,10 @@
 import 'dart:convert';
+import 'dart:io';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:path_provider/path_provider.dart';
 import 'mcp_store.dart';
 import '../chat/chat_memory_store.dart';
+import '../music/music_page.dart';
 
 typedef ToolApproval = Future<bool> Function(String title, String detail);
 
@@ -122,6 +125,65 @@ class McpToolRuntime {
           'type': item['type'] ?? 'url',
           'source': item['source'] ?? '',
         }).toList());
+
+      case 'search_music':
+        return MusicPage.searchSongsForTool(
+          (arguments['query'] ?? '').toString(),
+          limit: ((arguments['limit'] as num?)?.toInt() ?? 8).clamp(1, 10),
+        );
+      case 'play_music':
+        return MusicPage.playSongForTool(
+          (arguments['query'] ?? '').toString(),
+          index: ((arguments['index'] as num?)?.toInt() ?? 1).clamp(1, 30),
+        );
+      case 'list_music_queue':
+        return MusicPage.readQueueForTool();
+      case 'search_workspace_files':
+        final root = await getApplicationDocumentsDirectory();
+        final directory = Directory('${root.path}/chat_generated');
+        if (!await directory.exists()) return '仓库里还没有聊天生成的文件。';
+        final query = (arguments['query'] ?? '').toString().trim().toLowerCase();
+        final limit = ((arguments['limit'] as num?)?.toInt() ?? 15).clamp(1, 30);
+        final files = <Map<String, dynamic>>[];
+        await for (final entity in directory.list(followLinks: false)) {
+          if (entity is! File) continue;
+          final name = entity.uri.pathSegments.isEmpty ? '' : Uri.decodeComponent(entity.uri.pathSegments.last);
+          if (query.isNotEmpty && !name.toLowerCase().contains(query)) continue;
+          final stat = await entity.stat();
+          files.add({
+            'filename': name,
+            'extension': name.contains('.') ? name.split('.').last.toLowerCase() : '',
+            'sizeBytes': stat.size,
+            'modified': stat.modified.toIso8601String(),
+          });
+        }
+        files.sort((a, b) => (b['modified'] as String).compareTo(a['modified'] as String));
+        return jsonEncode(files.take(limit).toList());
+      case 'read_workspace_text_file':
+        final filename = (arguments['filename'] ?? '').toString().trim();
+        if (filename.isEmpty || filename == '.' || filename == '..' ||
+            filename.contains('/') || filename.contains(String.fromCharCode(92))) {
+          throw Exception('请提供不含路径的完整文件名');
+        }
+        final extension = filename.contains('.') ? filename.split('.').last.toLowerCase() : '';
+        const readableExtensions = {'txt', 'md', 'csv', 'json', 'html', 'htm', 'css', 'js'};
+        if (!readableExtensions.contains(extension)) {
+          throw Exception('出于安全考虑，目前只允许读取文本、网页和数据文件');
+        }
+        final root = await getApplicationDocumentsDirectory();
+        final directory = Directory('${root.path}/chat_generated');
+        final file = File('${directory.path}/$filename');
+        if (!await file.exists()) throw Exception('仓库中没有找到这个文件');
+        final stat = await file.stat();
+        if (stat.size > 2 * 1024 * 1024) throw Exception('文件超过 2 MB，暂不通过聊天工具读取');
+        final content = await file.readAsString();
+        final truncated = content.length > 12000;
+        return jsonEncode({
+          'filename': filename,
+          'content': truncated ? content.substring(0, 12000) : content,
+          'truncated': truncated,
+          'totalCharacters': content.length,
+        });
       case 'save_memory':
         final content = (arguments['content'] ?? '').toString().trim();
         if (content.isEmpty) throw Exception('记忆内容不能为空');
