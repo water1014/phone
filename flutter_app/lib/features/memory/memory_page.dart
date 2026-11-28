@@ -198,6 +198,38 @@ class _MemoryPageState extends State<MemoryPage> {
     });
   }
 
+  Future<void> _showDetail(ChatMemoryRecord record) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) => _MemoryDetailSheet(
+        record: record,
+        relations: _reviewRelations[record.id] ?? const [],
+        onEdit: () {
+          Navigator.pop(sheetContext);
+          _edit(record);
+        },
+        onLock: () async {
+          Navigator.pop(sheetContext);
+          await _toggleLock(record);
+        },
+        onApprove: () async {
+          Navigator.pop(sheetContext);
+          await _approve(record);
+        },
+        onDelete: () async {
+          Navigator.pop(sheetContext);
+          await _delete(record);
+        },
+        onOpenSource: () {
+          Navigator.pop(sheetContext);
+          _openSource(record);
+        },
+      ),
+    );
+  }
+
   Future<void> _approve(ChatMemoryRecord record) async {
     await ChatMemoryStore.update(record.copyWith(pending: false));
     await _load();
@@ -306,6 +338,7 @@ class _MemoryPageState extends State<MemoryPage> {
               onDelete: () => _delete(record),
               onApprove: () => _approve(record),
               onOpenSource: () => _openSource(record),
+              onOpenDetail: () => _showDetail(record),
             ),
           ),
         );
@@ -598,10 +631,10 @@ class _ArchiveCoverPainter extends CustomPainter {
 }
 
 class _MemoryCard extends StatelessWidget {
-  const _MemoryCard({required this.record, required this.relations, required this.onEdit, required this.onLock, required this.onDelete, required this.onApprove, required this.onOpenSource});
+  const _MemoryCard({required this.record, required this.relations, required this.onEdit, required this.onLock, required this.onDelete, required this.onApprove, required this.onOpenSource, required this.onOpenDetail});
   final ChatMemoryRecord record;
   final List<ChatMemoryRelation> relations;
-  final VoidCallback onEdit, onLock, onDelete, onApprove, onOpenSource;
+  final VoidCallback onEdit, onLock, onDelete, onApprove, onOpenSource, onOpenDetail;
 
   @override
   Widget build(BuildContext context) {
@@ -745,9 +778,147 @@ class _MemoryCard extends StatelessWidget {
                 ]),
               ),
             ],
+            const SizedBox(height: 9),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                onPressed: onOpenDetail,
+                icon: const Icon(Icons.open_in_new_rounded, size: 13),
+                label: const Text('打开完整档案', style: TextStyle(fontSize: 10)),
+                style: TextButton.styleFrom(
+                  foregroundColor: const Color(0xFF555555),
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                ),
+              ),
+            ),
           ]),
         ),
       ]),
+    );
+  }
+}
+
+class _MemoryDetailSheet extends StatelessWidget {
+  const _MemoryDetailSheet({
+    required this.record,
+    required this.relations,
+    required this.onEdit,
+    required this.onLock,
+    required this.onApprove,
+    required this.onDelete,
+    required this.onOpenSource,
+  });
+
+  final ChatMemoryRecord record;
+  final List<ChatMemoryRelation> relations;
+  final VoidCallback onEdit, onLock, onApprove, onDelete, onOpenSource;
+
+  @override
+  Widget build(BuildContext context) {
+    final date = record.sourceCreatedAt;
+    final dateLabel = record.sourceConversationId.isEmpty
+        ? '手动收藏'
+        : '${date.year}年${date.month}月${date.day}日';
+    return DraggableScrollableSheet(
+      initialChildSize: .82,
+      minChildSize: .55,
+      maxChildSize: .96,
+      expand: false,
+      builder: (context, scrollController) => Container(
+        decoration: const BoxDecoration(
+          color: Color(0xFFFAFAF8),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+        ),
+        child: ListView(
+          controller: scrollController,
+          padding: const EdgeInsets.fromLTRB(21, 12, 21, 34),
+          children: [
+            Center(
+              child: Container(
+                width: 36,
+                height: 4,
+                decoration: BoxDecoration(color: const Color(0xFFD8D8D5), borderRadius: BorderRadius.circular(4)),
+              ),
+            ),
+            const SizedBox(height: 22),
+            Row(children: [
+              const Text('MEMORY RECORD', style: TextStyle(fontSize: 9, letterSpacing: 1.7, color: Color(0xFF999999), fontWeight: FontWeight.w600)),
+              const Spacer(),
+              if (record.locked) const Icon(Icons.lock_rounded, size: 14, color: Color(0xFF777777)),
+              if (record.pending) const Text('  待确认', style: TextStyle(fontSize: 10, color: Color(0xFF9A7441))),
+            ]),
+            const SizedBox(height: 12),
+            Text(record.category, style: const TextStyle(fontSize: 11, color: Color(0xFF777777))),
+            const SizedBox(height: 8),
+            Text(record.content, style: const TextStyle(fontSize: 19, height: 1.75, fontWeight: FontWeight.w500, color: Color(0xFF252525))),
+            const SizedBox(height: 17),
+            Container(
+              padding: const EdgeInsets.symmetric(vertical: 13),
+              decoration: const BoxDecoration(
+                border: Border.symmetric(horizontal: BorderSide(color: Color(0xFFE9E8E4))),
+              ),
+              child: Row(children: [
+                const Icon(Icons.calendar_today_outlined, size: 13, color: Color(0xFF999999)),
+                const SizedBox(width: 8),
+                Text(dateLabel, style: const TextStyle(fontSize: 11, color: Color(0xFF777777))),
+                const Spacer(),
+                Text(record.locked ? '已锁定' : '可整理', style: const TextStyle(fontSize: 10, color: Color(0xFF999999))),
+              ]),
+            ),
+            if (relations.isNotEmpty) ...[
+              const SizedBox(height: 22),
+              const Text('关联记忆 · RELATED RECORDS', style: TextStyle(fontSize: 10, letterSpacing: .7, color: Color(0xFF777777), fontWeight: FontWeight.w600)),
+              const SizedBox(height: 10),
+              ...relations.map((relation) => Container(
+                width: double.infinity,
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(color: const Color(0xFFF2F0EA), borderRadius: BorderRadius.circular(10)),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(relation.kind == 'conflict' ? '可能存在信息出入' : '可能是相近的记忆', style: const TextStyle(fontSize: 10, color: Color(0xFF80643F), fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 5),
+                  Text(relation.record.content, style: const TextStyle(fontSize: 12, height: 1.6, color: Color(0xFF55514A))),
+                ]),
+              )),
+              const Text('以上只是核对线索，不会自动合并或覆盖。', style: TextStyle(fontSize: 10, color: Color(0xFF999184))),
+            ],
+            if (record.sourceText.trim().isNotEmpty) ...[
+              const SizedBox(height: 24),
+              const Text('原始聊天摘录 · ORIGINAL WORDS', style: TextStyle(fontSize: 10, letterSpacing: .7, color: Color(0xFF777777), fontWeight: FontWeight.w600)),
+              const SizedBox(height: 10),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(15),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  border: Border.all(color: const Color(0xFFEAE9E5)),
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: Text(record.sourceText, style: const TextStyle(fontSize: 12, height: 1.8, color: Color(0xFF666666))),
+              ),
+              if (record.sourceConversationId.isNotEmpty)
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton.icon(
+                    onPressed: onOpenSource,
+                    icon: const Icon(Icons.forum_outlined, size: 14),
+                    label: const Text('回到原始聊天', style: TextStyle(fontSize: 11)),
+                  ),
+                ),
+            ],
+            const SizedBox(height: 23),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              OutlinedButton.icon(onPressed: onEdit, icon: const Icon(Icons.edit_outlined, size: 15), label: const Text('编辑')),
+              OutlinedButton.icon(onPressed: onLock, icon: Icon(record.locked ? Icons.lock_open_rounded : Icons.lock_outline_rounded, size: 15), label: Text(record.locked ? '解除锁定' : '锁定')),
+              if (record.pending)
+                FilledButton.tonalIcon(onPressed: onApprove, icon: const Icon(Icons.check_rounded, size: 15), label: const Text('确认收录')),
+              if (!record.locked)
+                TextButton.icon(onPressed: onDelete, icon: const Icon(Icons.delete_outline_rounded, size: 15), label: const Text('删除')),
+            ]),
+          ],
+        ),
+      ),
     );
   }
 }
