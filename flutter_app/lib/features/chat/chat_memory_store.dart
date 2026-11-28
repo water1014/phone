@@ -185,7 +185,7 @@ abstract final class ChatMemoryStore {
       return cleaned.isEmpty ? value : cleaned;
     }
     final durableSignals = RegExp(
-      r'(我喜欢|我不喜欢|我讨厌|我希望|我习惯|我偏好|以后不要|以后别|以后记得|请不要忘记|我的生日|我的名字|我的职业|我们的约定|我们约定|我们第一次|对我来说很重要)',
+      r'(我喜欢|我不喜欢|我讨厌|我希望|我习惯|我偏好|以后不要|以后别|以后记得|请不要忘记|我的生日|我的名字|我的职业|我的专业|我的目标|我正在|我目前|我在准备|我打算|我计划|我养了|我家有|我们的约定|我们约定|我们决定|我们第一次|每年|每周|每天|通常|对我来说很重要)',
     );
     if (durableSignals.hasMatch(value)) return value;
     return null;
