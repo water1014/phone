@@ -420,7 +420,7 @@ abstract final class ChatMemoryStore {
   /// BM25-inspired local ranking over the inverted index. It combines exact
   /// phrase matches, rare-term weighting, and query-term coverage without
   /// requiring embeddings, network access, or an external vector database.
-  static int _hybridScore({
+  static int scoreArchiveSearch({
     required String source,
     required String query,
     required Set<String> candidateTerms,
@@ -627,7 +627,7 @@ abstract final class ChatMemoryStore {
         if (message.isSystem || message.isTyping || message.text.trim().isEmpty) continue;
         final key = '${message.createdAt.microsecondsSinceEpoch}:${message.mine}:${message.text}';
         if (conversation.id == activeConversationId && recentMessageKeys.contains(key)) continue;
-        final score = _hybridScore(
+        final score = scoreArchiveSearch(
           source: message.text,
           query: query,
           candidateTerms: candidateTerms,
