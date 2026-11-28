@@ -796,10 +796,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
               } catch (_) {
                 arguments = {};
               }
-              final matchingToolTitles = xiaowoBuiltInTools
-                  .where((item) => item.name == toolName)
-                  .map((item) => item.title);
-              final title = matchingToolTitles.isEmpty ? toolName : matchingToolTitles.first;
+              final title = await McpToolRuntime.titleForTool(toolName);
               if (mounted) {
                 setState(() {
                   final current = _messages[replyIndex];
