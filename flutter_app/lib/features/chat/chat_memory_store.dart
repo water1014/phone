@@ -305,8 +305,8 @@ abstract final class ChatMemoryStore {
     return ranked.take(limit).map((entry) => entry.item).toList();
   }
 
-  static const _originalIndexKey = 'chat.originalMessageIndex.v1';
-  static const _originalIndexBuiltKey = 'chat.originalMessageIndex.built.v1';
+  static const _originalIndexKey = 'chat.originalMessageIndex.v2';
+  static const _originalIndexBuiltKey = 'chat.originalMessageIndex.built.v2';
 
   static Set<String> _indexTerms(String text) {
     final terms = <String>{};
