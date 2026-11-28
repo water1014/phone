@@ -507,6 +507,7 @@ class _ChatBeautifyPageState extends State<ChatBeautifyPage> {
             },
           },
           'background': {'image': wallpaper, 'style': 'plain'},
+          if (p.customChatCss.isNotEmpty) 'css': p.customChatCss,
         },
       };
       final bytes = Uint8List.fromList(utf8.encode(const JsonEncoder.withIndent('  ').convert(data)));
@@ -570,12 +571,12 @@ double? _cssNumber(Map<String, String> declarations, List<String> keys) {
 }
 
 ChatPreferences _applySupportedCss(ChatPreferences current, String css) {
-  final page = _cssDeclarations(css, ['body', '.chat-container', '.chat-page', '.chat-messages', '.messages-container']);
+  final page = _cssDeclarations(css, ['body', '#chat', '.chat-container', '.chat-page', '.chat-messages', '.messages-container']);
   final header = _cssDeclarations(css, ['.chat-header', '.message-header', '.header-bar']);
   final composer = _cssDeclarations(css, ['.chat-composer', '.input-area', '.chat-input-area', '.send-form']);
   final input = _cssDeclarations(css, ['.chat-input', '.message-input', 'textarea', '.input-box']);
-  final mine = _cssDeclarations(css, ['.user-message', '.message.user', '.mes.user', '.user .bubble', '.message--user']);
-  final partner = _cssDeclarations(css, ['.assistant-message', '.message.assistant', '.mes:not', '.assistant .bubble', '.message--assistant', '.ai-message']);
+  final mine = _cssDeclarations(css, ['.user-message', '.message.user', '.mes.user', '.mes[is_user="true"]', '.mes[is_user="1"]', '.user .bubble', '.message--user']);
+  final partner = _cssDeclarations(css, ['.assistant-message', '.message.assistant', '.mes:not', '.mes[is_user="false"]', '.mes[is_user="0"]', '.assistant .bubble', '.message--assistant', '.ai-message']);
   final pageColor = _cssColor(page, ['background-color', 'background']);
   final headerColor = _cssColor(header, ['background-color', 'background']);
   final composerColor = _cssColor(composer, ['background-color', 'background']);
