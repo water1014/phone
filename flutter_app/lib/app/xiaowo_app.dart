@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../features/home/home_page.dart';
 import '../features/chat/chat_page.dart';
+import '../features/chat/sticker_page.dart';
 import '../features/chat/chat_settings_page.dart';
 import '../features/chat/chat_beautify_page.dart';
 import '../features/chat/chat_connection_settings_page.dart';
@@ -21,6 +22,7 @@ class XiaowoApp extends StatelessWidget {
       GoRoute(path: '/diary', builder: (context, state) => const DiaryPage()),
       GoRoute(path: '/workspace', builder: (context, state) => const WorkspacePage()),
       GoRoute(path: '/memory', builder: (context, state) => const MemoryPage()),
+      GoRoute(path: '/stickers', builder: (context, state) => const StickerPage()),
       GoRoute(
         path: '/chat',
         builder: (context, state) {
