@@ -242,7 +242,8 @@ class _McpPageState extends State<McpPage> {
       Icon(Icons.lightbulb_outline_rounded, size: 17, color: _muted), SizedBox(width: 9),
       Expanded(child: Text('开启工具后，宋祁可以在聊天中根据需要主动提出调用。关闭的工具不会发送给模型，也无法执行。', style: TextStyle(fontSize: 10, height: 1.6, color: _muted))),
     ])]),
-  ];
+    ];
+  }
 
   Widget _toolTile(XiaowoToolDefinition tool) {
     final enabled = _enabled(tool.name, fallback: tool.defaultEnabled);
