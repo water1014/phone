@@ -222,7 +222,7 @@ abstract final class ChatMemoryStore {
           record: existing,
           score: score,
         ));
-      } else if (exact || score >= 0.76) {
+      } else if (exact || score >= 0.55) {
         relations.add(ChatMemoryRelation(
           kind: 'duplicate',
           record: existing,
