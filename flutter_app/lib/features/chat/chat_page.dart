@@ -1000,64 +1000,6 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     }
   }
 
-  Future<String?> _promptMemoryText({String initial = '', String title = '添加长期记忆'}) async {
-    final controller = TextEditingController(text: initial);
-    final result = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(title),
-        content: SizedBox(
-          width: 420,
-          child: TextField(
-            controller: controller,
-            minLines: 3,
-            maxLines: 8,
-            decoration: const InputDecoration(
-              hintText: '写下希望宋祁长期记住的内容',
-              border: OutlineInputBorder(),
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('取消')),
-          TextButton(onPressed: () => Navigator.pop(dialogContext, controller.text), child: const Text('保存')),
-        ],
-      ),
-    );
-    controller.dispose();
-    return result;
-  }
-
-  Future<void> _showMemoryDetails(ChatMemoryRecord memory) async {
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(memory.category),
-        content: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(memory.content),
-              if (memory.sourceText.isNotEmpty) ...[
-                const SizedBox(height: 14),
-                const Text('来源原文', style: TextStyle(fontWeight: FontWeight.w600)),
-                const SizedBox(height: 5),
-                Text(memory.sourceText, style: const TextStyle(color: Color(0xFF777777))),
-              ],
-              const SizedBox(height: 10),
-              Text(memory.origin == 'manual' ? '手动添加' : '从聊天中自动捕捉',
-                  style: const TextStyle(fontSize: 11, color: Color(0xFF888888))),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('关闭')),
-        ],
-      ),
-    );
-  }
-
   Future<void> _showMemoryManager() async {
     if (!mounted) return;
     context.push('/memory');
