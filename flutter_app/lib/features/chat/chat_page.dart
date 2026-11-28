@@ -757,13 +757,19 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       final enabledToolSchemas = await McpToolRuntime.enabledToolSchemas();
       if (enabledToolSchemas.isNotEmpty) {
         try {
-          final plan = await _api.requestToolPlan(
+          var plan = await _api.requestToolPlan(
             config: config,
             messages: requestMessages,
             tools: enabledToolSchemas,
             cancelToken: cancelToken,
           );
-          if (plan.toolCalls.isNotEmpty) {
+          var toolRounds = 0;
+          var executedToolCalls = 0;
+          const maxToolRounds = 4;
+          const maxToolCallsPerTurn = 8;
+          while (plan.toolCalls.isNotEmpty && toolRounds < maxToolRounds) {
+            if (cancelToken.isCancelled) break;
+            toolRounds++;
             requestMessages.add({
               'role': 'assistant',
               'content': plan.content,
@@ -774,7 +780,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                   ? Map<String, dynamic>.from(call['function'] as Map)
                   : <String, dynamic>{};
               final toolName = (function['name'] ?? '').toString();
-              final callId = (call['id'] ?? 'call_${DateTime.now().microsecondsSinceEpoch}').toString();
+              final callId = (call['id'] ?? 'call_\${DateTime.now().microsecondsSinceEpoch}').toString();
               Map<String, dynamic> arguments = {};
               try {
                 final rawArguments = function['arguments'];
@@ -787,16 +793,19 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
               } catch (_) {
                 arguments = {};
               }
-              final matchingToolTitles = xiaowoBuiltInTools.where((item) => item.name == toolName).map((item) => item.title);
+              final matchingToolTitles = xiaowoBuiltInTools
+                  .where((item) => item.name == toolName)
+                  .map((item) => item.title);
               final title = matchingToolTitles.isEmpty ? toolName : matchingToolTitles.first;
               if (mounted) {
                 setState(() {
                   final current = _messages[replyIndex];
+                  final status = '第 $toolRounds 轮工具调用：$title';
                   _messages[replyIndex] = _ChatMessage(
                     text: current.text,
                     mine: false,
                     time: current.time,
-                    reasoning: '${current.reasoning ?? ''}${current.reasoning == null || current.reasoning!.isEmpty ? '' : '\n'}正在调用工具：$title',
+                    reasoning: '\${current.reasoning ?? ''}\${current.reasoning == null || current.reasoning!.isEmpty ? '' : '\n'}$status',
                     isTyping: true,
                     inputTokens: plan.inputTokens ?? current.inputTokens,
                     outputTokens: plan.outputTokens ?? current.outputTokens,
@@ -805,18 +814,24 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
               }
               var resultText = '';
               var succeeded = true;
-              try {
-                resultText = await McpToolRuntime.execute(
-                  name: toolName,
-                  arguments: arguments,
-                  activeConversationId: _activeConversationId,
-                  recentMessageKeys: recentMessageKeys,
-                  approve: _confirmMcpTool,
-                );
-              } catch (error) {
+              if (executedToolCalls >= maxToolCallsPerTurn) {
                 succeeded = false;
-                resultText = '工具执行失败：${error.toString().replaceFirst('Exception: ', '')}';
+                resultText = '本轮工具调用已达到安全上限（$maxToolCallsPerTurn 次），剩余调用未执行。';
+              } else {
+                try {
+                  resultText = await McpToolRuntime.execute(
+                    name: toolName,
+                    arguments: arguments,
+                    activeConversationId: _activeConversationId,
+                    recentMessageKeys: recentMessageKeys,
+                    approve: _confirmMcpTool,
+                  );
+                } catch (error) {
+                  succeeded = false;
+                  resultText = '工具执行失败：\${error.toString().replaceFirst('Exception: ', '')}';
+                }
               }
+              executedToolCalls++;
               await McpStore.recordCall(McpCallRecord(
                 name: toolName,
                 title: title,
@@ -832,11 +847,34 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                 'content': resultText.length > 12000 ? resultText.substring(0, 12000) : resultText,
               });
             }
-            responseStream = _api.streamReply(
-              config: config,
-              messages: requestMessages,
-              cancelToken: cancelToken,
-            );
+            if (toolRounds < maxToolRounds && executedToolCalls < maxToolCallsPerTurn) {
+              plan = await _api.requestToolPlan(
+                config: config,
+                messages: requestMessages,
+                tools: enabledToolSchemas,
+                cancelToken: cancelToken,
+              );
+            } else {
+              plan = const ChatToolPlan();
+              break;
+            }
+          }
+          if (executedToolCalls > 0) {
+            if (plan.content.trim().isNotEmpty && plan.toolCalls.isEmpty) {
+              responseStream = Stream<ChatStreamEvent>.value(ChatStreamEvent(
+                textDelta: plan.content,
+                reasoningDelta: plan.reasoning,
+                inputTokens: plan.inputTokens,
+                outputTokens: plan.outputTokens,
+                finished: true,
+              ));
+            } else {
+              responseStream = _api.streamReply(
+                config: config,
+                messages: requestMessages,
+                cancelToken: cancelToken,
+              );
+            }
           } else if (plan.content.trim().isNotEmpty) {
             responseStream = Stream<ChatStreamEvent>.value(ChatStreamEvent(
               textDelta: plan.content,
