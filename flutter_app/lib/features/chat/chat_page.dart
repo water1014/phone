@@ -1000,10 +1000,413 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     }
   }
 
+  Future<String?> _promptMemoryText({String initial = '', String title = '添加长期记忆'}) async {
+    final controller = TextEditingController(text: initial);
+    final result = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(title),
+        content: SizedBox(
+          width: 420,
+          child: TextField(
+            controller: controller,
+            minLines: 3,
+            maxLines: 8,
+            decoration: const InputDecoration(
+              hintText: '写下希望宋祁长期记住的内容',
+              border: OutlineInputBorder(),
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('取消')),
+          TextButton(onPressed: () => Navigator.pop(dialogContext, controller.text), child: const Text('保存')),
+        ],
+      ),
+    );
+    controller.dispose();
+    return result;
+  }
+
+  Future<void> _showMemoryDetails(ChatMemoryRecord memory) async {
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(memory.category),
+        content: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(memory.content),
+              if (memory.sourceText.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                const Text('来源原文', style: TextStyle(fontWeight: FontWeight.w600)),
+                const SizedBox(height: 5),
+                Text(memory.sourceText, style: const TextStyle(color: Color(0xFF777777))),
+              ],
+              const SizedBox(height: 10),
+              Text(memory.origin == 'manual' ? '手动添加' : '从聊天中自动捕捉',
+                  style: const TextStyle(fontSize: 11, color: Color(0xFF888888))),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('关闭')),
+        ],
+      ),
+    );
+  }
+
   Future<void> _showMemoryManager() async {
     if (!mounted) return;
     context.push('/memory');
   }
+
+  int _estimatePromptTokens(List<Map<String, dynamic>> messages) {
+    var characters = 0;
+    for (final message in messages) {
+      final content = message['content'];
+      if (content is String) {
+        characters += content.runes.length;
+      } else if (content is List) {
+        for (final part in content) {
+          if (part is Map && part['text'] is String) {
+            characters += (part['text'] as String).runes.length;
+          } else if (part is Map && part.containsKey('image_url')) {
+            characters += 1000;
+          }
+        }
+      }
+    }
+    // A conservative local estimate. Provider-reported prompt_tokens take priority.
+    return characters + messages.length * 6;
+  }
+
+  Future<void> _showContextUsageSettings() async {
+    final controller = TextEditingController(text: _contextWindowLimit.toString());
+    final updatedLimit = await showDialog<int>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('上下文容量与 Token 统计'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('当前模型：$_contextModelKey'),
+            Text('当前窗口上限：$_contextWindowLimit tokens'),
+            const SizedBox(height: 8),
+            Text('最近一次请求：${_lastPromptTokens == 0 ? '尚无统计' : '约 $_lastPromptTokens tokens'}'),
+            const SizedBox(height: 8),
+            if (_hasCacheMetrics) ...[
+              Text('累计缓存命中：$_cacheHitTokensTotal tokens'),
+              Text('累计未命中：$_cacheMissTokensTotal tokens'),
+              Text('累计缓存写入：$_cacheCreationTokensTotal tokens'),
+              Text('缓存命中率：${(_cacheHitTokensTotal + _cacheMissTokensTotal) == 0 ? '暂无有效样本' : '${(_cacheHitTokensTotal * 100 / (_cacheHitTokensTotal + _cacheMissTokensTotal)).toStringAsFixed(1)}%'}'),
+            ] else
+              const Text('当前服务商尚未返回缓存用量字段，暂时无法计算命中率。', style: TextStyle(fontSize: 11, color: Color(0xFF777777))),
+            const SizedBox(height: 12),
+            TextField(
+              controller: controller,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: '当前模型的上下文容量',
+                helperText: '请按模型说明填写。接近上限时会提醒，不会自动换窗或压缩聊天记录。',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 6),
+            const Text('接口返回实际 Token 用量时优先采用实际值；没有用量数据时使用本地估算。估算并非精确 tokenizer。', style: TextStyle(fontSize: 11, color: Color(0xFF777777))),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('取消')),
+          TextButton(
+            onPressed: () {
+              final value = int.tryParse(controller.text.trim());
+              if (value != null && value >= 1024) Navigator.pop(dialogContext, value);
+            },
+            child: const Text('保存'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (updatedLimit == null) return;
+    await ChatConversationStore.saveContextLimit(_contextModelKey, updatedLimit);
+    if (mounted) setState(() => _contextWindowLimit = updatedLimit);
+  }
+
+  Future<void> _createNewConversation() async {
+    if (_sending) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('等当前回复完成后再换窗哦')),
+      );
+      return;
+    }
+    await _persistChat();
+    final created = await ChatConversationStore.create();
+    if (!mounted) return;
+    setState(() {
+      _activeConversationId = created.id;
+      _messages.clear();
+      _searching = false;
+      _query = '';
+      _search.clear();
+      _selectedDay = null;
+      _replyingTo = null;
+      _showJumpLatest = false;
+      _loadingHistory = false;
+    });
+    _scrollToLatest(immediate: true);
+  }
+
+  Future<void> _switchConversation(String id) async {
+    if (_sending || id == _activeConversationId) return;
+    await _persistChat();
+    await ChatConversationStore.switchTo(id);
+    final conversations = await ChatConversationStore.loadConversations();
+    ChatConversationRecord? selected;
+    for (final item in conversations) {
+      if (item.id == id) selected = item;
+    }
+    final selectedConversation = selected;
+    if (selectedConversation == null) return;
+    final saved = await ChatConversationStore.loadMessages(id);
+    if (!mounted) return;
+    setState(() {
+      _activeConversationId = selectedConversation.id;
+      _messages
+        ..clear()
+        ..addAll(saved.map((message) => _ChatMessage(
+          text: message.text,
+          mine: message.mine,
+          time: message.createdAt,
+          reasoning: message.reasoning,
+          isSystem: message.isSystem,
+          inputTokens: message.inputTokens,
+          outputTokens: message.outputTokens,
+          imagePath: message.imagePath,
+          stickerUrl: message.stickerUrl,
+          audioPath: message.audioPath,
+          audioDurationMs: message.audioDurationMs,
+          attachmentPath: message.attachmentPath,
+          attachmentName: message.attachmentName,
+          attachmentSize: message.attachmentSize,
+          alternateReplies: message.alternateReplies,
+          selectedAlternative: message.selectedAlternative,
+          replyToText: message.replyToText,
+          replyToMine: message.replyToMine,
+          replyLayoutOverride: message.replyLayoutOverride,
+        )));
+      _searching = false;
+      _query = '';
+      _search.clear();
+      _selectedDay = null;
+      _replyingTo = null;
+      _showJumpLatest = false;
+      _loadingHistory = false;
+    });
+    _scrollToLatest(immediate: true);
+  }
+
+  Future<void> _showConversationPicker() async {
+    if (_sending) return;
+    final conversations = await ChatConversationStore.loadConversations();
+    if (!mounted) return;
+    final selectedId = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: Colors.white,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: SizedBox(
+          height: MediaQuery.of(sheetContext).size.height * 0.62,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Padding(
+                padding: EdgeInsets.fromLTRB(20, 4, 20, 14),
+                child: Text('聊天窗口', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+              ),
+              Expanded(
+                child: conversations.isEmpty
+                    ? const Center(child: Text('还没有其他聊天窗口'))
+                    : ListView.separated(
+                        itemCount: conversations.length,
+                        separatorBuilder: (_, __) => const Divider(height: 1, indent: 64),
+                        itemBuilder: (context, index) {
+                          final item = conversations[index];
+                          final date = item.updatedAt;
+                          final timeLabel = '${date.month}月${date.day}日 ${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
+                          return ListTile(
+                            leading: CircleAvatar(
+                              backgroundColor: item.id == _activeConversationId ? const Color(0xFFE9E9E9) : const Color(0xFFF5F5F5),
+                              child: Icon(item.id == _activeConversationId ? Icons.chat_bubble_rounded : Icons.chat_bubble_outline_rounded, size: 18, color: const Color(0xFF555555)),
+                            ),
+                            title: Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                            subtitle: Text(timeLabel),
+                            trailing: item.id == _activeConversationId ? const Icon(Icons.check_circle_rounded, color: Color(0xFF555555)) : null,
+                            onTap: () => Navigator.pop(sheetContext, item.id),
+                          );
+                        },
+                      ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (selectedId != null && selectedId != _activeConversationId) {
+      await _switchConversation(selectedId);
+    }
+  }
+
+  void _stopGeneration() {
+    _activeCancelToken?.cancel('用户停止生成');
+  }
+
+  String _dayLabel(DateTime date) {
+    final now = DateTime.now();
+    if (date.year == now.year && date.month == now.month && date.day == now.day) {
+      return '今天 · ${['周一', '周二', '周三', '周四', '周五', '周六', '周日'][date.weekday - 1]}';
+    }
+    return '${date.month}月${date.day}日';
+  }
+
+  String _clock(DateTime date) =>
+      '${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<ChatPreferences>(
+      valueListenable: ChatPreferenceStore.value,
+      builder: (context, prefs, _) => Scaffold(
+        resizeToAvoidBottomInset: false,
+        drawer: const AppSideDrawer(active: 'chat'),
+        drawerEnableOpenDragGesture: false,
+        backgroundColor: _chatColor(prefs.chatPageColor, const Color(0xFFFAFAFA)),
+        body: Stack(
+          children: [
+            Positioned.fill(child: _buildWallpaper(prefs)),
+            SafeArea(
+              bottom: false,
+              child: Column(
+                children: [
+                  _buildHeader(prefs),
+                  if (_searching) _buildSearchBar(),
+                  if (_selectedDay != null) _buildDayFilterBar(),
+                  Expanded(child: _buildMessages(prefs)),
+                  AnimatedPadding(
+                    duration: const Duration(milliseconds: 180),
+                    curve: Curves.easeOut,
+                    padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+                    child: _buildComposer(prefs),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHeader(ChatPreferences prefs) => Builder(builder: (scaffoldContext) => Container(
+    height: 66,
+    padding: const EdgeInsets.symmetric(horizontal: 12),
+    decoration: BoxDecoration(
+      color: _chatColor(prefs.chatHeaderColor, const Color(0xFFFAFAFA)),
+      border: Border(bottom: BorderSide(color: _chatColor(prefs.chatBorderColor, const Color(0xFFE7E7E7)))),
+    ),
+    child: Row(children: [
+      Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: () => Scaffold.of(scaffoldContext).openDrawer(),
+          child: const SizedBox(
+            width: 42, height: 42,
+            child: Icon(Icons.menu_rounded, size: 22, color: Color(0xFF333333)),
+          ),
+        ),
+      ),
+      const Spacer(),
+      Row(mainAxisSize: MainAxisSize.min, children: [
+        if (prefs.showAvatar) ...[
+          CircleAvatar(
+            radius: 19,
+            backgroundColor: const Color(0xFFEAEAEA),
+            backgroundImage: prefs.partnerAvatarPath != null && File(prefs.partnerAvatarPath!).existsSync()
+                ? FileImage(File(prefs.partnerAvatarPath!))
+                : null,
+            child: prefs.partnerAvatarPath != null && File(prefs.partnerAvatarPath!).existsSync()
+                ? null
+                : Text(
+                    prefs.partnerName.trim().isEmpty ? '祁' : prefs.partnerName.trim().substring(0, 1),
+                    style: const TextStyle(color: Color(0xFF444444), fontSize: 15, fontWeight: FontWeight.w600),
+                  ),
+          ),
+          const SizedBox(width: 9),
+        ],
+        Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(prefs.partnerName.trim().isEmpty ? '宋祁' : prefs.partnerName, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Color(0xFF202020))),
+            const SizedBox(height: 3),
+            const Row(children: [
+              Icon(Icons.circle, size: 6, color: Color(0xFF555555)),
+              SizedBox(width: 5),
+              Text('在这里陪你', style: TextStyle(fontSize: 10, color: Color(0xFF888888))),
+            ]),
+          ],
+        ),
+      ]),
+      const Spacer(),
+      _HeaderAction(
+        icon: _searching ? Icons.close_rounded : Icons.search_rounded,
+        tooltip: '搜索聊天',
+        onTap: () => setState(() {
+          _searching = !_searching;
+          _query = '';
+          _search.clear();
+        }),
+      ),
+      const SizedBox(width: 7),
+      PopupMenuButton<String>(
+        tooltip: '更多',
+        padding: EdgeInsets.zero,
+        icon: const Icon(Icons.more_horiz_rounded, color: Color(0xFF666666), size: 23),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        onSelected: (value) {
+          if (value == 'settings') context.push('/chat/settings');
+          if (value == 'new_window') unawaited(_createNewConversation());
+          if (value == 'switch_window') unawaited(_showConversationPicker());
+          if (value == 'context_usage') unawaited(_showContextUsageSettings());
+          if (value == 'memory') unawaited(_showMemoryManager());
+          if (value == 'latest') {
+            FocusScope.of(context).unfocus();
+            _scrollToLatest();
+          }
+          if (value == 'search') setState(() => _searching = true);
+          if (value == 'date') _chooseChatDate();
+          if (value == 'all') setState(() => _selectedDay = null);
+        },
+        itemBuilder: (context) => const [
+          PopupMenuItem(value: 'search', child: Text('搜索聊天记录')),
+          PopupMenuItem(value: 'date', child: Text('按日期查看')),
+          PopupMenuItem(value: 'all', child: Text('显示全部消息')),
+          PopupMenuItem(value: 'new_window', child: Text('新建聊天窗口')),
+          PopupMenuItem(value: 'switch_window', child: Text('切换聊天窗口')),
+          PopupMenuItem(value: 'context_usage', child: Text('上下文容量与 Token 统计')),
+          PopupMenuItem(value: 'memory', child: Text('长期记忆库')),
+          PopupMenuItem(value: 'settings', child: Text('聊天设置')),
+          PopupMenuItem(value: 'latest', child: Text('回到最新消息')),
+        ],
+      ),
+    ]),
+  ));
 
   Widget _buildSearchBar() => Padding(
     padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
