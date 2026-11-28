@@ -48,7 +48,7 @@ class McpToolRuntime {
         if (!name.startsWith(prefix)) continue;
         final remoteName = name.substring(prefix.length);
         final enabled = await McpStore.loadToolSettings();
-        if (enabled['remote:${server.id}:${remoteName}'] != true) {
+        if (enabled['remote:${server.id}:$remoteName'] != true) {
           throw Exception('这个远程工具尚未启用：$remoteName');
         }
         final ask = await McpStore.confirmWrites();
