@@ -296,6 +296,8 @@ abstract final class McpStore {
 
   static Future<void> deleteServerSecret(String id) async {
     await _secure.delete(key: 'xiaowo.mcp.server.$id.secret');
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('xiaowo.mcp.server.$id.session');
   }
 
   static Future<Map<String, dynamic>> _rpc(
@@ -311,11 +313,14 @@ abstract final class McpStore {
     };
     final secret = await loadServerSecret(server.id);
     if (secret.isNotEmpty) headers['Authorization'] = 'Bearer $secret';
+    final prefs = await SharedPreferences.getInstance();
+    final sessionId = prefs.getString('xiaowo.mcp.server.${server.id}.session');
+    if (sessionId != null && sessionId.isNotEmpty) headers['Mcp-Session-Id'] = sessionId;
     final response = await _dio.post<dynamic>(
       server.url,
       data: {
         'jsonrpc': '2.0',
-        'id': id,
+        if (id >= 0) 'id': id,
         'method': method,
         if (params != null) 'params': params,
       },
@@ -325,6 +330,10 @@ abstract final class McpStore {
         validateStatus: (status) => status != null && status >= 200 && status < 300,
       ),
     );
+    final returnedSession = response.headers.value('Mcp-Session-Id');
+    if (returnedSession != null && returnedSession.isNotEmpty) {
+      await prefs.setString('xiaowo.mcp.server.${server.id}.session', returnedSession);
+    }
     final raw = response.data?.toString() ?? '';
     if (raw.trim().isEmpty) return {};
     if (raw.trimLeft().startsWith('data:')) {
@@ -351,7 +360,7 @@ abstract final class McpStore {
     });
     final initResult = init['result'];
     if (initResult is! Map) throw Exception('MCP 初始化响应缺少 result');
-    await _rpc(server, 'notifications/initialized', id: 2, params: {});
+    await _rpc(server, 'notifications/initialized', id: -1, params: {});
     final listed = await _rpc(server, 'tools/list', id: 3, params: {});
     final result = listed['result'];
     final tools = result is Map && result['tools'] is List
