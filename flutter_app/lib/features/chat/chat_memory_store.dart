@@ -387,32 +387,6 @@ abstract final class ChatMemoryStore {
     await _save(records);
   }
 
-  static List<String> _queryTerms(String query) {
-    final terms = <String>{};
-    for (final match in RegExp(r'[a-zA-Z0-9_]{2,}|[\u4e00-\u9fff]{2,}').allMatches(query.toLowerCase())) {
-      final value = match.group(0)!;
-      if (value.length <= 5) {
-        terms.add(value);
-      } else {
-        for (var size = 2; size <= 5; size++) {
-          for (var i = 0; i + size <= value.length; i++) {
-            terms.add(value.substring(i, i + size));
-          }
-        }
-      }
-    }
-    return terms.toList();
-  }
-
-  static int _score(String source, List<String> terms, String query) {
-    final value = source.toLowerCase();
-    var score = value.contains(query.toLowerCase()) && query.trim().length >= 2 ? 8 : 0;
-    for (final term in terms) {
-      if (value.contains(term)) score += term.length >= 4 ? 3 : 1;
-    }
-    return score;
-  }
-
   static String _normalizeSearchText(String value) => value
       .toLowerCase()
       .replaceAll(RegExp(r'[\s，。！？、；：,.!?;:（）()《》“”"\x27]'), '');
@@ -464,23 +438,43 @@ abstract final class ChatMemoryStore {
 
   static Future<List<ChatMemoryRecord>> searchMemories(String query, {int limit = 4}) async {
     if (query.trim().length < 2) return const [];
-    final terms = _queryTerms(query);
-    final records = await load();
-    final ranked = records
-        .where((item) => !item.pending)
-        .map((item) {
-          // Search both the editable memory and its untouched source message.
-          // This lets a short memory remain discoverable through the wording
-          // that originally appeared in the conversation archive.
-          final searchableText = '${item.content}\\n${item.sourceText}';
-          final baseScore = _score(searchableText, terms, query);
-          return (
-            item: item,
-            score: baseScore + (item.locked && baseScore > 0 ? 5 : 0),
-          );
-        })
-        .where((entry) => entry.score > 0)
-        .toList()
+    final records = (await load()).where((item) => !item.pending).toList();
+    if (records.isEmpty) return const [];
+
+    final candidateTerms = _indexTerms(query);
+    if (candidateTerms.isEmpty) return const [];
+    final documentFrequency = <String, int>{};
+    for (final item in records) {
+      for (final searchableText in [item.content, item.sourceText]) {
+        for (final term in _indexTerms(searchableText)) {
+          documentFrequency[term] = (documentFrequency[term] ?? 0) + 1;
+        }
+      }
+    }
+    final documentCount = records.length * 2;
+    final ranked = records.map((item) {
+      // The editable memory is the primary document. Its original wording is
+      // searched separately so a remembered fact remains findable by how it
+      // was first expressed in chat.
+      final contentScore = scoreArchiveSearch(
+        source: item.content,
+        query: query,
+        candidateTerms: candidateTerms,
+        documentFrequency: documentFrequency,
+        documentCount: documentCount,
+      );
+      final sourceScore = scoreArchiveSearch(
+        source: item.sourceText,
+        query: query,
+        candidateTerms: candidateTerms,
+        documentFrequency: documentFrequency,
+        documentCount: documentCount,
+      );
+      final score = contentScore * 2 +
+          sourceScore +
+          (item.locked && contentScore + sourceScore > 0 ? 20 : 0);
+      return (item: item, score: score);
+    }).where((entry) => entry.score > 0).toList()
       ..sort((a, b) {
         final score = b.score.compareTo(a.score);
         if (score != 0) return score;
@@ -583,7 +577,6 @@ abstract final class ChatMemoryStore {
       return const [];
     }
 
-    final terms = _queryTerms(query);
     final candidateTerms = _indexTerms(query);
     final documentFrequency = <String, int>{};
     var documentCount = 0;
