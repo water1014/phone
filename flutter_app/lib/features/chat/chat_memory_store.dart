@@ -413,6 +413,55 @@ abstract final class ChatMemoryStore {
     return score;
   }
 
+  static String _normalizeSearchText(String value) => value
+      .toLowerCase()
+      .replaceAll(RegExp(r'[\\s，。！？、；：,.!?;:（）()《》“”"\\x27]'), '');
+
+  /// BM25-inspired local ranking over the inverted index. It combines exact
+  /// phrase matches, rare-term weighting, and query-term coverage without
+  /// requiring embeddings, network access, or an external vector database.
+  static int _hybridScore({
+    required String source,
+    required String query,
+    required Set<String> candidateTerms,
+    required Map<String, int> documentFrequency,
+    required int documentCount,
+  }) {
+    final value = _normalizeSearchText(source);
+    final normalizedQuery = _normalizeSearchText(query);
+    if (value.isEmpty || candidateTerms.isEmpty) return 0;
+
+    var score = 0;
+    if (normalizedQuery.length >= 2 && value.contains(normalizedQuery)) {
+      score += 24;
+    }
+
+    var matchedTerms = 0;
+    for (final term in candidateTerms) {
+      if (!value.contains(term)) continue;
+      matchedTerms++;
+      final frequency = documentFrequency[term] ?? documentCount;
+      final idf = (1 + (documentCount - frequency + 0.5) /
+              (frequency + 0.5))
+          .clamp(1.0, 8.0);
+      score += (idf * 5).round();
+    }
+
+    final coverage = matchedTerms / candidateTerms.length;
+    score += (coverage * 16).round();
+
+    // Longer overlapping phrases add a modest bonus, while exact phrase
+    // matching remains the strongest signal.
+    for (final match in RegExp(r'[a-zA-Z0-9_]{3,}|[\\u4e00-\\u9fff]{3,}')
+        .allMatches(query.toLowerCase())) {
+      final token = match.group(0)!;
+      if (value.contains(token)) {
+        score += token.length >= 5 ? 4 : 2;
+      }
+    }
+    return score;
+  }
+
   static Future<List<ChatMemoryRecord>> searchMemories(String query, {int limit = 4}) async {
     if (query.trim().length < 2) return const [];
     final terms = _queryTerms(query);
@@ -536,6 +585,22 @@ abstract final class ChatMemoryStore {
 
     final terms = _queryTerms(query);
     final candidateTerms = _indexTerms(query);
+    final documentFrequency = <String, int>{};
+    var documentCount = 0;
+    for (final indexed in index.values) {
+      if (indexed is! Map) continue;
+      final rawPostings = indexed['postings'];
+      if (rawPostings is! Map) continue;
+      final rawMessageCount = indexed['messageCount'];
+      if (rawMessageCount is num) documentCount += rawMessageCount.toInt();
+      for (final entry in rawPostings.entries) {
+        if (entry.value is List) {
+          documentFrequency[entry.key.toString()] =
+              (entry.value as List).length;
+        }
+      }
+    }
+    if (documentCount < 1) documentCount = 1;
     final conversations = await ChatConversationStore.loadConversations();
     final matches = <ChatHistoryMatch>[];
     for (final conversation in conversations) {
@@ -561,8 +626,14 @@ abstract final class ChatMemoryStore {
         if (message.isSystem || message.isTyping || message.text.trim().isEmpty) continue;
         final key = '${message.createdAt.microsecondsSinceEpoch}:${message.mine}:${message.text}';
         if (conversation.id == activeConversationId && recentMessageKeys.contains(key)) continue;
-        final score = _score(message.text, terms, query);
-        if (score < 3) continue;
+        final score = _hybridScore(
+          source: message.text,
+          query: query,
+          candidateTerms: candidateTerms,
+          documentFrequency: documentFrequency,
+          documentCount: documentCount,
+        );
+        if (score < 5) continue;
         matches.add(ChatHistoryMatch(
           conversationTitle: conversation.title,
           createdAt: message.createdAt,
