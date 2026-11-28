@@ -79,7 +79,7 @@ class _McpPageState extends State<McpPage> {
     if (result.name.isEmpty || uri == null || !uri.hasScheme || !['http', 'https'].contains(uri.scheme) || uri.host.isEmpty) {
       _notice('请填写名称和有效的 HTTP / HTTPS MCP 地址'); return;
     }
-    final server = McpServerRecord(id: 'mcp_\${DateTime.now().microsecondsSinceEpoch}', name: result.name, url: result.url);
+    final server = McpServerRecord(id: 'mcp_${DateTime.now().microsecondsSinceEpoch}', name: result.name, url: result.url);
     if (result.secret.isNotEmpty) await McpStore.saveServerSecret(server.id, result.secret);
     await _connect(server, addIfMissing: true);
   }
@@ -92,14 +92,14 @@ class _McpPageState extends State<McpPage> {
       await McpStore.saveServers(next);
       if (!mounted) return;
       setState(() { _servers = next; _connectingId = null; });
-      _notice('已连接 \${connected.name}，发现 \${connected.tools.length} 个工具');
+      _notice('已连接 ${connected.name}，发现 ${connected.tools.length} 个工具');
     } catch (error) {
       final failed = server.copyWith(lastError: error.toString().replaceFirst('Exception: ', ''));
       final next = [..._servers.where((item) => item.id != server.id), if (addIfMissing) failed];
       await McpStore.saveServers(next);
       if (!mounted) return;
       setState(() { _servers = next; _connectingId = null; });
-      _notice('连接失败：\${failed.lastError}');
+      _notice('连接失败：${failed.lastError}');
     }
   }
 
@@ -112,7 +112,7 @@ class _McpPageState extends State<McpPage> {
   Future<void> _removeServer(McpServerRecord server) async {
     final confirmed = await showDialog<bool>(context: context, builder: (c) => AlertDialog(
       title: const Text('移除这个 MCP 服务？'),
-      content: Text('将移除「\${server.name}」及其工具列表。不会影响服务端的数据。'),
+      content: Text('将移除「${server.name}」及其工具列表。不会影响服务端的数据。'),
       actions: [
         TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('取消')),
         TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('移除')),
@@ -164,7 +164,7 @@ class _McpPageState extends State<McpPage> {
       Row(children: [
         Container(width: 39, height: 39, decoration: BoxDecoration(color: Colors.white.withValues(alpha: .12), borderRadius: BorderRadius.circular(13)), child: const Icon(Icons.hub_outlined, color: Colors.white, size: 20)),
         const Spacer(),
-        Text('\${xiaowoBuiltInTools.where((tool) => _enabled(tool.name, fallback: tool.defaultEnabled)).length} 个本机工具已启用', style: const TextStyle(fontSize: 10, color: Color(0xFFCECECE))),
+        Text('${xiaowoBuiltInTools.where((tool) => _enabled(tool.name, fallback: tool.defaultEnabled)).length} 个本机工具已启用', style: const TextStyle(fontSize: 10, color: Color(0xFFCECECE))),
       ]),
       const SizedBox(height: 17),
       const Text('让宋祁可以动手，', style: TextStyle(fontSize: 19, height: 1.35, fontWeight: FontWeight.w700, color: Colors.white)),
@@ -173,9 +173,9 @@ class _McpPageState extends State<McpPage> {
       const Text('连接小窝内部能力与外部 MCP 服务。每一次工具调用都可查看、管理。', style: TextStyle(fontSize: 11, height: 1.6, color: Color(0xFFBDBDBD))),
       const SizedBox(height: 15),
       Row(children: [
-        _heroMetric('本机工具', '\${xiaowoBuiltInTools.length}'), const SizedBox(width: 22),
-        _heroMetric('远程服务', '\${_servers.length}'), const SizedBox(width: 22),
-        _heroMetric('调用记录', '\${_calls.length}'),
+        _heroMetric('本机工具', '${xiaowoBuiltInTools.length}'), const SizedBox(width: 22),
+        _heroMetric('远程服务', '${_servers.length}'), const SizedBox(width: 22),
+        _heroMetric('调用记录', '${_calls.length}'),
       ]),
     ]),
   );
@@ -260,7 +260,7 @@ class _McpPageState extends State<McpPage> {
     ]),
     const SizedBox(height: 10),
     Row(children: [
-      _tag(server.lastError.isNotEmpty ? '连接异常' : server.lastConnectedAt == null ? '尚未连接' : '已连接 · \${server.tools.length} 个工具'),
+      _tag(server.lastError.isNotEmpty ? '连接异常' : server.lastConnectedAt == null ? '尚未连接' : '已连接 · ${server.tools.length} 个工具'),
       const Spacer(),
       TextButton(onPressed: _connectingId == server.id ? null : () => _connect(server), child: Text(_connectingId == server.id ? '连接中…' : '重新连接', style: const TextStyle(fontSize: 10, color: _ink))),
       IconButton(onPressed: () => _removeServer(server), tooltip: '移除服务', icon: const Icon(Icons.delete_outline_rounded, size: 18, color: _muted)),
@@ -274,8 +274,8 @@ class _McpPageState extends State<McpPage> {
           Text(tool['name']?.toString() ?? '未命名工具', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: _ink)),
           if ((tool['description']?.toString() ?? '').isNotEmpty) Text(tool['description'].toString(), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 9, color: _muted)),
         ])),
-        Switch.adaptive(value: _enabled('remote:\${server.id}:\${tool['name']}', fallback: false), activeColor: _ink,
-          onChanged: (v) => _toggleTool('remote:\${server.id}:\${tool['name']}', v)),
+        Switch.adaptive(value: _enabled('remote:${server.id}:${tool['name']}', fallback: false), activeColor: _ink,
+          onChanged: (v) => _toggleTool('remote:${server.id}:${tool['name']}', v)),
       ])),
     ],
   ]);
@@ -291,7 +291,7 @@ class _McpPageState extends State<McpPage> {
       Row(children: [
         Icon(call.success ? Icons.check_circle_outline_rounded : Icons.error_outline_rounded, size: 16, color: call.success ? const Color(0xFF4F8066) : const Color(0xFFAA6666)),
         const SizedBox(width: 8), Expanded(child: Text(call.title, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: _ink))),
-        Text('\${call.time.month}/\${call.time.day} \${call.time.hour.toString().padLeft(2, '0')}:\${call.time.minute.toString().padLeft(2, '0')}', style: const TextStyle(fontSize: 9, color: _muted)),
+        Text('${call.time.month}/${call.time.day} ${call.time.hour.toString().padLeft(2, '0')}:${call.time.minute.toString().padLeft(2, '0')}', style: const TextStyle(fontSize: 9, color: _muted)),
       ]),
       const SizedBox(height: 7), Text(call.name, style: const TextStyle(fontSize: 9, color: _muted)),
       if (call.result.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 7), child: Text(call.result, maxLines: 4, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, height: 1.5, color: _muted))),
