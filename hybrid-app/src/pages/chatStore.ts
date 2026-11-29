@@ -97,6 +97,11 @@ export async function readChatArchive(conversationId='hybrid-main'): Promise<Sto
 }
 
 export async function writeChatArchive(messages: StoredChatMessage[],conversationId='hybrid-main'): Promise<void> {
+  const existingWindow=loadChatWindowIndex().find(item=>item.id===conversationId);
+  const firstUser=messages.find(item=>item.role==='user'&&item.text.trim());
+  const title=(!existingWindow||existingWindow.title==='新聊天')&&firstUser?firstUser.text.replace(/\\s+/g,' ').slice(0,22):existingWindow?.title||(conversationId==='hybrid-main'?'当前聊天':'聊天记录');
+  const lastMessage=messages[messages.length-1];
+  upsertChatWindow({id:conversationId,title,createdAt:existingWindow?.createdAt||messages[0]?.time||new Date().toISOString(),updatedAt:lastMessage?.time||new Date().toISOString(),messageCount:messages.length,lastMessage:lastMessage?.text||''});
   try {
     const db=await openDb();
     await new Promise<void>((resolve,reject)=>{
