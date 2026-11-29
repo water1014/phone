@@ -62,7 +62,7 @@ class _SettingsPageState extends State<SettingsPage> with SingleTickerProviderSt
     await ChatPreferenceStore.load();
     final prefs = await SharedPreferences.getInstance();
     final chat = ChatPreferenceStore.value.value;
-    final date = DateTime.tryParse(prefs.getString('profile.relationshipStartDate') ?? '');
+    final date = DateTime.tryParse(prefs.getString('xw_loveDate') ?? '');
     final api = await ChatApiConfigStore.load();
     if (!mounted) return;
     setState(() {
@@ -92,7 +92,7 @@ class _SettingsPageState extends State<SettingsPage> with SingleTickerProviderSt
       partnerName: _partnerName.text.trim().isEmpty ? '宋祁' : _partnerName.text.trim(),
     ));
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('profile.relationshipStartDate', _relationshipDate.toIso8601String());
+    await prefs.setString('xw_loveDate', _relationshipDate.toIso8601String().substring(0, 10));
     if (!mounted) return;
     setState(() => _savingProfile = false);
     _notice('档案已保存');
