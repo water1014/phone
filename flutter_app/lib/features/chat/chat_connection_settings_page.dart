@@ -69,20 +69,23 @@ class _ChatConnectionSettingsPageState extends State<ChatConnectionSettingsPage>
       _saving = true;
     });
     try {
-      if (_key.text.trim().isEmpty) throw Exception('请填写 API Key');
       if (_url.text.trim().isEmpty) throw Exception('请填写接口地址');
       if (_model.text.trim().isEmpty) throw Exception('请填写模型名称');
       if (_headers.text.trim().isNotEmpty) {
         final parsed = ChatApiClient.validateHeaders(_headers.text);
         if (!parsed) throw const FormatException('自定义请求头必须是 JSON 对象');
       }
-      await ChatApiConfigStore.save(ChatApiConfig(
+      final config = ChatApiConfig(
         provider: _provider,
         baseUrl: _url.text.trim(),
         model: _model.text.trim(),
         apiKey: _key.text.trim(),
         customHeaders: _headers.text.trim(),
-      ));
+      );
+      if (!ChatApiClient.hasAuthentication(config)) {
+        throw Exception('请填写 API Key，或在自定义请求头中配置 Authorization / X-Api-Key 等认证信息');
+      }
+      await ChatApiConfigStore.save(config);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('聊天接口配置已安全保存')),

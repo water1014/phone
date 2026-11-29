@@ -129,6 +129,34 @@ class ChatApiClient {
     return decoded is Map<String, dynamic>;
   }
 
+  /// Accept authentication supplied either through the dedicated API key field
+  /// or through a supported authentication header in the custom header JSON.
+  static bool hasAuthentication(ChatApiConfig config) {
+    if (config.apiKey.trim().isNotEmpty) return true;
+    final raw = config.customHeaders.trim();
+    if (raw.isEmpty) return false;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return false;
+      const authHeaders = {
+        'authorization',
+        'x-api-key',
+        'api-key',
+        'apikey',
+        'x-auth-token',
+        'x-access-token',
+        'anthropic-api-key',
+        'x-goog-api-key',
+      };
+      return decoded.entries.any((entry) =>
+          authHeaders.contains(entry.key.toString().toLowerCase()) &&
+          entry.value != null &&
+          entry.value.toString().trim().isNotEmpty);
+    } catch (_) {
+      return false;
+    }
+  }
+
   int? _usageValue(Map? usage, List<String> keys) {
     if (usage == null) return null;
     for (final key in keys) {
@@ -218,8 +246,11 @@ class ChatApiClient {
     required List<Map<String, dynamic>> tools,
     CancelToken? cancelToken,
   }) async {
-    if (config.apiKey.trim().isEmpty || config.baseUrl.trim().isEmpty || config.model.trim().isEmpty) {
-      throw Exception('聊天接口尚未配置完整');
+    if (!hasAuthentication(config)) {
+      throw Exception('请填写 API Key，或在自定义请求头中配置认证信息');
+    }
+    if (config.baseUrl.trim().isEmpty || config.model.trim().isEmpty) {
+      throw Exception('请填写接口地址和模型名称');
     }
     final headers = await _headers(config);
     Object? lastError;
@@ -282,8 +313,8 @@ class ChatApiClient {
     required List<Map<String, dynamic>> messages,
     CancelToken? cancelToken,
   }) async* {
-    if (config.apiKey.trim().isEmpty) {
-      throw Exception('请先在聊天设置中填写 API Key');
+    if (!hasAuthentication(config)) {
+      throw Exception('请填写 API Key，或在自定义请求头中配置认证信息');
     }
     if (config.baseUrl.trim().isEmpty) {
       throw Exception('请先填写接口地址');

@@ -1,0 +1,35 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:xiaowo/features/chat/chat_api_client.dart';
+
+void main() {
+  test('API key field counts as authentication', () {
+    const config = ChatApiConfig(apiKey: 'sk-test');
+    expect(ChatApiClient.hasAuthentication(config), isTrue);
+  });
+
+  test('Authorization custom header can authenticate without API key field', () {
+    const config = ChatApiConfig(
+      customHeaders: '{"Authorization":"Bearer custom-token"}',
+    );
+    expect(ChatApiClient.hasAuthentication(config), isTrue);
+  });
+
+  test('API key custom header is case insensitive', () {
+    const config = ChatApiConfig(
+      customHeaders: '{"X-API-KEY":"custom-token"}',
+    );
+    expect(ChatApiClient.hasAuthentication(config), isTrue);
+  });
+
+  test('empty or unrelated custom headers are not authentication', () {
+    const empty = ChatApiConfig(customHeaders: '{"X-Trace-Id":"123"}');
+    const blank = ChatApiConfig(customHeaders: '');
+    expect(ChatApiClient.hasAuthentication(empty), isFalse);
+    expect(ChatApiClient.hasAuthentication(blank), isFalse);
+  });
+
+  test('malformed custom header JSON is not authentication', () {
+    const config = ChatApiConfig(customHeaders: 'not-json');
+    expect(ChatApiClient.hasAuthentication(config), isFalse);
+  });
+}
