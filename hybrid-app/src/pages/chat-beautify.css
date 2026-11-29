@@ -6,7 +6,7 @@
 .bp-message.mine .chat-bubble{background:#333;color:#fff}
 .bp-message.partner .chat-bubble{background:#f0f0f0;color:#333}
 .bp-input .chat-input-shell{width:100%;min-width:0;display:flex;align-items:center;gap:8px;padding:5px 7px;border:1px solid #eee;border-radius:18px;background:#fff;box-shadow:none}
-.bp-input .chat-input-shell textarea{flex:1;min-width:0;height:24px;min-height:24px;max-height:24px;resize:none;border:0;outline:0;background:transparent;padding:5px 2px;font:9px/1.5 inherit;color:#aaa}
+.bp-input .chat-input-shell textarea{flex:1;min-width:0;height:24px;min-height:24px;max-height:24px;resize:none;border:0;outline:0;background:transparent;padding:5px 2px;font-family:inherit;font-size:9px;line-height:1.5;color:#aaa}
 .bp-input .chat-add-button{width:24px;height:24px;display:grid;place-items:center;border-radius:8px;background:#f3f3f3;color:#777;font-size:15px}
 .bp-input .chat-emoji-button{width:22px;height:24px;display:grid;place-items:center;color:#888;font-size:13px}
 .bp-input .chat-send-button{width:25px;height:25px;display:grid;place-items:center;border:0;border-radius:8px;background:#333;color:#fff;font-size:13px}
