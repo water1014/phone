@@ -92,7 +92,7 @@ function App() {
         </header>
         {page==='home'&&<div className="home-dashboard">
           <HomeCard className="profile-card">
-            <div className="profile-avatar">{avatar?<img src={avatar} alt="宋祁头像"/>:<UserRound size={22}/ >}</div>
+            <div className="profile-avatar">{avatar?<img src={avatar} alt="宋祁头像"/>:<UserRound size={22}/>}</div>
             <div className="profile-info">
               <div className="profile-name">宋祁 &amp; 我 <span className="verified">✓</span></div>
               <div className="profile-handle">@xiaowo</div>
