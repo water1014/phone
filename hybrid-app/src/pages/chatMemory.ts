@@ -66,7 +66,7 @@ export function approveChatMemory(id:string):void{save(loadChatMemories().map(it
 export function updateChatMemory(id:string,patch:Partial<Pick<ChatMemoryRecord,'content'|'category'|'locked'|'pending'>>):void{
   save(loadChatMemories().map(item=>item.id===id?{...item,...patch,content:patch.content?.trim()??item.content}:item).filter(item=>item.content.length>0));
 }
-export function deleteChatMemory(id:string):void{save(loadChatMemories().filter(item=>item.id!==id))}
+export function deleteChatMemory(id:string):void{save(loadChatMemories().filter(item=>item.id!==id||item.locked))}
 export function createChatMemory(content:string,category='重要记忆'):void{
   const value=content.trim();if(!value)return;
   const now=new Date().toISOString();
