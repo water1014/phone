@@ -9,9 +9,16 @@
   const SNAPSHOT_KEY = 'xiaowo:legacy-flutter-preferences:v1';
 
   function plugin() {
-    return window.Capacitor && window.Capacitor.Plugins
-      ? window.Capacitor.Plugins[PLUGIN_NAME]
-      : null;
+    if (!window.Capacitor) return null;
+    if (window.Capacitor.Plugins && window.Capacitor.Plugins[PLUGIN_NAME]) {
+      return window.Capacitor.Plugins[PLUGIN_NAME];
+    }
+    // Capacitor 7 exposes registerPlugin on the global runtime. Registering here
+    // creates the JS proxy for the Kotlin plugin's generated native method headers.
+    if (typeof window.Capacitor.registerPlugin === 'function') {
+      return window.Capacitor.registerPlugin(PLUGIN_NAME);
+    }
+    return null;
   }
 
   async function invoke(method, options) {
