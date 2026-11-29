@@ -13,9 +13,44 @@ import './chat.css';
 
 type ChatMessage = StoredChatMessage;
 type Props = { onOpenDrawer: () => void; onOpenSettings: () => void };
-type ChatPrefs = {showAvatar:boolean;showName:boolean;showTime:boolean;compact:boolean;enterSend:boolean;showBubbles:boolean;showReasoning:boolean;replyLayout:number;fontSize:number;bubbleRadius:number;chatSpacing?:number;chatPageColor?:string;chatHeaderColor?:string;chatComposerColor?:string;chatInputColor?:string;chatBorderColor?:string;myBubbleColor?:string;partnerBubbleColor?:string;myTextColor?:string;partnerTextColor?:string;myBubbleOpacity?:number;partnerBubbleOpacity?:number;chatInputRadius?:number;customChatCss?:string;partnerName:string;quickReplies:string[]};
-const DEFAULT_PREFS:ChatPrefs={showAvatar:false,showName:true,showTime:true,compact:true,enterSend:true,showBubbles:true,showReasoning:true,replyLayout:0,fontSize:14,bubbleRadius:19,chatPageColor:'#FAFAFA',chatHeaderColor:'#FAFAFA',chatComposerColor:'#FAFAFA',chatInputColor:'#FFFFFF',chatBorderColor:'#E7E7E7',myBubbleColor:'#333333',partnerBubbleColor:'#F1F1F1',myTextColor:'#FFFFFF',partnerTextColor:'#222222',myBubbleOpacity:1,partnerBubbleOpacity:1,chatInputRadius:23,partnerName:'宋祁',quickReplies:['在吗','抱抱','晚安']};
+type ChatPrefs = {showAvatar:boolean;showName:boolean;showTime:boolean;compact:boolean;enterSend:boolean;showBubbles:boolean;showReasoning:boolean;replyLayout:number;narratorEnabled?:boolean;worldbookEnabled?:boolean;worldbookJson?:string;additionalSystemPrompt?:string;myName?:string;fontSize:number;bubbleRadius:number;chatSpacing?:number;chatPageColor?:string;chatHeaderColor?:string;chatComposerColor?:string;chatInputColor?:string;chatBorderColor?:string;myBubbleColor?:string;partnerBubbleColor?:string;myTextColor?:string;partnerTextColor?:string;myBubbleOpacity?:number;partnerBubbleOpacity?:number;chatInputRadius?:number;customChatCss?:string;partnerName:string;quickReplies:string[]};
+const DEFAULT_PREFS:ChatPrefs={showAvatar:false,showName:true,showTime:true,compact:true,enterSend:true,showBubbles:true,showReasoning:true,replyLayout:0,narratorEnabled:true,worldbookEnabled:false,worldbookJson:'',additionalSystemPrompt:'',myName:'我',fontSize:14,bubbleRadius:19,chatPageColor:'#FAFAFA',chatHeaderColor:'#FAFAFA',chatComposerColor:'#FAFAFA',chatInputColor:'#FFFFFF',chatBorderColor:'#E7E7E7',myBubbleColor:'#333333',partnerBubbleColor:'#F1F1F1',myTextColor:'#FFFFFF',partnerTextColor:'#222222',myBubbleOpacity:1,partnerBubbleOpacity:1,chatInputRadius:23,partnerName:'宋祁',quickReplies:['在吗','抱抱','晚安']};
 function loadPrefs():ChatPrefs{try{return {...DEFAULT_PREFS,...JSON.parse(localStorage.getItem('xiaowo.chat.preferences.v1')||'{}')};}catch{return DEFAULT_PREFS;}}
+function resolveWorldbookContexts(raw:string,context:string,activeContactId:string):{before:string;after:string}{
+  try{
+    const decoded=JSON.parse(raw);
+    let entries:any=Array.isArray(decoded)?decoded:decoded?.entries??decoded?.worldbook?.entries??decoded?.data?.entries??decoded?.character_book?.entries;
+    const values=Array.isArray(entries)?entries:Object.values(entries||{});
+    const before:string[]=[],after:string[]=[];
+    for(const entry of values as any[]){
+      if(!entry||entry.enabled===false||entry.disable===true)continue;
+      if(entry.scope==='contact'){
+        const contacts=Array.isArray(entry.contacts)?entry.contacts.map(String):[];
+        if(!activeContactId||!contacts.includes(activeContactId))continue;
+      }
+      const content=String(entry.content||'').trim();if(!content)continue;
+      const words=(value:any):string[]=>Array.isArray(value)?value.map(String).map(x=>x.trim()).filter(Boolean):String(value||'').split(/[,，;；\\n]/).map(x=>x.trim()).filter(Boolean);
+      const primary=words(entry.key??entry.keys),secondary=words(entry.keysecondary??entry.secondary_keys);
+      const constant=entry.trigger==='always'||entry.constant===true||entry.always_active===true||(entry.trigger===''&&primary.length===0);
+      const match=primary.length>0&&primary.some(word=>context.toLowerCase().includes(word.toLowerCase()));
+      const selective=entry.selective===true;
+      const secondaryMatch=secondary.length===0||secondary.some(word=>context.toLowerCase().includes(word.toLowerCase()));
+      if(!constant&&!(match&&(!selective||secondaryMatch)))continue;
+      const title=String(entry.comment||entry.name||'世界书设定').trim()||'世界书设定';
+      (entry.position==='before'?before:after).push('['+title+']\\n'+content);
+    }
+    return {before:before.join('\\n\\n').slice(0,10000),after:after.join('\\n\\n').slice(0,10000)};
+  }catch{return {before:'',after:''}}
+}
+function retrieveOriginalMessages(archive:ChatMessage[],query:string,recentIds:Set<string>){
+  const terms=query.toLowerCase().split(/[\\s，。！？、；：,.!?;:（）()\\[\\]{}]+/).filter(x=>x.length>1);
+  if(!terms.length)return [];
+  return archive.filter(item=>!recentIds.has(item.id)&&item.text.trim().length>0).map(item=>{
+    const text=item.text.toLowerCase();
+    const score=terms.reduce((sum,term)=>sum+(text.includes(term)?(term.length>3?2:1):0),0);
+    return {item,score};
+  }).filter(x=>x.score>0).sort((a,b)=>b.score-a.score).slice(0,3).map(x=>x.item);
+}
 function replySegments(text:string, mode:number):string[] {
   const value=text.trim();
   if(mode!==1 || !value || value.includes('```') || value.split('\n').some(line=>/^\s*(#{1,6}\s|>|[-*+]\s|\d+[.)]\s|\|)/.test(line))) return [text];
