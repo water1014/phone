@@ -64,10 +64,10 @@ class MemoryCurtainPage extends StatelessWidget {
     final confirmed = records.where((record) => !record.pending).length;
     final pending = records.where((record) => record.pending).length;
     return Scaffold(
-      backgroundColor: const Color(0xFF080F17),
+      backgroundColor: const Color(0xFFF1F6F6),
       appBar: AppBar(
-        backgroundColor: const Color(0xFF080F17),
-        foregroundColor: const Color(0xFFE7F0F1),
+        backgroundColor: const Color(0xFFF1F6F6),
+        foregroundColor: const Color(0xFF35494D),
         elevation: 0,
         title: const Text(
           '记忆水帘',
@@ -129,9 +129,9 @@ class _MemoryCurtainState extends State<MemoryCurtain>
     with SingleTickerProviderStateMixin {
   late final AnimationController _animation;
 
-  static const _ink = Color(0xFFE8F1F1);
-  static const _muted = Color(0xFF91A4AA);
-  static const _accent = Color(0xFF9BCBC9);
+  static const _ink = Color(0xFF34494D);
+  static const _muted = Color(0xFF83999B);
+  static const _accent = Color(0xFF86B5B5);
 
   @override
   void initState() {
@@ -177,7 +177,7 @@ class _MemoryCurtainState extends State<MemoryCurtain>
             const Text(
               'A QUIET PLACE TO KEEP',
               style: TextStyle(
-                color: Color(0xFF8DA8AC),
+                color: Color(0xFF82999B),
                 fontSize: 9,
                 letterSpacing: 2.8,
                 fontWeight: FontWeight.w600,
@@ -202,11 +202,11 @@ class _MemoryCurtainState extends State<MemoryCurtain>
                   style: const TextStyle(color: _muted, fontSize: 11),
                 ),
                 const SizedBox(width: 12),
-                Container(width: 3, height: 3, decoration: const BoxDecoration(color: Color(0xFF56777D), shape: BoxShape.circle)),
+                Container(width: 3, height: 3, decoration: const BoxDecoration(color: Color(0xFFB8CDCD), shape: BoxShape.circle)),
                 const SizedBox(width: 12),
                 Text('${widget.confirmed} 已收藏', style: const TextStyle(color: _muted, fontSize: 11)),
                 const SizedBox(width: 10),
-                Text('${widget.pending} 待确认', style: const TextStyle(color: Color(0xFFC6A982), fontSize: 11)),
+                Text('${widget.pending} 待确认', style: const TextStyle(color: Color(0xFFB99A70), fontSize: 11)),
               ],
             ),
             const SizedBox(height: 22),
@@ -216,9 +216,10 @@ class _MemoryCurtainState extends State<MemoryCurtain>
               clipBehavior: Clip.antiAlias,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(25),
-                border: Border.all(color: const Color(0x263B6870)),
+                border: Border.all(color: const Color(0x99FFFFFF)),
                 boxShadow: const [
-                  BoxShadow(color: Color(0x22000000), blurRadius: 28, offset: Offset(0, 16)),
+                  BoxShadow(color: Color(0x160F3D43), blurRadius: 30, offset: Offset(0, 14)),
+                  BoxShadow(color: Color(0x66FFFFFF), blurRadius: 2, spreadRadius: 1),
                 ],
               ),
               child: Stack(
@@ -244,7 +245,7 @@ class _MemoryCurtainState extends State<MemoryCurtain>
                             overflow: TextOverflow.ellipsis,
                             textAlign: TextAlign.center,
                             style: const TextStyle(
-                              color: Color(0xFFD8E5E3),
+                              color: Color(0xFF4A6063),
                               fontSize: 9,
                               letterSpacing: 1,
                               fontWeight: FontWeight.w500,
@@ -281,14 +282,14 @@ class _MemoryCurtainState extends State<MemoryCurtain>
                             builder: (context, _) => Transform.translate(
                               offset: Offset(
                                 math.sin(_animation.value * math.pi * 2 + drop.strand) * 2,
-                                math.cos(_animation.value * math.pi * 2 + drop.strand * .7) * 2,
+                                ((_animation.value * stageHeight * .8 + drop.strand * 47) % (stageHeight - 55)) - drop.y * .35,
                               ),
                               child: CustomPaint(
                                 painter: _WaterDropPainter(
                                   phase: _animation.value,
                                   tint: drop.strand == 3
-                                      ? const Color(0xFFC6A982)
-                                      : const Color(0xFF9BCBC9),
+                                      ? const Color(0xFFB99A70)
+                                      : const Color(0xFF86B5B5),
                                 ),
                               ),
                             ),
@@ -308,7 +309,7 @@ class _MemoryCurtainState extends State<MemoryCurtain>
                           child: CustomPaint(
                             painter: _WaterDropPainter(
                               phase: _animation.value,
-                              tint: const Color(0xFFC6A982),
+                              tint: const Color(0xFFB99A70),
                               plus: true,
                             ),
                           ),
@@ -341,7 +342,7 @@ class _MemoryCurtainState extends State<MemoryCurtain>
                 Spacer(),
                 Text(
                   'MEMORY NOTES',
-                  style: TextStyle(color: Color(0xFF71878D), fontSize: 8, letterSpacing: 1.8),
+                  style: TextStyle(color: Color(0xFF91A5A6), fontSize: 8, letterSpacing: 1.8),
                 ),
               ],
             ),
@@ -356,7 +357,7 @@ class _MemoryCurtainState extends State<MemoryCurtain>
 
   Widget _buildStrandNotes(CurtainStrand strand, int index) {
     if (strand.drops.isEmpty && !strand.awaitingRain) return const SizedBox.shrink();
-    final tint = index == 3 ? const Color(0xFFC6A982) : _accent;
+    final tint = index == 3 ? const Color(0xFFB99A70) : _accent;
     return Padding(
       padding: const EdgeInsets.only(bottom: 17),
       child: Column(
@@ -372,9 +373,9 @@ class _MemoryCurtainState extends State<MemoryCurtain>
               const SizedBox(width: 9),
               Text(strand.zh, style: const TextStyle(color: _ink, fontSize: 12, fontWeight: FontWeight.w500)),
               const SizedBox(width: 8),
-              Text(strand.en, style: const TextStyle(color: Color(0xFF71878D), fontSize: 8, letterSpacing: 1.3)),
+              Text(strand.en, style: const TextStyle(color: Color(0xFF91A5A6), fontSize: 8, letterSpacing: 1.3)),
               const Spacer(),
-              Text('${strand.drops.length}', style: const TextStyle(color: Color(0xFF71878D), fontSize: 10)),
+              Text('${strand.drops.length}', style: const TextStyle(color: Color(0xFF91A5A6), fontSize: 10)),
             ],
           ),
           const SizedBox(height: 9),
@@ -386,17 +387,17 @@ class _MemoryCurtainState extends State<MemoryCurtain>
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF101D26),
+                  color: const Color(0xEFFFFFFF),
                   borderRadius: BorderRadius.circular(15),
-                  border: Border.all(color: const Color(0x335B777B)),
+                  border: Border.all(color: const Color(0x66B6CCCC)),
                 ),
                 child: const Row(
                   children: [
-                    Icon(Icons.add_rounded, color: Color(0xFFC6A982), size: 17),
+                    Icon(Icons.add_rounded, color: Color(0xFFB99A70), size: 17),
                     SizedBox(width: 9),
-                    Text('添加关于你的信息', style: TextStyle(color: Color(0xFFB8C7C7), fontSize: 11)),
+                    Text('添加关于你的信息', style: TextStyle(color: Color(0xFF5E7477), fontSize: 11)),
                     Spacer(),
-                    Icon(Icons.arrow_forward_ios_rounded, color: Color(0xFF60757A), size: 11),
+                    Icon(Icons.arrow_forward_ios_rounded, color: Color(0xFF8EA3A4), size: 11),
                   ],
                 ),
               ),
@@ -405,7 +406,7 @@ class _MemoryCurtainState extends State<MemoryCurtain>
             ...strand.drops.map((item) => Padding(
               padding: const EdgeInsets.only(bottom: 7),
               child: Material(
-                color: const Color(0xFF101A23),
+                color: const Color(0xEFFFFFFF),
                 borderRadius: BorderRadius.circular(15),
                 child: InkWell(
                   borderRadius: BorderRadius.circular(15),
@@ -415,7 +416,7 @@ class _MemoryCurtainState extends State<MemoryCurtain>
                     padding: const EdgeInsets.fromLTRB(13, 12, 12, 12),
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(15),
-                      border: Border.all(color: const Color(0x222D5960)),
+                      border: Border.all(color: const Color(0x55B7CDCD)),
                     ),
                     child: Row(
                       children: [
@@ -438,15 +439,15 @@ class _MemoryCurtainState extends State<MemoryCurtain>
                                 item.title.isEmpty ? '未命名记忆' : item.title,
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(color: Color(0xFFDCE6E5), fontSize: 11, height: 1.5),
+                                style: const TextStyle(color: Color(0xFF43595C), fontSize: 11, height: 1.5),
                               ),
                               const SizedBox(height: 4),
-                              Text(item.meta, style: const TextStyle(color: Color(0xFF71878D), fontSize: 9)),
+                              Text(item.meta, style: const TextStyle(color: Color(0xFF91A5A6), fontSize: 9)),
                             ],
                           ),
                         ),
                         const SizedBox(width: 8),
-                        const Icon(Icons.chevron_right_rounded, color: Color(0xFF627A80), size: 18),
+                        const Icon(Icons.chevron_right_rounded, color: Color(0xFF8EA3A4), size: 18),
                       ],
                     ),
                   ),
@@ -476,117 +477,99 @@ class _WaterCurtainPainter extends CustomPainter {
       rect,
       Paint()
         ..shader = const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
           colors: [
-            Color(0xFF142630),
-            Color(0xFF0D1A24),
-            Color(0xFF09131D),
+            Color(0xFFFDFEFE),
+            Color(0xFFEAF3F4),
+            Color(0xFFDDEBED),
+            Color(0xFFF7FAFA),
           ],
-        ).createShader(rect),
-    );
-    canvas.drawRect(
-      rect,
-      Paint()
-        ..shader = const RadialGradient(
-          center: Alignment(.48, .24),
-          radius: .9,
-          colors: [
-            Color(0x334D8D91),
-            Color(0x0C4D8D91),
-            Color(0x004D8D91),
-          ],
+          stops: [0, .34, .72, 1],
         ).createShader(rect),
     );
 
-    final topGlow = Paint()
-      ..shader = const RadialGradient(
-        colors: [
-          Color(0x5577B9B7),
-          Color(0x1177B9B7),
-          Color(0x0077B9B7),
-        ],
-      ).createShader(Rect.fromCircle(
-        center: Offset(size.width * .5, 0),
-        radius: size.width * .62,
-      ));
-    canvas.drawOval(
-      Rect.fromCenter(center: Offset(size.width * .5, 2), width: size.width * 1.2, height: 42),
-      topGlow,
-    );
-    canvas.drawLine(
-      const Offset(0, 39),
-      Offset(size.width, 39),
-      Paint()
-        ..color = const Color(0x557DB4B4)
-        ..strokeWidth = 1,
-    );
+    // Soft, diffused light beneath the frosted surface.
+    for (final glow in [
+      Rect.fromCircle(center: Offset(size.width * .18, size.height * .22), radius: size.width * .48),
+      Rect.fromCircle(center: Offset(size.width * .82, size.height * .62), radius: size.width * .42),
+    ]) {
+      canvas.drawOval(
+        glow,
+        Paint()
+          ..shader = const RadialGradient(
+            colors: [Color(0x99FFFFFF), Color(0x33A9D0D2), Color(0x00FFFFFF)],
+            stops: [0, .48, 1],
+          ).createShader(glow),
+      );
+    }
 
-    final strandCount = (size.width / 5.2).round().clamp(38, 90).toInt();
-    for (var i = 0; i < strandCount; i++) {
-      final x = size.width * i / (strandCount - 1);
-      final t = i / strandCount;
-      final sway = math.sin(phase * math.pi * 2 + i * .29);
+    // Fine, translucent rain trails slide slowly down the glass.
+    final streakCount = (size.width / 8).round().clamp(22, 56).toInt();
+    for (var i = 0; i < streakCount; i++) {
+      final seed = (i * 37.17) % size.width;
+      final speed = .20 + (i % 5) * .055;
+      final travel = (phase * size.height * speed * 2.2 + i * 41.0) % (size.height + 70);
+      final x = seed + math.sin(phase * math.pi * 2 + i * .73) * 3;
+      final y = travel - 35;
+      final length = 18.0 + (i % 6) * 13.0;
+      final alpha = .10 + (i % 4) * .035;
+      final trail = Path()
+        ..moveTo(x, y)
+        ..cubicTo(x - 1.8, y + length * .35, x + 2.2, y + length * .68, x + .5, y + length);
+      canvas.drawPath(
+        trail,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = i % 7 == 0 ? 1.5 : .75
+          ..strokeCap = StrokeCap.round
+          ..color = Colors.white.withValues(alpha: alpha + .14),
+      );
+      canvas.drawCircle(
+        Offset(x + .5, y + length),
+        i % 7 == 0 ? 2.1 : 1.15,
+        Paint()
+          ..color = const Color(0xFF8DBFC2).withValues(alpha: alpha + .08)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.8),
+      );
+    }
+
+    // A few long blurred vertical refractions create the look of wet glass.
+    for (var i = 0; i < 7; i++) {
+      final x = size.width * (i + 1) / 8;
+      final shift = math.sin(phase * math.pi * 2 + i) * 5;
       final path = Path()
-        ..moveTo(x, 40)
-        ..cubicTo(
-          x + sway * 5 + math.sin(i * .6) * 3,
-          size.height * .28,
-          x - sway * 8 + math.cos(i * .31) * 4,
-          size.height * .68,
-          x + math.sin(phase * math.pi * 2 + i * .17) * 5,
-          size.height - 18,
-        );
-      final alpha = (0.12 + (math.sin(i * .41) + 1) * .07).clamp(.08, .28).toDouble();
-      final color = i % 7 == 0 ? const Color(0xFFB9C9B6) : const Color(0xFF80BFC0);
+        ..moveTo(x + shift, 45)
+        ..cubicTo(x - 8 + shift, size.height * .34, x + 8 + shift, size.height * .66, x + shift, size.height - 18);
       canvas.drawPath(
         path,
         Paint()
           ..style = PaintingStyle.stroke
-          ..strokeWidth = i % 5 == 0 ? 1.15 : .55
-          ..color = color.withValues(alpha: alpha)
-          ..strokeCap = StrokeCap.round,
+          ..strokeWidth = i.isEven ? 2.2 : 1.1
+          ..strokeCap = StrokeCap.round
+          ..color = Colors.white.withValues(alpha: .24),
       );
-      if (i % 6 == 0) {
-        final glintY = size.height * (.34 + (i % 4) * .11);
-        final glintX = x + sway * 3;
-        canvas.drawCircle(
-          Offset(glintX, glintY),
-          1.1,
-          Paint()..color = const Color(0x99D4E9E1).withValues(alpha: .28 + t * .1),
-        );
-      }
     }
 
-    final bottom = Rect.fromCenter(
-      center: Offset(size.width * .5, size.height - 2),
-      width: size.width * .95,
-      height: 54,
-    );
-    canvas.drawOval(
-      bottom,
+    // Glass highlight and a faint lower waterline.
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(rect.deflate(1), const Radius.circular(24)),
       Paint()
-        ..shader = const RadialGradient(
-          colors: [
-            Color(0x335C999B),
-            Color(0x115C999B),
-            Color(0x005C999B),
-          ],
-        ).createShader(bottom),
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1
+        ..color = Colors.white.withValues(alpha: .72),
     );
-    for (var i = 0; i < 4; i++) {
-      final y = size.height - 12 + i * 4.0;
-      final wave = Path()
-        ..moveTo(0, y)
-        ..quadraticBezierTo(size.width * .5, y - 5 + math.sin(phase * math.pi * 2 + i) * 2, size.width, y);
-      canvas.drawPath(
-        wave,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = .65
-          ..color = const Color(0x337DB4B4),
-      );
-    }
+    final waterline = Path()
+      ..moveTo(0, size.height - 17)
+      ..quadraticBezierTo(size.width * .25, size.height - 23 + math.sin(phase * math.pi * 2) * 2, size.width * .5, size.height - 17)
+      ..quadraticBezierTo(size.width * .76, size.height - 11 - math.cos(phase * math.pi * 2) * 2, size.width, size.height - 17);
+    canvas.drawPath(
+      waterline,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1
+        ..color = const Color(0x6696C2C4),
+    );
   }
 
   @override
@@ -650,7 +633,7 @@ class _WaterDropPainter extends CustomPainter {
     );
     if (plus) {
       final plusPaint = Paint()
-        ..color = const Color(0xFF263D40)
+        ..color = const Color(0xFF526D70)
         ..strokeWidth = 1.4
         ..strokeCap = StrokeCap.round;
       canvas.drawLine(
