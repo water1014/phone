@@ -17,7 +17,7 @@ export function scopeChatCss(source: string): string {
       if (rule.type === CSSRule.STYLE_RULE) {
         const styleRule = rule as CSSStyleRule;
         const selectors = splitSelectors(styleRule.selectorText).map(selector => {
-          selector = selector.replace(/\\[is_user=/g, '[data-is-user=');
+          selector = selector.replace(/\[is_user=/g, '[data-is-user=');
           if (selector === ':root' || selector === 'html' || selector === 'body') return '.chat-page';
           if (selector.startsWith('.chat-page')) return selector;
           return '.chat-page ' + selector.replace(/^(html|body)\s+/, '');
