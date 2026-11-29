@@ -78,7 +78,8 @@ export async function readChatArchive(conversationId='hybrid-main'): Promise<Sto
       });
       db.close();
       const archived=backup?.messagesByConversation?.[conversationId];
-      return Array.isArray(archived)?archived:[];
+      if(Array.isArray(archived))return archived;
+      try{const raw=localStorage.getItem(`${LEGACY_LOCAL_KEY}.${conversationId}`);const parsed=raw?JSON.parse(raw):[];return Array.isArray(parsed)?parsed:[]}catch{return []}
     }
     const value=await new Promise<StoredChatMessage[]|undefined>((resolve,reject)=>{
       const request=db.transaction(STORE_NAME,'readonly').objectStore(STORE_NAME).get(RECORD_KEY);
