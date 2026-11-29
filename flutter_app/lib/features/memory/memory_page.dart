@@ -407,12 +407,12 @@ class _MemoryPageState extends State<MemoryPage> {
     final confirmed = _records.where((r) => !r.pending).length;
     final pending = _records.where((r) => r.pending).length;
     return Scaffold(
-      backgroundColor: const Color(0xFFFAFAFA),
+      backgroundColor: const Color(0xFFF2F2F7),
       appBar: AppBar(
-        backgroundColor: const Color(0xFFFAFAFA),
+        backgroundColor: const Color(0xFFF2F2F7),
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        title: const Text('记忆', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF111111))),
+        title: const Text('记忆管理', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: Color(0xFF111111))),
         centerTitle: true,
         leading: Builder(builder: (context) => IconButton(
           tooltip: '打开导航',
@@ -426,12 +426,13 @@ class _MemoryPageState extends State<MemoryPage> {
         ],
       ),
       drawer: const AppSideDrawer(active: 'memory'),
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: FloatingActionButton(
+        tooltip: '添加记忆',
         backgroundColor: const Color(0xFF171717),
         foregroundColor: Colors.white,
+        elevation: 2,
         onPressed: () => _edit(),
-        icon: const Icon(Icons.add_rounded),
-        label: const Text('写下一条记忆'),
+        child: const Icon(Icons.add_rounded, size: 25),
       ),
       body: SafeArea(
         top: false,
@@ -439,7 +440,7 @@ class _MemoryPageState extends State<MemoryPage> {
           ? const Center(child: CircularProgressIndicator(strokeWidth: 1.5, color: Color(0xFF222222)))
           : Column(children: [
             Expanded(child: ListView(
-              padding: const EdgeInsets.fromLTRB(18, 8, 18, 110),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
               children: [
                 _MemoryArchiveCover(
                   total: _records.length,
@@ -468,11 +469,11 @@ class _MemoryPageState extends State<MemoryPage> {
                     ),
                   ),
                 ),
-                const SizedBox(height: 17),
+                const SizedBox(height: 20),
                 Row(children: [
-                  const Text('记忆索引', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF222222))),
+                  const Text('记忆分类', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF6D6D72))),
                   const SizedBox(width: 7),
-                  const Text('INDEX', style: TextStyle(fontSize: 8, letterSpacing: 1.2, color: Color(0xFFAAAAAA))),
+                  const Text('CATEGORIES', style: TextStyle(fontSize: 8, letterSpacing: 1.0, color: Color(0xFFAAAAAA))),
                   const Spacer(),
                   Text('${visible.length} 条记录', style: const TextStyle(fontSize: 10, color: Color(0xFF999999))),
                 ]),
@@ -494,18 +495,18 @@ class _MemoryPageState extends State<MemoryPage> {
                           duration: const Duration(milliseconds: 150),
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                           decoration: BoxDecoration(
-                            color: selected ? const Color(0xFF171717) : Colors.white,
-                            border: Border.all(color: selected ? const Color(0xFF171717) : const Color(0xFFE8E8E8)),
-                            borderRadius: BorderRadius.circular(20),
+                            color: selected ? Colors.white : const Color(0xFFE5E5EA),
+                            borderRadius: BorderRadius.circular(9),
+                            boxShadow: selected ? [const BoxShadow(color: Color(0x14000000), blurRadius: 3, offset: Offset(0, 1))] : const [],
                           ),
                           child: Row(mainAxisSize: MainAxisSize.min, children: [
-                            Text(item, style: TextStyle(fontSize: 11, color: selected ? Colors.white : const Color(0xFF777777))),
+                            Text(item, style: TextStyle(fontSize: 11, fontWeight: selected ? FontWeight.w600 : FontWeight.w400, color: selected ? const Color(0xFF171717) : const Color(0xFF6D6D72))),
                             const SizedBox(width: 6),
                             Text(
                               '$count',
                               style: TextStyle(
                                 fontSize: 9,
-                                color: selected ? const Color(0xFFD8D8D8) : const Color(0xFFAAAAAA),
+                                color: selected ? const Color(0xFF777777) : const Color(0xFF9A9AA0),
                                 fontFeatures: const [FontFeature.tabularFigures()],
                               ),
                             ),
@@ -576,9 +577,7 @@ class _MemoryPageState extends State<MemoryPage> {
                   SizedBox(height: 250, child: _EmptyMemory(onAdd: () => _edit(), hasAny: _records.isNotEmpty))
                 else ...[
                   Row(children: [
-                    Container(width: 3, height: 15, decoration: BoxDecoration(color: const Color(0xFF222222), borderRadius: BorderRadius.circular(2))),
-                    const SizedBox(width: 8),
-                    const Expanded(child: Text('收藏的片段', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF333333)))),
+                    const Expanded(child: Text('记忆条目', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF6D6D72))),
                     GestureDetector(
                       onTap: () => setState(() => _oldestFirst = !_oldestFirst),
                       behavior: HitTestBehavior.opaque,
@@ -614,123 +613,33 @@ class _MemoryPageState extends State<MemoryPage> {
 
 
 class _MemoryArchiveCover extends StatelessWidget {
-  const _MemoryArchiveCover({
-    required this.total,
-    required this.confirmed,
-    required this.pending,
-    required this.onRules,
-  });
-
+  const _MemoryArchiveCover({required this.total, required this.confirmed, required this.pending, required this.onRules});
   final int total;
   final int confirmed;
   final int pending;
   final VoidCallback onRules;
-
   @override
   Widget build(BuildContext context) => Container(
     width: double.infinity,
-    clipBehavior: Clip.antiAlias,
-    decoration: BoxDecoration(
-      color: const Color(0xFF202326),
-      borderRadius: BorderRadius.circular(16),
-      boxShadow: [
-        BoxShadow(
-          color: Colors.black.withValues(alpha: .09),
-          blurRadius: 22,
-          offset: const Offset(0, 9),
-        ),
-      ],
-    ),
-    child: Stack(children: [
-      const Positioned.fill(child: CustomPaint(painter: _ArchiveCoverPainter())),
-      Positioned(
-        right: 18,
-        top: 24,
-        child: Container(
-          width: 76,
-          height: 76,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            border: Border.all(color: Colors.white.withValues(alpha: .14)),
-          ),
-          child: Center(
-            child: Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: Colors.white.withValues(alpha: .22)),
-              ),
-              child: const Icon(Icons.auto_awesome_rounded, size: 20, color: Color(0xFFE8EAEB)),
-            ),
-          ),
-        ),
-      ),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(19, 18, 19, 16),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Container(
-              width: 6,
-              height: 6,
-              decoration: const BoxDecoration(color: Color(0xFFD8E0E2), shape: BoxShape.circle),
-            ),
-            const SizedBox(width: 7),
-            const Text(
-              'PERSONAL MEMORY ARCHIVE',
-              style: TextStyle(
-                fontSize: 8,
-                letterSpacing: 1.55,
-                fontWeight: FontWeight.w600,
-                color: Color(0xFFB8C0C3),
-              ),
-            ),
-            const Spacer(),
-            Text(
-              'NO. 001',
-              style: TextStyle(
-                fontSize: 8,
-                letterSpacing: 1.1,
-                color: Colors.white.withValues(alpha: .45),
-              ),
-            ),
-          ]),
-          const SizedBox(height: 22),
-          const Text(
-            '一起记住的事',
-            style: TextStyle(
-              fontSize: 22,
-              height: 1.2,
-              letterSpacing: .5,
-              fontWeight: FontWeight.w500,
-              color: Color(0xFFF5F6F6),
-            ),
-          ),
-          const SizedBox(height: 7),
-          const SizedBox(
-            width: 235,
-            child: Text(
-              '重要的约定、熟悉的小习惯，和那些不想遗忘的共同片段。',
-              style: TextStyle(fontSize: 10, height: 1.65, color: Color(0xFFB4BABC)),
-            ),
-          ),
-          const SizedBox(height: 20),
-          Row(children: [
-            _ArchiveCount(value: total.toString().padLeft(2, '0'), label: '全部收藏'),
-            const SizedBox(width: 21),
-            _ArchiveCount(value: confirmed.toString().padLeft(2, '0'), label: '已确认'),
-            const SizedBox(width: 21),
-            _ArchiveCount(value: pending.toString().padLeft(2, '0'), label: '待整理'),
-            const Spacer(),
-            IconButton(
-              onPressed: onRules,
-              tooltip: '记忆整理规则',
-              visualDensity: VisualDensity.compact,
-              icon: const Icon(Icons.tune_rounded, size: 17, color: Color(0xFFD5DADB)),
-            ),
-          ]),
-        ]),
-      ),
+    padding: const EdgeInsets.fromLTRB(16, 17, 16, 14),
+    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
+    child: Column(children: [
+      Row(children: [
+        Expanded(child: _ArchiveCount(value: total.toString(), label: '全部记忆')),
+        Expanded(child: _ArchiveCount(value: confirmed.toString(), label: '已确认')),
+        Expanded(child: _ArchiveCount(value: pending.toString(), label: '待确认')),
+        IconButton(onPressed: onRules, tooltip: '记忆规则', visualDensity: VisualDensity.compact,
+          icon: const Icon(Icons.tune_rounded, size: 19, color: Color(0xFF77777D))),
+      ]),
+      const SizedBox(height: 13),
+      const Divider(height: 1, color: Color(0xFFE5E5EA)),
+      const SizedBox(height: 11),
+      const Row(children: [
+        Icon(Icons.archive_outlined, size: 14, color: Color(0xFF8E8E93)),
+        SizedBox(width: 7),
+        Expanded(child: Text('独立长期记忆 · 原始聊天完整保留', style: TextStyle(fontSize: 11, color: Color(0xFF8E8E93)))),
+        Text('MEMORY', style: TextStyle(fontSize: 8, letterSpacing: 1.1, color: Color(0xFFAAAAAA))),
+      ]),
     ]),
   );
 }
@@ -739,43 +648,15 @@ class _ArchiveCount extends StatelessWidget {
   const _ArchiveCount({required this.value, required this.label});
   final String value;
   final String label;
-
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Text(value, style: const TextStyle(fontSize: 18, height: 1.1, fontWeight: FontWeight.w300, color: Color(0xFFF5F6F6))),
+      Text(value, style: const TextStyle(fontSize: 27, height: 1.1, fontWeight: FontWeight.w600, color: Color(0xFF171717))),
       const SizedBox(height: 4),
-      Text(label, style: const TextStyle(fontSize: 9, color: Color(0xFFADB6B9))),
+      Text(label, style: const TextStyle(fontSize: 11, color: Color(0xFF8E8E93))),
     ],
   );
-}
-
-class _ArchiveCoverPainter extends CustomPainter {
-  const _ArchiveCoverPainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final line = Paint()
-      ..color = const Color(0xFF697478).withValues(alpha: .20)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = .7;
-    for (var i = 0; i < 5; i++) {
-      final inset = 18.0 + i * 13;
-      canvas.drawArc(
-        Rect.fromLTWH(size.width - 126 + inset * .18, -55 + inset, 190, 190),
-        .2,
-        4.9,
-        false,
-        line,
-      );
-    }
-    final glow = Paint()..color = const Color(0xFF87979B).withValues(alpha: .08);
-    canvas.drawCircle(Offset(size.width - 20, size.height + 16), 118, glow);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 class _MemoryCard extends StatelessWidget {
@@ -815,14 +696,13 @@ class _MemoryCard extends StatelessWidget {
       margin: const EdgeInsets.only(left: 5),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: const BorderRadius.horizontal(left: Radius.circular(3), right: Radius.circular(13)),
-        border: Border.all(color: const Color(0xFFEAEAEA)),
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .035), blurRadius: 16, offset: const Offset(0, 5))],
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFE5E5EA)),
       ),
       clipBehavior: Clip.antiAlias,
       child: Stack(children: [
-        Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _MemoryPaperPainter()))),
-        Positioned(left: 0, top: 0, bottom: 0, child: Container(width: 3, color: categoryColor.withValues(alpha: .72))),
+        const Positioned.fill(child: IgnorePointer(child: SizedBox.shrink())),
+        const Positioned(left: 0, top: 0, bottom: 0, child: SizedBox(width: 0)),
         Padding(
           padding: const EdgeInsets.fromLTRB(17, 15, 13, 14),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -907,7 +787,7 @@ class _MemoryCard extends StatelessWidget {
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.fromLTRB(11, 10, 11, 8),
-                decoration: BoxDecoration(color: const Color(0xFFF8F8F7), borderRadius: BorderRadius.circular(7)),
+                decoration: BoxDecoration(color: const Color(0xFFF2F2F7), borderRadius: BorderRadius.circular(8)),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   const Row(children: [
                     Icon(Icons.format_quote_rounded, size: 15, color: Color(0xFF999999)),

@@ -4,8 +4,8 @@ import 'mcp_store.dart';
 
 const _ink = Color(0xFF171717);
 const _muted = Color(0xFF888888);
-const _line = Color(0xFFEAEAEA);
-const _soft = Color(0xFFF6F6F6);
+const _line = Color(0xFFE5E5EA);
+const _soft = Color(0xFFF2F2F7);
 
 class McpPage extends StatefulWidget {
   const McpPage({super.key});
@@ -155,16 +155,17 @@ class _McpPageState extends State<McpPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: const Color(0xFFFAFAFA),
+    backgroundColor: const Color(0xFFF2F2F7),
     drawer: const AppSideDrawer(active: 'mcp'),
     appBar: AppBar(
-      backgroundColor: const Color(0xFFFAFAFA), surfaceTintColor: Colors.transparent, elevation: 0,
-      title: const Text('MCP 工具中心', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: _ink)),
+      backgroundColor: const Color(0xFFF2F2F7), surfaceTintColor: Colors.transparent, elevation: 0,
+      centerTitle: true,
+      title: const Text('MCP', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: _ink)),
       actions: [IconButton(onPressed: _loading ? null : _load, tooltip: '刷新', icon: const Icon(Icons.refresh_rounded, color: _muted)), const SizedBox(width: 5)],
     ),
     body: _loading ? const Center(child: CircularProgressIndicator(strokeWidth: 2, color: _ink)) :
-      RefreshIndicator(onRefresh: _load, child: ListView(padding: const EdgeInsets.fromLTRB(17, 5, 17, 32), children: [
-        _hero(), const SizedBox(height: 18), _tabs(), const SizedBox(height: 17),
+      RefreshIndicator(onRefresh: _load, child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 28), children: [
+        _hero(), const SizedBox(height: 16), _tabs(), const SizedBox(height: 16),
         if (_tab == 0) ..._builtInSection(),
         if (_tab == 1) ..._serverSection(),
         if (_tab == 2) ..._callSection(),
@@ -172,43 +173,42 @@ class _McpPageState extends State<McpPage> {
       ])),
   );
 
-  Widget _heroMetric(String label, String value) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-    Text(value, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: Colors.white)),
-    const SizedBox(height: 2), Text(label, style: const TextStyle(fontSize: 9, color: Color(0xFFBDBDBD))),
-  ]);
+  Widget _heroMetric(String label, String value) => Expanded(child: Column(
+    crossAxisAlignment: CrossAxisAlignment.center,
+    children: [
+      Text(value, style: const TextStyle(fontSize: 25, height: 1.1, fontWeight: FontWeight.w600, color: _ink)),
+      const SizedBox(height: 5),
+      Text(label, style: const TextStyle(fontSize: 11, color: _muted)),
+    ],
+  ));
 
   Widget _hero() => Container(
-    padding: const EdgeInsets.fromLTRB(19, 18, 19, 17),
-    decoration: BoxDecoration(color: const Color(0xFF202020), borderRadius: BorderRadius.circular(23)),
+    padding: const EdgeInsets.fromLTRB(16, 17, 16, 14),
+    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Text('工具与连接', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: _ink)),
+      const SizedBox(height: 5),
+      const Text('管理小窝能力、外部 MCP 服务，以及聊天中的工具调用', style: TextStyle(fontSize: 11, height: 1.5, color: _muted)),
+      const SizedBox(height: 16),
       Row(children: [
-        Container(width: 39, height: 39, decoration: BoxDecoration(color: Colors.white.withValues(alpha: .12), borderRadius: BorderRadius.circular(13)), child: const Icon(Icons.hub_outlined, color: Colors.white, size: 20)),
-        const Spacer(),
-        Text('${xiaowoBuiltInTools.where((tool) => _enabled(tool.name, fallback: tool.defaultEnabled)).length} 个本机工具已启用', style: const TextStyle(fontSize: 10, color: Color(0xFFCECECE))),
-      ]),
-      const SizedBox(height: 17),
-      const Text('让宋祁可以动手，', style: TextStyle(fontSize: 19, height: 1.35, fontWeight: FontWeight.w700, color: Colors.white)),
-      const Text('不只是在聊天里回答。', style: TextStyle(fontSize: 19, height: 1.35, fontWeight: FontWeight.w700, color: Colors.white)),
-      const SizedBox(height: 8),
-      const Text('连接小窝内部能力与外部 MCP 服务。每一次工具调用都可查看、管理。', style: TextStyle(fontSize: 11, height: 1.6, color: Color(0xFFBDBDBD))),
-      const SizedBox(height: 15),
-      Row(children: [
-        _heroMetric('本机工具', '${xiaowoBuiltInTools.length}'), const SizedBox(width: 22),
-        _heroMetric('远程服务', '${_servers.length}'), const SizedBox(width: 22),
+        _heroMetric('本机工具', '${xiaowoBuiltInTools.length}'),
+        Container(width: 1, height: 32, color: _line),
+        _heroMetric('远程服务', '${_servers.length}'),
+        Container(width: 1, height: 32, color: _line),
         _heroMetric('调用记录', '${_calls.length}'),
       ]),
     ]),
   );
 
   Widget _tabs() => Container(
-    padding: const EdgeInsets.all(4), decoration: BoxDecoration(color: const Color(0xFFF0F0F0), borderRadius: BorderRadius.circular(15)),
+    padding: const EdgeInsets.all(4), decoration: BoxDecoration(color: const Color(0xFFE5E5EA), borderRadius: BorderRadius.circular(11)),
     child: Row(children: [_tabButton('小窝工具', 0), _tabButton('MCP 服务', 1), _tabButton('调用记录', 2)]),
   );
 
   Widget _tabButton(String title, int index) => Expanded(child: GestureDetector(
     onTap: () => setState(() => _tab = index),
     child: AnimatedContainer(duration: const Duration(milliseconds: 160), padding: const EdgeInsets.symmetric(vertical: 10),
-      decoration: BoxDecoration(color: _tab == index ? Colors.white : Colors.transparent, borderRadius: BorderRadius.circular(11)),
+      decoration: BoxDecoration(color: _tab == index ? Colors.white : Colors.transparent, borderRadius: BorderRadius.circular(8), boxShadow: _tab == index ? [const BoxShadow(color: Color(0x12000000), blurRadius: 3, offset: Offset(0, 1))] : const []),
       child: Text(title, textAlign: TextAlign.center, style: TextStyle(fontSize: 11, fontWeight: _tab == index ? FontWeight.w700 : FontWeight.w400, color: _tab == index ? _ink : _muted))),
   ));
 
@@ -227,7 +227,7 @@ class _McpPageState extends State<McpPage> {
     return [
     _sectionHeading('小窝工具', '像整理自己的工具抽屉一样，逐项决定宋祁可以使用什么'),
     Container(
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(15), border: Border.all(color: _line)),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
       child: TextField(
         onChanged: (value) => setState(() => _toolQuery = value),
         decoration: const InputDecoration(
@@ -399,15 +399,15 @@ class _McpPageState extends State<McpPage> {
   }
 
   Widget _sectionHeading(String title, String subtitle) => Padding(padding: const EdgeInsets.only(bottom: 10), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-    Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: _ink)),
-    const SizedBox(height: 4), Text(subtitle, style: const TextStyle(fontSize: 10, color: _muted)),
+    Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF6D6D72))),
+    const SizedBox(height: 4), Text(subtitle, style: const TextStyle(fontSize: 10, color: Color(0xFF8E8E93))),
   ]));
 
   Widget _tag(String text) => Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4), decoration: BoxDecoration(color: _soft, borderRadius: BorderRadius.circular(20)), child: Text(text, style: const TextStyle(fontSize: 9, color: _muted)));
 
   Widget _card({required List<Widget> children, EdgeInsets margin = EdgeInsets.zero}) => Container(
-    margin: margin, padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: _line)),
+    margin: margin, padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: children),
   );
 
