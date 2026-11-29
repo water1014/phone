@@ -51,7 +51,7 @@ class ChatSettingsPage extends StatelessWidget {
                 _SettingsSection(
                   icon: Icons.auto_awesome_rounded,
                   title: '聊天美化工作台',
-                  subtitle: '实时预览、自由配色，支持导入糯米机聊天装扮 JSON',
+                  subtitle: '实时预览、自由配色，支持导入糯米机 CSS 主题',
                   children: [
                     _SettingsAction(
                       icon: Icons.palette_outlined,
@@ -277,15 +277,15 @@ class ChatSettingsPage extends StatelessWidget {
                 ),
                 const SizedBox(height: 13),
                 _SettingsSection(
-                  icon: Icons.person_pin_circle_outlined,
-                  title: '角色设定',
-                  subtitle: '分别管理聊天人设和生图外貌提示词',
+                  icon: Icons.people_outline_rounded,
+                  title: '联系人与角色',
+                  subtitle: '每个联系人资料中统一编辑聊天人设、外貌与生图提示词',
                   children: [
                     _SettingsAction(
-                      icon: Icons.tune_rounded,
-                      title: '编辑角色与生图设定',
-                      value: '人设 · 外貌 · 正向 / 反向提示词',
-                      onTap: () => context.push('/persona'),
+                      icon: Icons.contacts_outlined,
+                      title: '打开联系人',
+                      value: '管理角色与 NPC',
+                      onTap: () => context.push('/contacts'),
                     ),
                     const SizedBox(height: 4),
                   ],
