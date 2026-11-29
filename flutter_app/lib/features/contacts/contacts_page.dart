@@ -25,6 +25,8 @@ class ContactsPage extends StatefulWidget {
 
 class _ContactsPageState extends State<ContactsPage> {
   final _search = TextEditingController();
+  final _listScroll = ScrollController();
+  final Map<String, GlobalKey> _groupKeys = {};
   List<ContactRecord> _contacts = [];
   String _activeId = '';
   String _query = '';
@@ -38,7 +40,7 @@ class _ContactsPageState extends State<ContactsPage> {
   }
 
   @override
-  void dispose() { _search.dispose(); super.dispose(); }
+  void dispose() { _search.dispose(); _listScroll.dispose(); super.dispose(); }
 
   Future<void> _load() async {
     await ChatPreferenceStore.load();
@@ -192,7 +194,7 @@ class _ContactsPageState extends State<ContactsPage> {
               Positioned(right: 12, child: IconButton(tooltip: '更多', onPressed: _showMore, icon: const Icon(Icons.more_horiz_rounded, color: _ink))),
             ])),
             Expanded(child: _loading ? const Center(child: CircularProgressIndicator(strokeWidth: 2)) :
-              ListView(padding: const EdgeInsets.fromLTRB(0, 6, 25, 112), children: [
+              ListView(controller: _listScroll, padding: const EdgeInsets.fromLTRB(0, 6, 25, 112), children: [
                 Padding(
                   padding: const EdgeInsets.fromLTRB(18, 5, 18, 16),
                   child: InkWell(
@@ -215,7 +217,7 @@ class _ContactsPageState extends State<ContactsPage> {
                 ),
                 const Padding(padding: EdgeInsets.fromLTRB(18, 10, 18, 8), child: Text('联系人', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _muted))),
                 for (final entry in groups.entries) ...[
-                  Padding(padding: const EdgeInsets.fromLTRB(18, 19, 18, 7), child: Text(entry.key, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _muted))),
+                  Padding(key: _groupKeys.putIfAbsent(entry.key, () => GlobalKey()), padding: const EdgeInsets.fromLTRB(18, 19, 18, 7), child: Text(entry.key, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _muted))),
                   for (final contact in entry.value)
                     _ContactRow(contact: contact, active: contact.id == _activeId, onTap: () => _detail(contact), onLongPress: () => _contactActions(contact)),
                 ],
@@ -223,6 +225,24 @@ class _ContactsPageState extends State<ContactsPage> {
                   const Padding(padding: EdgeInsets.only(top: 70), child: Center(child: Text('还没有联系人，点击右下角 + 添加', style: TextStyle(fontSize: 13, color: _muted)))),
               ])),
           ]),
+          if (!_loading && _query.isEmpty && groups.length > 1)
+            Positioned(
+              right: 2, top: 88, bottom: 132, width: 18,
+              child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                for (final label in groups.keys.take(18))
+                  Expanded(child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () {
+                      final target = _groupKeys[label]?.currentContext;
+                      if (target != null) {
+                        Scrollable.ensureVisible(target, duration: const Duration(milliseconds: 220), alignment: .05);
+                      }
+                    },
+                    child: Center(child: Text(label.characters.first.toUpperCase(),
+                      style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w600, color: _blue))),
+                  )),
+              ]),
+            ),
           Positioned(left: 25, right: 24, bottom: 13, child: Row(children: [
             Expanded(child: Container(
               height: 49, padding: const EdgeInsets.symmetric(horizontal: 15),
@@ -407,13 +427,22 @@ class _Avatar extends StatelessWidget {
   final String path, name; final double size;
   @override
   Widget build(BuildContext context) {
-    final exists = path.isNotEmpty && File(path).existsSync();
+    ImageProvider? provider;
+    try {
+      if (path.startsWith('http://') || path.startsWith('https://')) {
+        provider = NetworkImage(path);
+      } else if (path.startsWith('data:image') && path.contains(',')) {
+        provider = MemoryImage(base64Decode(path.substring(path.indexOf(',') + 1)));
+      } else if (path.isNotEmpty && File(path).existsSync()) {
+        provider = FileImage(File(path));
+      }
+    } catch (_) {}
     return Container(
       width: size, height: size,
       decoration: BoxDecoration(shape: BoxShape.circle, color: const Color(0xFFE3E7ED),
-        image: exists ? DecorationImage(image: FileImage(File(path)), fit: BoxFit.cover) : null),
+        image: provider == null ? null : DecorationImage(image: provider, fit: BoxFit.cover)),
       alignment: Alignment.center,
-      child: exists ? null : Text(name.trim().isEmpty ? '?' : name.trim().characters.first,
+      child: provider != null ? null : Text(name.trim().isEmpty ? '?' : name.trim().characters.first,
         style: TextStyle(fontSize: size * .42, fontWeight: FontWeight.w600, color: const Color(0xFF59677A))),
     );
   }
