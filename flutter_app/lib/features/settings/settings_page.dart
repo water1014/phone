@@ -30,18 +30,18 @@ class SettingsPage extends StatelessWidget {
           child: Text('小窝的各项偏好与功能配置', style: TextStyle(fontSize: 12, color: _muted)),
         ),
         _group('聊天与模型', [
-          _SettingEntry(Icons.chat_bubble_outline_rounded, '聊天设置', '气泡、消息显示、输入与回复方式', '/chat/settings'),
-          _SettingEntry(Icons.hub_outlined, '模型与连接', 'API 服务商、模型参数与连接测试', '/chat/settings/connection'),
+          const _SettingEntry(Icons.chat_bubble_outline_rounded, '聊天设置', '气泡、消息显示、输入与回复方式', '/chat/settings'),
+          const _SettingEntry(Icons.hub_outlined, '模型与连接', 'API 服务商、模型参数与连接测试', '/chat/settings/connection'),
         ], context),
         _group('角色与关系', [
-          _SettingEntry(Icons.person_pin_circle_outlined, '角色设定', '人设提示词、外貌描述与生图提示词', '/persona'),
-          _SettingEntry(Icons.people_outline_rounded, '联系人管理', '联系人资料、NPC 与独立会话', '/contacts'),
-          _SettingEntry(Icons.menu_book_outlined, '世界书', '全局设定、局部设定与关键词触发', '/worldbook'),
-          _SettingEntry(Icons.auto_awesome_outlined, '记忆管理', '长期记忆、确认规则与原文追溯', '/memory'),
+          const _SettingEntry(Icons.person_pin_circle_outlined, '角色设定', '人设提示词、外貌描述与生图提示词', '/persona'),
+          const _SettingEntry(Icons.people_outline_rounded, '联系人管理', '联系人资料、NPC 与独立会话', '/contacts'),
+          const _SettingEntry(Icons.menu_book_outlined, '世界书', '全局设定、局部设定与关键词触发', '/worldbook'),
+          const _SettingEntry(Icons.auto_awesome_outlined, '记忆管理', '长期记忆、确认规则与原文追溯', '/memory'),
         ], context),
         _group('外观与扩展', [
-          _SettingEntry(Icons.palette_outlined, '聊天外观', '聊天背景、气泡、颜色与布局', '/chat/settings/beautify'),
-          _SettingEntry(Icons.extension_outlined, 'MCP 工具', '本机工具、远程服务与调用记录', '/mcp'),
+          const _SettingEntry(Icons.palette_outlined, '聊天外观', '聊天背景、气泡、颜色与布局', '/chat/settings/beautify'),
+          const _SettingEntry(Icons.extension_outlined, 'MCP 工具', '本机工具、远程服务与调用记录', '/mcp'),
         ], context),
         const SizedBox(height: 8),
         Container(
