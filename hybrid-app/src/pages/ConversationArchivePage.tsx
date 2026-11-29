@@ -2,8 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, ChevronRight, MessageCircle, Search } from 'lucide-react';
 import { loadFlutterConversationBackup, type FlutterConversationBackup, type StoredChatMessage } from './chatStore';
 import './conversation-archive.css';
-type Props={onBack:()=>void};
-export function ConversationArchivePage({onBack}:Props){
+type Props={onBack:()=>void;onOpenConversation:(id:string)=>void};
+export function ConversationArchivePage({onBack,onOpenConversation}:Props){
   const [backup,setBackup]=useState<FlutterConversationBackup|null>(null);
   const [selected,setSelected]=useState<string|null>(null);
   const [query,setQuery]=useState('');
@@ -14,7 +14,7 @@ export function ConversationArchivePage({onBack}:Props){
   const messages:StoredChatMessage[]=active?(backup?.messagesByConversation?.[active.id]||[]):[];
   return <main className="conversation-archive">
     <header className="archive-header"><button onClick={onBack}><ArrowLeft size={19}/></button><div><b>{active?active.title:'聊天窗口'}</b><span>{active?'旧版原始聊天记录':'保留的 Flutter 聊天档案'}</span></div>{active&&<button className="archive-back-list" onClick={()=>setSelected(null)}>全部窗口</button>}</header>
-    {active?<section className="archive-detail"><div className="archive-info"><MessageCircle size={16}/><span>{messages.length} 条原始消息</span><small>{active.updatedAt?new Date(active.updatedAt).toLocaleString('zh-CN'):'旧聊天'}</small></div><div className="archive-messages">{messages.length?messages.map((item,index)=><article key={item.id||index} className={'archive-message '+item.role}><label>{item.role==='user'?'我':'宋祁'} · {new Date(item.time).toLocaleString('zh-CN')}</label><p>{item.text||'（非文字消息）'}</p></article>):<div className="archive-empty">这个窗口暂时没有可显示的文字消息</div>}</div><div className="archive-footnote">这是旧版聊天记录的只读归档。当前不会覆盖或删除原始内容。</div></section>:<>
+    {active?<section className="archive-detail"><div className="archive-info"><MessageCircle size={16}/><span>{messages.length} 条原始消息</span><small>{active.updatedAt?new Date(active.updatedAt).toLocaleString('zh-CN'):'旧聊天'}</small></div><div className="archive-messages">{messages.length?messages.map((item,index)=><article key={item.id||index} className={'archive-message '+item.role}><label>{item.role==='user'?'我':'宋祁'} · {new Date(item.time).toLocaleString('zh-CN')}</label><p>{item.text||'（非文字消息）'}</p></article>):<div className="archive-empty">这个窗口暂时没有可显示的文字消息</div>}</div><div className="archive-open-action"><button onClick={()=>onOpenConversation(active.id)}>在聊天中打开这个窗口</button></div><div className="archive-footnote">原始记录会保留；打开后继续聊天会另存为这个窗口的新内容。</div></section>:<>
       <label className="archive-search"><Search size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="搜索聊天窗口"/></label>
       <section className="archive-list">{loading?<div className="archive-empty">正在读取旧聊天窗口…</div>:conversations.length?conversations.map(item=>{
         const count=backup?.messagesByConversation?.[item.id]?.length||0;
