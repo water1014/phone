@@ -111,7 +111,7 @@ export function ChatPage({ onOpenDrawer, onOpenSettings }: Props) {
   }
   async function send() {
     const text = draft.trim();
-    if (!text || sending) return;
+    if (!text || sending || !archiveLoaded) return;
     const userMessage:ChatMessage={id:'user-'+Date.now(),role:'user',text,time:new Date().toISOString(),replyToText:replyingTo?.text,replyToMine:replyingTo?.role==='user'};
     const assistantId='assistant-'+Date.now();
     const assistantMessage:ChatMessage={id:assistantId,role:'assistant',text:'',time:new Date().toISOString()};
@@ -203,7 +203,7 @@ export function ChatPage({ onOpenDrawer, onOpenSettings }: Props) {
     </header>
     {dateFilter && <div className="chat-date-filter"><CalendarDays size={14}/><span>日期筛选：{dateFilter}</span><button onClick={() => setDateFilter('')}><X size={14}/></button></div>}
     <div className="chat-message-area" ref={listRef}>
-      {visible.length === 0 ? <div className="chat-empty-state">
+      {!archiveLoaded ? <div className="chat-empty-state"><strong>正在读取本机聊天记录…</strong><span>不会压缩或清理已有历史</span></div> : visible.length === 0 ? <div className="chat-empty-state">
         <div className="chat-empty-mark"><MessageSquareText size={23}/></div>
         <strong>{messages.length ? '没有找到相关消息' : '还没有消息'}</strong>
         <span>{messages.length ? '试试其他关键词或清除日期筛选' : '在下面写一句话，开始你们的聊天。'}</span>
@@ -243,7 +243,7 @@ export function ChatPage({ onOpenDrawer, onOpenSettings }: Props) {
         </div>
         <textarea ref={inputRef} rows={1} value={draft} placeholder="说点什么吧…" onChange={e => setDraft(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && prefs.enterSend) { e.preventDefault(); send(); } }}/>
         <button className="chat-emoji-button" aria-label="表情" onClick={() => notify('表情面板正在迁移。')}><Smile size={21}/></button>
-        <button className="chat-send-button" aria-label={sending?"停止生成":"发送"} onClick={()=>sending?abortRef.current?.abort():void send()}>{sending?<Pause size={19}/>:<ArrowUp size={21}/>}</button>
+        <button className="chat-send-button" aria-label={sending?"停止生成":"发送"} onClick={()=>sending?abortRef.current?.abort():void send()} disabled={!sending&&!archiveLoaded}>{sending?<Pause size={19}/>:<ArrowUp size={21}/>}</button>
       </div>
       <div className="chat-composer-hint">Enter 发送 · Shift + Enter 换行</div>
     </footer>
