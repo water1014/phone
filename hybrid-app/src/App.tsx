@@ -126,10 +126,10 @@ function App() {
 
       {page === 'chat' && <section className="chat-page">
         <div className="chat-intro">{chatPrefs.showAvatar && <div className="avatar">祁</div>}<div><b>{chatPrefs.partnerName}</b><p>我们的私人对话</p></div><button className="chat-more" onClick={() => setPage('chatSettings')}>更多设置</button></div>
-        <div className="message-list"><div className="date-chip">今天</div>
-          {messages.map(message => <div key={message.id} className={"message-row " + message.role + ((!chatPrefs.showBubbles && message.role === 'assistant') ? ' bubbleless' : '')}>
+        <div className="message-list" id="chat"><div className="date-chip">今天</div>
+          {messages.map(message => <div key={message.id} className={"message-row mes " + message.role + ((!chatPrefs.showBubbles && message.role === 'assistant') ? ' bubbleless' : '') + (chatPrefs.compact ? ' compact' : '')} data-is-user={message.role === 'user' ? 'true' : 'false'}>
             {message.role === 'assistant' && chatPrefs.showAvatar && <div className="message-avatar">祁</div>}
-            <div className="message-body">{message.role === 'assistant' && chatPrefs.showName && <span className="message-name">{chatPrefs.partnerName}</span>}<div className={chatPrefs.showBubbles || message.role === 'user' ? 'bubble' : 'plain-message'}>{chatPrefs.replyLayout === 'split' && message.role === 'assistant' ? message.text.split(/\n+/).filter(Boolean).map((part,i)=><p key={i}>{part}</p>) : message.text}</div>{chatPrefs.showTime && <time>{message.time}</time>}</div>
+            <div className="message-body mes_block">{message.role === 'assistant' && chatPrefs.showName && <span className="message-name">{chatPrefs.partnerName}</span>}<div className={(chatPrefs.showBubbles || message.role === 'user' ? 'bubble' : 'plain-message') + ' mes_text'}>{chatPrefs.replyLayout === 'split' && message.role === 'assistant' ? message.text.split(/\n+/).filter(Boolean).map((part,i)=><p key={i}>{part}</p>) : message.text}</div>{chatPrefs.showTime && <time>{message.time}</time>}</div>
           </div>)}
         </div>
         <div className="composer"><button className="composer-plus" onClick={() => notify('附件与更多工具正在迁移')}><Plus size={21}/></button><input value={draft} onChange={event => setDraft(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') sendMessage(); }} placeholder="说点什么…" /><button className="send-button" onClick={sendMessage}><Send size={18}/></button></div>
