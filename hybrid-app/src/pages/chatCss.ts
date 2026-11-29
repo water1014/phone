@@ -19,17 +19,17 @@ export function scopeChatCss(source: string): string {
         const selectors = splitSelectors(styleRule.selectorText).map(selector => {
           if (selector === ':root' || selector === 'html' || selector === 'body') return '.chat-page';
           if (selector.startsWith('.chat-page')) return selector;
-          return '.chat-page ' + selector.replace(/^(html|body)\\s+/, '');
+          return '.chat-page ' + selector.replace(/^(html|body)\s+/, '');
         });
         return selectors.join(',') + '{' + styleRule.style.cssText + '}';
       }
-      if ('cssRules' in rule && rule.type !== CSSRule.KEYFRAMES_RULE && rule.type !== CSSRule.FONT_FACE_RULE) {
+      if ('cssRules' in rule && rule.type !== 7 && rule.type !== 5) {
         const grouping = rule as CSSGroupingRule;
         const head = rule.cssText.slice(0, rule.cssText.indexOf('{')).trim();
         return head + '{' + render(grouping.cssRules) + '}';
       }
       return rule.cssText;
-    }).join('\\n');
+    }).join('\n');
     return render(sheet.cssRules);
   } catch { return ''; }
 }
