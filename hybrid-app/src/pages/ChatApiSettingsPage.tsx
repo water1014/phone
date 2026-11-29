@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ArrowLeft, Eye, EyeOff, LockKeyhole, Save } from 'lucide-react';
-import { loadChatApiConfig } from './chatApi';
+import { loadChatApiConfig, type ChatApiConfig, type ChatApiProvider } from './chatApi';
 import './chat-api-settings.css';
 
 type Provider = 'deepseek' | 'opencode' | 'openai';
