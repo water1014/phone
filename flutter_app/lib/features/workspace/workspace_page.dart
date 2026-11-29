@@ -89,9 +89,9 @@ class _WorkspacePageState extends State<WorkspacePage> {
             _HeaderButton(icon: Icons.menu_rounded, onTap: () => Scaffold.of(scaffoldContext).openDrawer()),
             const SizedBox(width: 13),
             const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('工作区', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: AppColors.ink)),
+              Text('仓库', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: AppColors.ink)),
               SizedBox(height: 3),
-              Text('宋祁为你制作的文件与作品', style: TextStyle(fontSize: 10, color: AppColors.muted)),
+              Text('宋祁为你制作的文件与作品都收在这里', style: TextStyle(fontSize: 10, color: AppColors.muted)),
             ])),
             _HeaderButton(icon: Icons.refresh_rounded, onTap: _loadFiles),
           ]),
