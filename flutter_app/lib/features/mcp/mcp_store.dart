@@ -436,13 +436,13 @@ abstract final class McpStore {
       final eventData = <String>[];
       void flushEvent() {
         if (eventData.isNotEmpty) {
-          final payload = eventData.join('\\n').trim();
+          final payload = eventData.join('\n').trim();
           if (payload.isNotEmpty && payload != '[DONE]') candidates.add(payload);
           eventData.clear();
         }
       }
 
-      for (final line in raw.split(RegExp(r'\\r?\\n'))) {
+      for (final line in raw.split(RegExp(r'\r?\n'))) {
         if (line.isEmpty) {
           flushEvent();
           continue;
