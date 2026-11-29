@@ -205,11 +205,10 @@ String _cssCompatibilitySummary(String css) {
   if (RegExp(r':has\s*\(', caseSensitive: false).hasMatch(css)) advanced.add(':has 结构选择器');
   if (RegExp(r'\b(mask|filter|backdrop-filter)\s*:', caseSensitive: false).hasMatch(css)) advanced.add('遮罩/滤镜');
   if (RegExp(r'\b(animation|transition|transform)\s*:', caseSensitive: false).hasMatch(css)) advanced.add('动画/变换');
-  final detail = advanced.isEmpty ? '未发现明显的网页专属效果' : '未映射：' + advanced.join('、');
-  return '扫描 ' + rules.length.toString() + ' 条样式规则、' +
-      variables.length.toString() + ' 个 CSS 变量；识别到 ' +
-      recognized.toString() + ' 项常见样式声明。' + detail +
-      '。复杂选择器和网页布局仍需在原生界面逐项适配。';
+  final detail = advanced.isEmpty ? '未发现明显的网页专属效果' : '未映射：${advanced.join('、')}';
+  return '扫描 ${rules.length} 条样式规则、${variables.length} 个 CSS 变量；'
+      '识别到 $recognized 项常见样式声明。$detail。'
+      '复杂选择器和网页布局仍需在原生界面逐项适配。';
 }
 
 String? _cssColor(Map<String, String> declarations, List<String> keys) {
@@ -598,7 +597,7 @@ class _ChatBeautifyPageState extends State<ChatBeautifyPage> {
       final css = utf8.decode(bytes, allowMalformed: true);
       if (!css.contains('{') || !css.contains(':')) throw Exception('文件中没有识别到有效 CSS 规则');
       await _update(_applySupportedCss(ChatPreferenceStore.value.value, css));
-      if (mounted) setState(() => _notice = 'CSS 已载入。' + _cssCompatibilitySummary(css));
+      if (mounted) setState(() => _notice = 'CSS 已载入。${_cssCompatibilitySummary(css)}');
     } catch (error) {
       if (mounted) setState(() => _notice = 'CSS 导入失败：$error');
     } finally {
@@ -633,7 +632,7 @@ class _ChatBeautifyPageState extends State<ChatBeautifyPage> {
     if (css == null) return;
     try {
       await _update(_applySupportedCss(ChatPreferenceStore.value.value, css));
-      if (mounted) setState(() => _notice = 'CSS 已重新应用。' + _cssCompatibilitySummary(css));
+      if (mounted) setState(() => _notice = 'CSS 已重新应用。${_cssCompatibilitySummary(css)}');
     } catch (error) {
       if (mounted) setState(() => _notice = 'CSS 应用失败：$error');
     }
