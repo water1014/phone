@@ -12,11 +12,11 @@ void main() {
 
   test('editing the active contact updates the chat identity', () async {
     await ContactStore.saveAll([
-      ContactRecord(id: 'songqi', name: '宋祁', avatarPath: '/old/avatar.png'),
+      const ContactRecord(id: 'songqi', name: '宋祁', avatarPath: '/old/avatar.png'),
     ]);
     await ContactStore.setActive('songqi');
     await ContactStore.upsert(
-      ContactRecord(id: 'songqi', name: '祁先生', avatarPath: '/new/avatar.png'),
+      const ContactRecord(id: 'songqi', name: '祁先生', avatarPath: '/new/avatar.png'),
     );
     expect(ChatPreferenceStore.value.value.partnerName, '祁先生');
     expect(ChatPreferenceStore.value.value.partnerAvatarPath, '/new/avatar.png');
