@@ -385,14 +385,27 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     _messagesScroll.addListener(_handleScroll);
     unawaited(ChatPreferenceStore.load());
     unawaited(_loadChat());
-    unawaited(_restoreDraft());
     unawaited(_loadStickers());
   }
 
+  String get _draftStorageKey => _activeConversationId.isEmpty
+      ? 'chat.draft.v1'
+      : 'chat.draft.v2.$_activeConversationId';
+
   Future<void> _restoreDraft() async {
     final prefs = await SharedPreferences.getInstance();
-    final draft = prefs.getString('chat.draft.v1') ?? '';
-    if (!mounted || _input.text.isNotEmpty || draft.isEmpty) return;
+    final conversationKey = _draftStorageKey;
+    var draft = prefs.getString(conversationKey);
+    if (draft == null && _activeConversationId.isNotEmpty) {
+      // Migrate the single shared draft from older versions into the
+      // currently active conversation without discarding its contents.
+      draft = prefs.getString('chat.draft.v1');
+      if (draft != null) {
+        await prefs.setString(conversationKey, draft);
+        await prefs.remove('chat.draft.v1');
+      }
+    }
+    if (!mounted || _input.text.isNotEmpty || draft == null || draft.isEmpty) return;
     _input.value = TextEditingValue(
       text: draft,
       selection: TextSelection.collapsed(offset: draft.length),
@@ -401,7 +414,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
 
   Future<void> _saveDraft(String value) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('chat.draft.v1', value);
+    await prefs.setString(_draftStorageKey, value);
   }
 
   void _scheduleDraftSave(String value) {
@@ -481,6 +494,8 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
             : DateTime(sourceTime.year, sourceTime.month, sourceTime.day);
       }
     });
+    await _restoreDraft();
+    if (!mounted) return;
     _scrollToLatest(immediate: true);
     for (final delay in [100, 260]) {
       unawaited(Future<void>.delayed(Duration(milliseconds: delay), () {
@@ -563,6 +578,11 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     _activeCancelToken?.cancel('聊天页面已关闭');
     _draftSaveTimer?.cancel();
+    // Flush the latest text before leaving so a quick navigation does not
+    // lose characters still waiting in the debounce timer.
+    if (_input.text.isNotEmpty || _activeConversationId.isNotEmpty) {
+      unawaited(_saveDraft(_input.text));
+    }
     _messagesScroll.removeListener(_handleScroll);
     _input.dispose();
     _inputFocus.dispose();
