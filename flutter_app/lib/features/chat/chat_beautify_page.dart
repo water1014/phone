@@ -300,9 +300,9 @@ ChatPreferences _applySupportedCss(ChatPreferences current, String css) {
   final inputColor = _cssColor(input, ['background-color', 'background', 'background-image']) ??
       _firstCssVariable(variables, ['--chat-input-bg', '--input-bg', '--textarea-bg', '--ay-field']);
   final mineColor = _cssColor(mine, ['background-color', 'background', 'background-image']) ??
-      _firstCssVariable(variables, ['--user-bubble-bg', '--my-bubble-color', '--user-bubble-color', '--bubble-me-bg', '--ay-me', '--SmartThemeUserMesBlurTintColor', '--SmartThemeUserMesBlurTintColor', '--user-mes-blur-tint']);
+      _firstCssVariable(variables, ['--user-bubble-bg', '--my-bubble-color', '--user-bubble-color', '--bubble-me-bg', '--ay-me', '--SmartThemeUserMesBlurTintColor', '--user-mes-blur-tint']);
   final partnerColor = _cssColor(partner, ['background-color', 'background', 'background-image']) ??
-      _firstCssVariable(variables, ['--assistant-bubble-bg', '--ai-bubble-bg', '--partner-bubble-color', '--bubble-them-bg', '--ay-them', '--SmartThemeBotMesBlurTintColor', '--SmartThemeBotMesBlurTintColor', '--character-mes-blur-tint']);
+      _firstCssVariable(variables, ['--assistant-bubble-bg', '--ai-bubble-bg', '--partner-bubble-color', '--bubble-them-bg', '--ay-them', '--SmartThemeBotMesBlurTintColor', '--character-mes-blur-tint']);
   final mineText = _cssColor(mine, ['color']) ??
       _firstCssVariable(variables, ['--user-text-color', '--my-text-color', '--bubble-me-color', '--ay-me-text', '--SmartThemeBodyColor']);
   final partnerText = _cssColor(partner, ['color']) ??
