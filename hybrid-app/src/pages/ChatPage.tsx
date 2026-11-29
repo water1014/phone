@@ -111,6 +111,18 @@ export function ChatPage({ onOpenDrawer, onOpenSettings }: Props) {
   useEffect(()=>{
     let cancelled=false;
     void (async()=>{
+      const legacy=await readLegacyChatData();
+      if(cancelled||!legacy.available)return;
+      const prefs=legacy.preferences||{};
+      for(const key of ['xiaowo.contacts.v1','xiaowo.contacts.active.v1','xiaowo.promptManager.items.v1']){
+        if(!localStorage.getItem(key)&&prefs[key])localStorage.setItem(key,prefs[key]);
+      }
+    })();
+    return()=>{cancelled=true};
+  },[]);
+  useEffect(()=>{
+    let cancelled=false;
+    void (async()=>{
       if(localStorage.getItem('xiaowo.chat.preferences.v1'))return;
       const legacy=await readLegacyChatData();
       if(cancelled||!legacy.available||!Object.keys(legacy.preferences||{}).some(key=>key.startsWith('chat.')))return;
@@ -160,7 +172,44 @@ export function ChatPage({ onOpenDrawer, onOpenSettings }: Props) {
     abortRef.current=controller;
     try{
       const config=await loadChatApiConfig();
-      const requestMessages=history.slice(-40).map(item=>({role:item.role,content:item.text} as {role:'user'|'assistant';content:string}));
+      const recentMessages=history.slice(-40);
+      const requestMessages:{role:'system'|'user'|'assistant';content:string}[]=[];
+      const triggers=new Set(['always',prefs.narratorEnabled===false?'narrator_off':'narrator_on',prefs.replyLayout===1?'reply_chat':'reply_long']);
+      let managed:any[]=[];
+      try{const parsed=JSON.parse(localStorage.getItem('xiaowo.promptManager.items.v1')||'[]');if(Array.isArray(parsed))managed=parsed}catch{}
+      if(!managed.length)managed=[
+        {content:'你在「小窝」这个私人空间里。你就是你自己，不是客服。说话自然、有温度，保持角色一致。',enabled:true,trigger:'always'},
+        {content:'可以自然使用括号描写动作、神态和环境，不要每句话都写旁白。',enabled:true,trigger:'narrator_on'},
+        {content:'以直接对话为主，不主动添加括号动作、神态或环境旁白。',enabled:true,trigger:'narrator_off'},
+        {content:'回复时采用完整长段模式，允许写连贯完整的段落。',enabled:true,trigger:'reply_long'},
+        {content:'回复时采用即时聊天分句模式，按自然完整的短句分开，代码、表格和列表保持原样。',enabled:true,trigger:'reply_chat'},
+        {content:'没有明确记忆或原文依据时，不要假装记得，也不要编造共同经历。',enabled:true,trigger:'always'}
+      ];
+      for(const prompt of managed){if(prompt?.enabled!==false&&triggers.has(String(prompt?.trigger||'always'))&&String(prompt?.content||'').trim())requestMessages.push({role:'system',content:String(prompt.content).trim()})}
+      if(prefs.additionalSystemPrompt?.trim())requestMessages.push({role:'system',content:prefs.additionalSystemPrompt.trim()});
+      let contacts:any[]=[];
+      try{const parsed=JSON.parse(localStorage.getItem('xiaowo.contacts.v1')||'[]');if(Array.isArray(parsed))contacts=parsed}catch{}
+      const activeContactId=localStorage.getItem('xiaowo.contacts.active.v1')||'';
+      const activeContact=contacts.find(item=>item?.id===activeContactId)||contacts[0];
+      const persona=[activeContact?.bio?.trim()?('简介：'+activeContact.bio.trim()):'',activeContact?.prompt?.trim()?('角色设定：'+activeContact.prompt.trim()):''].filter(Boolean).join('\\n\\n');
+      if(persona)requestMessages.push({role:'system',content:'当前聊天联系人的资料与角色设定：\\n'+persona});
+      for(const item of recentMessages){
+        const quoted=item.replyToText?'[引用消息：'+(item.replyToMine?'我':(prefs.partnerName||'宋祁'))+'：'+item.replyToText+']\\n':'';
+        requestMessages.push({role:item.role,content:quoted+item.text});
+      }
+      const dynamicContext:string[]=[];
+      if(prefs.worldbookEnabled&&prefs.worldbookJson){
+        const worldbook=resolveWorldbookContexts(prefs.worldbookJson,history.map(item=>item.text).join('\\n'),String(activeContact?.id||activeContactId));
+        if(worldbook.before)dynamicContext.push('[世界书前置设定]\\n'+worldbook.before);
+        if(worldbook.after)dynamicContext.push('[本轮世界书补充设定]\\n'+worldbook.after);
+      }
+      const recentIds=new Set(recentMessages.map(item=>item.id));
+      const originalMatches=retrieveOriginalMessages(messages,text,recentIds);
+      if(originalMatches.length)dynamicContext.push('[相关原始聊天记录]\\n以下内容来自本地完整聊天档案，保持原文，不是摘要：\\n'+originalMatches.map(item=>'['+(item.role==='user'?'用户':'宋祁')+'｜'+new Date(item.time).toLocaleString('zh-CN')+']\\n'+item.text).join('\\n\\n'));
+      if(dynamicContext.length){
+        const latest=requestMessages.findLast(item=>item.role==='user');
+        if(latest)latest.content+='\\n\\n[本轮检索到的补充背景，仅供理解当前问题]\\n'+dynamicContext.join('\\n\\n');
+      }
       await streamChatReply(config,requestMessages,controller.signal,delta=>{
         setMessages(old=>old.map(item=>item.id===assistantId?{
           ...item,
