@@ -179,6 +179,11 @@ abstract final class ContactStore {
     if (prefs.getString(_activeKey) == id) {
       if (contacts.isEmpty) {
         await prefs.remove(_activeKey);
+        final current = ChatPreferenceStore.value.value;
+        await ChatPreferenceStore.update(current.copyWith(
+          partnerName: '宋祁',
+          partnerAvatarPath: '',
+        ));
       } else {
         await setActive(contacts.first.id);
       }

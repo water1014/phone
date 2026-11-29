@@ -21,4 +21,16 @@ void main() {
     expect(ChatPreferenceStore.value.value.partnerName, '祁先生');
     expect(ChatPreferenceStore.value.value.partnerAvatarPath, '/new/avatar.png');
   });
+
+  test('deleting the last active contact clears stale chat identity', () async {
+    await ContactStore.saveAll([
+      const ContactRecord(id: 'songqi', name: '祁先生', avatarPath: '/old/avatar.png'),
+    ]);
+    await ContactStore.setActive('songqi');
+
+    await ContactStore.delete('songqi');
+
+    expect(ChatPreferenceStore.value.value.partnerName, '宋祁');
+    expect(ChatPreferenceStore.value.value.partnerAvatarPath, '');
+  });
 }

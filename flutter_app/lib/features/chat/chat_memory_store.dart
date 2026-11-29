@@ -543,13 +543,16 @@ abstract final class ChatMemoryStore {
     }
 
     final activeIds = conversations.map((item) => item.id).toSet();
+    final previousLength = index.length;
     index.removeWhere((id, _) => !activeIds.contains(id));
-    var changed = false;
+    var changed = index.length != previousLength;
     for (final conversation in conversations) {
       final existing = index[conversation.id];
       final needsRefresh = existing is! Map ||
           existing['title'] != conversation.title ||
-          existing['updatedAt'] != conversation.updatedAt.toIso8601String();
+          existing['updatedAt'] != conversation.updatedAt.toIso8601String() ||
+          existing['postings'] is! Map ||
+          existing['messageCount'] is! int;
       if (!needsRefresh) continue;
       final messages = await ChatConversationStore.loadMessages(conversation.id);
       index[conversation.id] = _buildConversationIndex(
