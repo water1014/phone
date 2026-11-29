@@ -291,18 +291,18 @@ ChatPreferences _applySupportedCss(ChatPreferences current, String css) {
       '.msg-plain-them', '.bubble-them-custom',
     ], variables),
   };
-  final pageColor = _cssColor(page, ['background-color', 'background']) ??
+  final pageColor = _cssColor(page, ['background-color', 'background', 'background-image']) ??
       _firstCssVariable(variables, ['--chat-bg', '--chat-background', '--chat-bg-color', '--background-color', '--page-bg', '--ay-paper', '--SmartThemeBlurTintColor', '--SmartThemeChatTintColor']);
-  final headerColor = _cssColor(header, ['background-color', 'background']) ??
+  final headerColor = _cssColor(header, ['background-color', 'background', 'background-image']) ??
       _firstCssVariable(variables, ['--chat-header-bg', '--header-bg', '--topbar-bg', '--ay-paper', '--SmartThemeBlurTintColor']);
-  final composerColor = _cssColor(composer, ['background-color', 'background']) ??
+  final composerColor = _cssColor(composer, ['background-color', 'background', 'background-image']) ??
       _firstCssVariable(variables, ['--chat-composer-bg', '--composer-bg', '--input-area-bg', '--ay-paper', '--SmartThemeBlurTintColor']);
-  final inputColor = _cssColor(input, ['background-color', 'background']) ??
+  final inputColor = _cssColor(input, ['background-color', 'background', 'background-image']) ??
       _firstCssVariable(variables, ['--chat-input-bg', '--input-bg', '--textarea-bg', '--ay-field']);
-  final mineColor = _cssColor(mine, ['background-color', 'background']) ??
-      _firstCssVariable(variables, ['--user-bubble-bg', '--my-bubble-color', '--user-bubble-color', '--bubble-me-bg', '--ay-me', '--SmartThemeUserMesBlurTintColor']);
-  final partnerColor = _cssColor(partner, ['background-color', 'background']) ??
-      _firstCssVariable(variables, ['--assistant-bubble-bg', '--ai-bubble-bg', '--partner-bubble-color', '--bubble-them-bg', '--ay-them', '--SmartThemeBotMesBlurTintColor']);
+  final mineColor = _cssColor(mine, ['background-color', 'background', 'background-image']) ??
+      _firstCssVariable(variables, ['--user-bubble-bg', '--my-bubble-color', '--user-bubble-color', '--bubble-me-bg', '--ay-me', '--SmartThemeUserMesBlurTintColor', '--SmartThemeUserMesBlurTintColor', '--user-mes-blur-tint']);
+  final partnerColor = _cssColor(partner, ['background-color', 'background', 'background-image']) ??
+      _firstCssVariable(variables, ['--assistant-bubble-bg', '--ai-bubble-bg', '--partner-bubble-color', '--bubble-them-bg', '--ay-them', '--SmartThemeBotMesBlurTintColor', '--SmartThemeBotMesBlurTintColor', '--character-mes-blur-tint']);
   final mineText = _cssColor(mine, ['color']) ??
       _firstCssVariable(variables, ['--user-text-color', '--my-text-color', '--bubble-me-color', '--ay-me-text', '--SmartThemeBodyColor']);
   final partnerText = _cssColor(partner, ['color']) ??
@@ -323,9 +323,11 @@ ChatPreferences _applySupportedCss(ChatPreferences current, String css) {
     chatHeaderColor: headerColor == null ? current.chatHeaderColor : _hex(_beautyColor(headerColor, const Color(0xFFFAFAFA))),
     chatComposerColor: composerColor == null ? current.chatComposerColor : _hex(_beautyColor(composerColor, const Color(0xFFFAFAFA))),
     chatInputColor: inputColor == null ? current.chatInputColor : _hex(_beautyColor(inputColor, Colors.white)),
-    chatBorderColor: _firstCssVariable(variables, ['--ay-tile']) == null
-        ? current.chatBorderColor
-        : _hex(_beautyColor(_firstCssVariable(variables, ['--ay-tile'])!, const Color(0xFFE7E7E7))),
+    chatBorderColor: _cssColor(page, ['border-color']) != null
+        ? _hex(_beautyColor(_cssColor(page, ['border-color'])!, const Color(0xFFE7E7E7)))
+        : _firstCssVariable(variables, ['--ay-tile', '--SmartThemeBorderColor']) == null
+            ? current.chatBorderColor
+            : _hex(_beautyColor(_firstCssVariable(variables, ['--ay-tile', '--SmartThemeBorderColor'])!, const Color(0xFFE7E7E7))),
     myBubbleColor: mineColor == null ? current.myBubbleColor : _hex(_beautyColor(mineColor, const Color(0xFF333333))),
     partnerBubbleColor: partnerColor == null ? current.partnerBubbleColor : _hex(_beautyColor(partnerColor, Colors.white)),
     myTextColor: mineText == null ? current.myTextColor : _hex(_beautyColor(mineText, Colors.white)),
