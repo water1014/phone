@@ -124,7 +124,6 @@ ChatPreferences _applySupportedCss(ChatPreferences current, String css) {
   final page = _cssDeclarations(css, [
     'body', '#chat', '#chat-container', '.chat-container', '.chat-page',
     '.chat-messages', '.messages-container', '.chat-area', '.chat-window',
-    '.mes',
   ], variables);
   final header = _cssDeclarations(css, [
     '.chat-header', '.message-header', '.header-bar', '.chat-topbar', '.top-bar',
@@ -175,12 +174,13 @@ ChatPreferences _applySupportedCss(ChatPreferences current, String css) {
       _firstCssVariable(variables, ['--user-text-color', '--my-text-color']);
   final partnerText = _cssColor(partner, ['color']) ??
       _firstCssVariable(variables, ['--assistant-text-color', '--ai-text-color', '--partner-text-color']);
+  final messageLayout = _cssDeclarations(css, ['.mes', '.mes_block', '.chat-messages'], variables);
   final mineRadius = _cssNumber(mine, ['border-radius']) ??
       double.tryParse(_firstCssVariable(variables, ['--bubble-radius', '--message-radius'])?.replaceAll('px', '').trim() ?? '');
   final inputRadius = _cssNumber(input, ['border-radius']);
   final fontSize = _cssNumber(mine, ['font-size']) ?? _cssNumber(partner, ['font-size']) ??
       double.tryParse(_firstCssVariable(variables, ['--chat-font-size', '--message-font-size'])?.replaceAll('px', '').trim() ?? '');
-  final spacing = _cssNumber(page, ['gap', 'row-gap']) ??
+  final spacing = _cssNumber(messageLayout, ['gap', 'row-gap']) ?? _cssNumber(page, ['gap', 'row-gap']) ??
       double.tryParse(_firstCssVariable(variables, ['--chat-message-spacing', '--message-gap'])?.replaceAll('px', '').trim() ?? '');
 
   return current.copyWith(
@@ -307,7 +307,7 @@ class _ChatBeautifyPageState extends State<ChatBeautifyPage> {
                 ]),
                 const SizedBox(height: 8),
                 Row(children: [
-                  Expanded(child: Text(prefs.customChatCss.isEmpty ? '尚未载入主题文件' : '已载入 \${prefs.customChatCss.length} 个字符', style: const TextStyle(fontSize: 10, color: _muted))),
+                  Expanded(child: Text(prefs.customChatCss.isEmpty ? '尚未载入主题文件' : '已载入 ${prefs.customChatCss.length} 个字符', style: const TextStyle(fontSize: 10, color: _muted))),
                   if (prefs.customChatCss.isNotEmpty)
                     TextButton(onPressed: _busy ? null : _editCss, child: const Text('编辑')),
                   if (prefs.customChatCss.isNotEmpty)
@@ -531,17 +531,17 @@ class _ChatBeautifyPageState extends State<ChatBeautifyPage> {
     try {
       final css = p.customChatCss.trim().isNotEmpty ? p.customChatCss : '''
 :root {
-  --chat-bg: \${p.chatPageColor};
-  --chat-header-bg: \${p.chatHeaderColor};
-  --chat-composer-bg: \${p.chatComposerColor};
-  --chat-input-bg: \${p.chatInputColor};
-  --user-bubble-bg: \${p.myBubbleColor};
-  --assistant-bubble-bg: \${p.partnerBubbleColor};
-  --user-text-color: \${p.myTextColor};
-  --assistant-text-color: \${p.partnerTextColor};
-  --bubble-radius: \${p.bubbleRadius}px;
-  --chat-font-size: \${p.fontSize}px;
-  --chat-message-spacing: \${p.chatSpacing}px;
+  --chat-bg: ${p.chatPageColor};
+  --chat-header-bg: ${p.chatHeaderColor};
+  --chat-composer-bg: ${p.chatComposerColor};
+  --chat-input-bg: ${p.chatInputColor};
+  --user-bubble-bg: ${p.myBubbleColor};
+  --assistant-bubble-bg: ${p.partnerBubbleColor};
+  --user-text-color: ${p.myTextColor};
+  --assistant-text-color: ${p.partnerTextColor};
+  --bubble-radius: ${p.bubbleRadius}px;
+  --chat-font-size: ${p.fontSize}px;
+  --chat-message-spacing: ${p.chatSpacing}px;
 }
 body, #chat, .chat-container {
   background: var(--chat-bg);
@@ -554,7 +554,7 @@ body, #chat, .chat-container {
 }
 .chat-input, textarea {
   background: var(--chat-input-bg);
-  border-radius: \${p.chatInputRadius}px;
+  border-radius: ${p.chatInputRadius}px;
 }
 .mes[is_user="true"] .mes_block, .user-message {
   background: var(--user-bubble-bg);
@@ -570,7 +570,7 @@ body, #chat, .chat-container {
 }
 ''';
       final bytes = Uint8List.fromList(utf8.encode(css));
-      await FilePicker.platform.saveFile(fileName: '\${p.chatThemeName}_chat-theme.css', bytes: bytes);
+      await FilePicker.platform.saveFile(fileName: '${p.chatThemeName}_chat-theme.css', bytes: bytes);
       if (mounted) setState(() => _notice = 'CSS 主题文件已导出。');
     } catch (error) {
       if (mounted) setState(() => _notice = '导出 CSS 失败：$error');
