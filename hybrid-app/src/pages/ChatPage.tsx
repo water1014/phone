@@ -94,7 +94,7 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
         return;
       }
       const alreadyMigrated = localStorage.getItem('xiaowo.chat.flutter-migrated.v1') === 'true';
-      if (!alreadyMigrated) {
+      if (!alreadyMigrated && conversationId==='hybrid-main') {
         const legacy = await readLegacyChatData();
         if (legacy.available && Object.keys(legacy.preferences || {}).length > 0) {
           const migrated = migrateFlutterChatMessages(legacy.preferences);
