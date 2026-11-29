@@ -75,32 +75,10 @@ export async function streamChatReply(
   for(const url of endpoints(config.baseUrl)){
     try{
       if(runtime.available&&runtime.platform==='android'){
-        const nativeResponse=await nativeChatRequest(url,headers,requestBody);
+        const nativeResponse=await nativeChatRequest(url,headers,requestBody,signal,onDelta);
         if(nativeResponse){
           if(nativeResponse.status===404||nativeResponse.status===405){lastError='接口路径不存在：'+url;continue}
-          if(nativeResponse.status<200||nativeResponse.status>=300)throw new Error('HTTP '+nativeResponse.status+'：'+nativeResponse.body.slice(0,320));
-          if(nativeResponse.contentType.includes('application/json')){
-            const data=JSON.parse(nativeResponse.body) as any;
-            const message=data?.choices?.[0]?.message||{};
-            const raw=message.content;
-            const text=typeof raw==='string'?raw:Array.isArray(raw)?raw.map((x:any)=>x?.text||'').join():'';
-            const reasoning=String(message.reasoning_content||message.reasoning||'');
-            if(text||reasoning)onDelta({text,reasoning});
-            return;
-          }
-          for(const line of nativeResponse.body.split(/\\r?\\n/)){
-            if(!line.startsWith('data:'))continue;
-            const data=line.slice(5).trim();
-            if(!data||data==='[DONE]')continue;
-            try{
-              const payload=JSON.parse(data);
-              const delta=payload?.choices?.[0]?.delta||payload?.choices?.[0]?.message||{};
-              const raw=delta.content;
-              const text=typeof raw==='string'?raw:Array.isArray(raw)?raw.map((x:any)=>x?.text||'').join():'';
-              const reasoning=String(delta.reasoning_content||delta.reasoning||'');
-              if(text||reasoning)onDelta({text,reasoning});
-            }catch{/* skip malformed provider frames */}
-          }
+          if(nativeResponse.status<200||nativeResponse.status>=300)throw new Error('HTTP '+nativeResponse.status+'：'+(nativeResponse.body||'').slice(0,320));
           return;
         }
       }
