@@ -23,8 +23,7 @@ class SettingsPage extends StatefulWidget {
   State<SettingsPage> createState() => _SettingsPageState();
 }
 
-class _SettingsPageState extends State<SettingsPage> with SingleTickerProviderStateMixin {
-  late final TabController _tabs;
+class _SettingsPageState extends State<SettingsPage> {
   final _myName = TextEditingController();
   final _partnerName = TextEditingController();
   final _globalPrompt = TextEditingController();
@@ -40,18 +39,14 @@ class _SettingsPageState extends State<SettingsPage> with SingleTickerProviderSt
   String _documentsSize = '计算中…';
   String _cacheSize = '计算中…';
 
-  static const _tabNames = ['外观', '档案', 'AI连接', '提示词', '数据'];
-
   @override
   void initState() {
     super.initState();
-    _tabs = TabController(length: _tabNames.length, vsync: this);
     _load();
   }
 
   @override
   void dispose() {
-    _tabs.dispose();
     _myName.dispose();
     _partnerName.dispose();
     _globalPrompt.dispose();
@@ -189,43 +184,60 @@ class _SettingsPageState extends State<SettingsPage> with SingleTickerProviderSt
       title: const Text('设置', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: _ink)),
     ),
     body: _loading
-        ? const Center(child: CircularProgressIndicator(strokeWidth: 2))
-        : Column(children: [
-            Container(
-              color: _page,
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 9),
-              child: TabBar(
-                controller: _tabs,
-                isScrollable: true,
-                tabAlignment: TabAlignment.start,
-                dividerColor: Colors.transparent,
-                indicator: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10), border: Border.all(color: _line)),
-                indicatorSize: TabBarIndicatorSize.tab,
-                labelColor: _ink,
-                unselectedLabelColor: _muted,
-                labelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-                unselectedLabelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
-                labelPadding: const EdgeInsets.symmetric(horizontal: 15),
-                tabs: [for (final name in _tabNames) Tab(height: 37, text: name)],
-              ),
-            ),
-            Expanded(
-              child: TabBarView(
-                controller: _tabs,
-                children: [
-                  _appearanceTab(),
-                  _profileTab(),
-                  _connectionTab(),
-                  _promptsTab(),
-                  _dataTab(),
-                ],
-              ),
-            ),
-          ]),
+      ? const Center(child: CircularProgressIndicator(strokeWidth: 2))
+      : ListView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 34),
+          children: [
+            _profileHeader(),
+            _sectionLabel('个性化'),
+            _appearanceTab(),
+            _sectionLabel('关系档案'),
+            _profileTab(),
+            _sectionLabel('AI 与工具'),
+            _connectionTab(),
+            _sectionLabel('提示词与世界观'),
+            _promptsTab(),
+            _sectionLabel('数据与隐私'),
+            _dataTab(),
+          ],
+        ),
+  );
+
+  Widget _profileHeader() => Container(
+    margin: const EdgeInsets.only(bottom: 19),
+    padding: const EdgeInsets.all(16),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(15),
+      border: Border.all(color: _line),
+    ),
+    child: Row(children: [
+      Container(
+        width: 48, height: 48,
+        decoration: BoxDecoration(color: _soft, borderRadius: BorderRadius.circular(15)),
+        child: const Icon(Icons.tune_rounded, size: 23, color: _ink),
+      ),
+      const SizedBox(width: 12),
+      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('${_myName.text.isEmpty ? '我' : _myName.text}  ·  ${_partnerName.text.isEmpty ? '宋祁' : _partnerName.text}',
+          maxLines: 1, overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: _ink)),
+        const SizedBox(height: 4),
+        Text('小窝偏好、关系档案与应用管理', style: const TextStyle(fontSize: 10, color: _muted)),
+      ])),
+      const Icon(Icons.chevron_right_rounded, color: Color(0xFFB7BAC0), size: 19),
+    ]),
+  );
+
+  Widget _sectionLabel(String label) => Padding(
+    padding: const EdgeInsets.fromLTRB(3, 2, 3, 8),
+    child: Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _muted)),
   );
 
   Widget _pageList(List<Widget> children) => ListView(
-    padding: const EdgeInsets.fromLTRB(16, 8, 16, 30),
+    shrinkWrap: true,
+    physics: const NeverScrollableScrollPhysics(),
+    padding: EdgeInsets.zero,
     children: children,
   );
 
