@@ -46,7 +46,9 @@ Map<String, String> _cssVariables(String css) {
   final result = <String, String>{};
   for (final block in RegExp(r'([^{}]+)\{([^{}]*)\}').allMatches(clean)) {
     final selector = (block.group(1) ?? '').toLowerCase();
-    if (!(selector.contains(':root') || selector.trim() == 'html' || selector.trim() == 'body')) continue;
+    // Chat themes often scope their custom properties to the chat screen
+    // instead of :root. Collect declarations from all blocks so scoped
+    // variables such as --ay-paper and --bubble-me-bg are available too.
     for (final declaration in (block.group(2) ?? '').split(';')) {
       final colon = declaration.indexOf(':');
       if (colon < 1) continue;
@@ -124,17 +126,21 @@ ChatPreferences _applySupportedCss(ChatPreferences current, String css) {
   final page = _cssDeclarations(css, [
     'body', '#chat', '#chat-container', '.chat-container', '.chat-page',
     '.chat-messages', '.messages-container', '.chat-area', '.chat-window',
+    '#chat-detail-screen', '.chat-detail-screen',
   ], variables);
   final header = _cssDeclarations(css, [
     '.chat-header', '.message-header', '.header-bar', '.chat-topbar', '.top-bar',
+    '.chat-header-custom', '.glass-header',
   ], variables);
   final composer = _cssDeclarations(css, [
     '.chat-composer', '.input-area', '.chat-input-area', '.send-form',
     '.composer', '.chat-footer', '.chat-input-wrapper',
+    '.input-area-custom', '.input-row-wrapper', '.input-action-bar-custom',
   ], variables);
   final input = _cssDeclarations(css, [
     '.chat-input', '.message-input', 'textarea', '.input-box',
     '.send_textarea', '.send-textarea', '.composer textarea',
+    '.input-box-custom',
   ], variables);
   final commonMessage = _cssDeclarations(css, [
     '.mes .mes_block', '.mes_block', '.mes_text', '.mes',
@@ -147,6 +153,7 @@ ChatPreferences _applySupportedCss(ChatPreferences current, String css) {
       '.mes[is_user="1"]', '.user .bubble', '.message--user', '.user-bubble',
       '.bubble-user', '.my-message', '.message-user', '.mes_block.user',
       '.mes_text.user', '.mes[is_user="true"] .mes_block', '.mes[is_user="true"] .mes_text',
+      '.msg-plain-me', '.bubble-me-custom',
     ], variables),
   };
   final partner = <String, String>{
@@ -156,32 +163,33 @@ ChatPreferences _applySupportedCss(ChatPreferences current, String css) {
       '.mes[is_user="0"]', '.assistant .bubble', '.message--assistant', '.ai-message',
       '.assistant-bubble', '.bubble-assistant', '.char-message', '.bot-message',
       '.message-ai', '.mes[is_user="false"] .mes_block', '.mes[is_user="false"] .mes_text',
+      '.msg-plain-them', '.bubble-them-custom',
     ], variables),
   };
   final pageColor = _cssColor(page, ['background-color', 'background']) ??
-      _firstCssVariable(variables, ['--chat-bg', '--chat-background', '--chat-bg-color', '--background-color', '--page-bg']);
+      _firstCssVariable(variables, ['--chat-bg', '--chat-background', '--chat-bg-color', '--background-color', '--page-bg', '--ay-paper']);
   final headerColor = _cssColor(header, ['background-color', 'background']) ??
-      _firstCssVariable(variables, ['--chat-header-bg', '--header-bg', '--topbar-bg']);
+      _firstCssVariable(variables, ['--chat-header-bg', '--header-bg', '--topbar-bg', '--ay-paper']);
   final composerColor = _cssColor(composer, ['background-color', 'background']) ??
-      _firstCssVariable(variables, ['--chat-composer-bg', '--composer-bg', '--input-area-bg']);
+      _firstCssVariable(variables, ['--chat-composer-bg', '--composer-bg', '--input-area-bg', '--ay-paper']);
   final inputColor = _cssColor(input, ['background-color', 'background']) ??
-      _firstCssVariable(variables, ['--chat-input-bg', '--input-bg', '--textarea-bg']);
+      _firstCssVariable(variables, ['--chat-input-bg', '--input-bg', '--textarea-bg', '--ay-field']);
   final mineColor = _cssColor(mine, ['background-color', 'background']) ??
-      _firstCssVariable(variables, ['--user-bubble-bg', '--my-bubble-color', '--user-bubble-color']);
+      _firstCssVariable(variables, ['--user-bubble-bg', '--my-bubble-color', '--user-bubble-color', '--bubble-me-bg', '--ay-me']);
   final partnerColor = _cssColor(partner, ['background-color', 'background']) ??
-      _firstCssVariable(variables, ['--assistant-bubble-bg', '--ai-bubble-bg', '--partner-bubble-color']);
+      _firstCssVariable(variables, ['--assistant-bubble-bg', '--ai-bubble-bg', '--partner-bubble-color', '--bubble-them-bg', '--ay-them']);
   final mineText = _cssColor(mine, ['color']) ??
-      _firstCssVariable(variables, ['--user-text-color', '--my-text-color']);
+      _firstCssVariable(variables, ['--user-text-color', '--my-text-color', '--bubble-me-color', '--ay-me-text']);
   final partnerText = _cssColor(partner, ['color']) ??
-      _firstCssVariable(variables, ['--assistant-text-color', '--ai-text-color', '--partner-text-color']);
+      _firstCssVariable(variables, ['--assistant-text-color', '--ai-text-color', '--partner-text-color', '--bubble-them-color', '--ay-them-text']);
   final messageLayout = _cssDeclarations(css, ['.mes', '.mes_block', '.chat-messages'], variables);
   final mineRadius = _cssNumber(mine, ['border-radius']) ??
-      double.tryParse(_firstCssVariable(variables, ['--bubble-radius', '--message-radius'])?.replaceAll('px', '').trim() ?? '');
+      double.tryParse(_firstCssVariable(variables, ['--bubble-radius', '--message-radius', '--bubble-me-radius', '--bubble-them-radius'])?.replaceAll('px', '').trim() ?? '');
   final inputRadius = _cssNumber(input, ['border-radius']);
   final fontSize = _cssNumber(mine, ['font-size']) ?? _cssNumber(partner, ['font-size']) ??
-      double.tryParse(_firstCssVariable(variables, ['--chat-font-size', '--message-font-size'])?.replaceAll('px', '').trim() ?? '');
+      double.tryParse(_firstCssVariable(variables, ['--chat-font-size', '--message-font-size', '--bubble-me-font-size', '--bubble-them-font-size'])?.replaceAll('px', '').trim() ?? '');
   final spacing = _cssNumber(messageLayout, ['gap', 'row-gap']) ?? _cssNumber(page, ['gap', 'row-gap']) ??
-      double.tryParse(_firstCssVariable(variables, ['--chat-message-spacing', '--message-gap'])?.replaceAll('px', '').trim() ?? '');
+      double.tryParse(_firstCssVariable(variables, ['--chat-message-spacing', '--message-gap', '--plain-gap-between-groups', '--plain-gap-within-group'])?.replaceAll('px', '').trim() ?? '');
 
   return current.copyWith(
     customChatCss: css,
@@ -190,6 +198,9 @@ ChatPreferences _applySupportedCss(ChatPreferences current, String css) {
     chatHeaderColor: headerColor == null ? current.chatHeaderColor : _hex(_beautyColor(headerColor, const Color(0xFFFAFAFA))),
     chatComposerColor: composerColor == null ? current.chatComposerColor : _hex(_beautyColor(composerColor, const Color(0xFFFAFAFA))),
     chatInputColor: inputColor == null ? current.chatInputColor : _hex(_beautyColor(inputColor, Colors.white)),
+    chatBorderColor: _firstCssVariable(variables, ['--ay-tile']) == null
+        ? current.chatBorderColor
+        : _hex(_beautyColor(_firstCssVariable(variables, ['--ay-tile'])!, const Color(0xFFE7E7E7))),
     myBubbleColor: mineColor == null ? current.myBubbleColor : _hex(_beautyColor(mineColor, const Color(0xFF333333))),
     partnerBubbleColor: partnerColor == null ? current.partnerBubbleColor : _hex(_beautyColor(partnerColor, Colors.white)),
     myTextColor: mineText == null ? current.myTextColor : _hex(_beautyColor(mineText, Colors.white)),
