@@ -25,8 +25,8 @@ function read():Preferences {
   try { const raw=localStorage.getItem(KEY); return raw?{...DEFAULTS,...JSON.parse(raw)}:DEFAULTS; }
   catch { return DEFAULTS; }
 }
-type Props={onBack:()=>void;onOpenBeautify:()=>void;onOpenContacts:()=>void};
-export function ChatSettingsPage({onBack,onOpenBeautify,onOpenContacts}:Props){
+type Props={onBack:()=>void;onOpenBeautify:()=>void;onOpenContacts:()=>void;onOpenApi:()=>void};
+export function ChatSettingsPage({onBack,onOpenBeautify,onOpenContacts,onOpenApi}:Props){
   const [prefs,setPrefs]=useState<Preferences>(read);
   const [editing,setEditing]=useState<'partnerName'|'myName'|'quickReplies'|'additionalSystemPrompt'|null>(null);
   const [draft,setDraft]=useState('');
@@ -47,6 +47,10 @@ export function ChatSettingsPage({onBack,onOpenBeautify,onOpenContacts}:Props){
       <div className="csp-saved">{saved?'已保存':''}</div>
     </header>
     <div className="csp-scroll">
+      <section className="csp-section csp-feature">
+        <div className="csp-section-title"><div className="csp-icon"><Brain size={17}/></div><div><b>聊天接口</b><small>DeepSeek、OpenCode Go 与兼容接口</small></div></div>
+        <button className="csp-action" onClick={onOpenApi}><span>配置模型服务与 API Key</span><ChevronRight size={17}/></button>
+      </section>
       <section className="csp-section csp-feature">
         <div className="csp-section-title"><div className="csp-icon"><Palette size={17}/></div><div><b>聊天美化工作台</b><small>实时预览、自由配色，支持导入糯米机 CSS 主题</small></div></div>
         <button className="csp-action csp-beautify" onClick={onOpenBeautify}><span><Sparkles size={17}/>打开美化工作台</span><small>当前 · 雾白</small><ChevronRight size={17}/></button>
