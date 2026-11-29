@@ -1,9 +1,7 @@
 import 'dart:convert';
-import 'dart:io';
 import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:path_provider/path_provider.dart';
 import 'chat_preferences.dart';
 
 const _ink = Color(0xFF202020);
@@ -29,17 +27,48 @@ Color _beautyColor(String value, Color fallback) {
 
 String _hex(Color color) => '#${color.toARGB32().toRadixString(16).padLeft(8, '0').substring(2).toUpperCase()}';
 
-Map<String, String> _cssDeclarations(String css, List<String> hints) {
+Map<String, String> _cssVariables(String css) {
+  final clean = css.replaceAll(RegExp(r'/\*[\s\S]*?\*/'), '');
   final result = <String, String>{};
-  final blocks = RegExp(r'([^{}]+)\{([^{}]*)\}').allMatches(css);
-  for (final block in blocks) {
+  for (final block in RegExp(r'([^{}]+)\{([^{}]*)\}').allMatches(clean)) {
     final selector = (block.group(1) ?? '').toLowerCase();
-    if (!hints.any((hint) => selector.contains(hint))) continue;
+    if (!(selector.contains(':root') || selector.trim() == 'html' || selector.trim() == 'body')) continue;
     for (final declaration in (block.group(2) ?? '').split(';')) {
       final colon = declaration.indexOf(':');
       if (colon < 1) continue;
       final key = declaration.substring(0, colon).trim().toLowerCase();
-      final value = declaration.substring(colon + 1).split('!important').first.trim();
+      if (!key.startsWith('--')) continue;
+      result[key] = declaration.substring(colon + 1).trim();
+    }
+  }
+  return result;
+}
+
+String _resolveCssValue(String value, Map<String, String> variables) {
+  var resolved = value;
+  for (var pass = 0; pass < 8; pass++) {
+    final match = RegExp(r'var\(\s*(--[\w-]+)\s*(?:,\s*([^()]*))?\)').firstMatch(resolved);
+    if (match == null) break;
+    final replacement = variables[match.group(1)] ?? match.group(2)?.trim() ?? '';
+    if (replacement.isEmpty) break;
+    resolved = resolved.replaceRange(match.start, match.end, replacement);
+  }
+  return resolved;
+}
+
+Map<String, String> _cssDeclarations(String css, List<String> hints, Map<String, String> variables) {
+  final result = <String, String>{};
+  final clean = css.replaceAll(RegExp(r'/\*[\s\S]*?\*/'), '');
+  final blocks = RegExp(r'([^{}]+)\{([^{}]*)\}').allMatches(clean);
+  for (final block in blocks) {
+    final selectors = (block.group(1) ?? '').toLowerCase().split(',');
+    if (!selectors.any((selector) => hints.any((hint) => selector.contains(hint)))) continue;
+    for (final declaration in (block.group(2) ?? '').split(';')) {
+      final colon = declaration.indexOf(':');
+      if (colon < 1) continue;
+      final key = declaration.substring(0, colon).trim().toLowerCase();
+      final raw = declaration.substring(colon + 1).replaceAll(RegExp(r'\s*!important\s*', caseSensitive: false), '').trim();
+      final value = _resolveCssValue(raw, variables);
       if (value.isNotEmpty) result[key] = value;
     }
   }
@@ -52,6 +81,7 @@ String? _cssColor(Map<String, String> declarations, List<String> keys) {
     if (value == null || value.toLowerCase().contains('gradient') || value == 'transparent') continue;
     final match = RegExp(r'#[0-9a-f]{3,8}\b|rgba?\([^)]*\)', caseSensitive: false).firstMatch(value);
     if (match != null) return match.group(0);
+    if (RegExp(r'^(white|black|gray|grey|red|blue|green|transparent)$', caseSensitive: false).hasMatch(value.trim())) return value.trim();
   }
   return null;
 }
@@ -67,21 +97,69 @@ double? _cssNumber(Map<String, String> declarations, List<String> keys) {
   return null;
 }
 
+String? _firstCssVariable(Map<String, String> variables, List<String> names) {
+  for (final name in names) {
+    final value = variables[name];
+    if (value != null && value.trim().isNotEmpty) return value.trim();
+  }
+  return null;
+}
+
 ChatPreferences _applySupportedCss(ChatPreferences current, String css) {
-  final page = _cssDeclarations(css, ['body', '#chat', '.chat-container', '.chat-page', '.chat-messages', '.messages-container']);
-  final header = _cssDeclarations(css, ['.chat-header', '.message-header', '.header-bar']);
-  final composer = _cssDeclarations(css, ['.chat-composer', '.input-area', '.chat-input-area', '.send-form']);
-  final input = _cssDeclarations(css, ['.chat-input', '.message-input', 'textarea', '.input-box']);
-  final mine = _cssDeclarations(css, ['.user-message', '.message.user', '.mes.user', '.mes[is_user="true"]', '.mes[is_user="1"]', '.user .bubble', '.message--user']);
-  final partner = _cssDeclarations(css, ['.assistant-message', '.message.assistant', '.mes:not', '.mes[is_user="false"]', '.mes[is_user="0"]', '.assistant .bubble', '.message--assistant', '.ai-message']);
-  final pageColor = _cssColor(page, ['background-color', 'background']);
-  final headerColor = _cssColor(header, ['background-color', 'background']);
-  final composerColor = _cssColor(composer, ['background-color', 'background']);
-  final inputColor = _cssColor(input, ['background-color', 'background']);
-  final mineColor = _cssColor(mine, ['background-color', 'background']);
-  final partnerColor = _cssColor(partner, ['background-color', 'background']);
-  final mineText = _cssColor(mine, ['color']);
-  final partnerText = _cssColor(partner, ['color']);
+  final variables = _cssVariables(css);
+  final page = _cssDeclarations(css, [
+    'body', '#chat', '#chat-container', '.chat-container', '.chat-page',
+    '.chat-messages', '.messages-container', '.chat-area', '.chat-window',
+    '.mes',
+  ], variables);
+  final header = _cssDeclarations(css, [
+    '.chat-header', '.message-header', '.header-bar', '.chat-topbar', '.top-bar',
+  ], variables);
+  final composer = _cssDeclarations(css, [
+    '.chat-composer', '.input-area', '.chat-input-area', '.send-form',
+    '.composer', '.chat-footer', '.chat-input-wrapper',
+  ], variables);
+  final input = _cssDeclarations(css, [
+    '.chat-input', '.message-input', 'textarea', '.input-box',
+    '.send_textarea', '.send-textarea', '.composer textarea',
+  ], variables);
+  final mine = _cssDeclarations(css, [
+    '.user-message', '.message.user', '.mes.user', '.mes[is_user="true"]',
+    '.mes[is_user="1"]', '.user .bubble', '.message--user', '.user-bubble',
+    '.bubble-user', '.my-message', '.message-user', '.mes_block.user',
+    '.mes_text.user', '.mes[is_user="true"] .mes_block', '.mes[is_user="true"] .mes_text',
+    '.mes',
+  ], variables);
+  final partner = _cssDeclarations(css, [
+    '.assistant-message', '.message.assistant', '.mes:not', '.mes[is_user="false"]',
+    '.mes[is_user="0"]', '.assistant .bubble', '.message--assistant', '.ai-message',
+    '.assistant-bubble', '.bubble-assistant', '.char-message', '.bot-message',
+    '.message-ai', '.mes_block', '.mes_text', '.mes',
+  ], variables);
+  final pageColor = _cssColor(page, ['background-color', 'background']) ??
+      _firstCssVariable(variables, ['--chat-bg', '--chat-background', '--chat-bg-color', '--background-color', '--page-bg']);
+  final headerColor = _cssColor(header, ['background-color', 'background']) ??
+      _firstCssVariable(variables, ['--chat-header-bg', '--header-bg', '--topbar-bg']);
+  final composerColor = _cssColor(composer, ['background-color', 'background']) ??
+      _firstCssVariable(variables, ['--chat-composer-bg', '--composer-bg', '--input-area-bg']);
+  final inputColor = _cssColor(input, ['background-color', 'background']) ??
+      _firstCssVariable(variables, ['--chat-input-bg', '--input-bg', '--textarea-bg']);
+  final mineColor = _cssColor(mine, ['background-color', 'background']) ??
+      _firstCssVariable(variables, ['--user-bubble-bg', '--my-bubble-color', '--user-bubble-color']);
+  final partnerColor = _cssColor(partner, ['background-color', 'background']) ??
+      _firstCssVariable(variables, ['--assistant-bubble-bg', '--ai-bubble-bg', '--partner-bubble-color']);
+  final mineText = _cssColor(mine, ['color']) ??
+      _firstCssVariable(variables, ['--user-text-color', '--my-text-color']);
+  final partnerText = _cssColor(partner, ['color']) ??
+      _firstCssVariable(variables, ['--assistant-text-color', '--ai-text-color', '--partner-text-color']);
+  final mineRadius = _cssNumber(mine, ['border-radius']) ??
+      double.tryParse(_firstCssVariable(variables, ['--bubble-radius', '--message-radius'])?.replaceAll('px', '').trim() ?? '');
+  final inputRadius = _cssNumber(input, ['border-radius']);
+  final fontSize = _cssNumber(mine, ['font-size']) ?? _cssNumber(partner, ['font-size']) ??
+      double.tryParse(_firstCssVariable(variables, ['--chat-font-size', '--message-font-size'])?.replaceAll('px', '').trim() ?? '');
+  final spacing = _cssNumber(page, ['gap', 'row-gap']) ??
+      double.tryParse(_firstCssVariable(variables, ['--chat-message-spacing', '--message-gap'])?.replaceAll('px', '').trim() ?? '');
+
   return current.copyWith(
     customChatCss: css,
     chatThemeName: 'CSS 自定义主题',
@@ -93,10 +171,10 @@ ChatPreferences _applySupportedCss(ChatPreferences current, String css) {
     partnerBubbleColor: partnerColor == null ? current.partnerBubbleColor : _hex(_beautyColor(partnerColor, Colors.white)),
     myTextColor: mineText == null ? current.myTextColor : _hex(_beautyColor(mineText, Colors.white)),
     partnerTextColor: partnerText == null ? current.partnerTextColor : _hex(_beautyColor(partnerText, _ink)),
-    bubbleRadius: (_cssNumber(mine, ['border-radius']) ?? _cssNumber(partner, ['border-radius']) ?? current.bubbleRadius).clamp(8, 30).toDouble(),
-    chatInputRadius: (_cssNumber(input, ['border-radius']) ?? current.chatInputRadius).clamp(10, 32).toDouble(),
-    fontSize: (_cssNumber(mine, ['font-size']) ?? _cssNumber(partner, ['font-size']) ?? current.fontSize).clamp(12, 20).toDouble(),
-    chatSpacing: (_cssNumber(page, ['gap', 'row-gap']) ?? current.chatSpacing).clamp(2, 22).toDouble(),
+    bubbleRadius: (mineRadius ?? current.bubbleRadius).clamp(8, 30).toDouble(),
+    chatInputRadius: (inputRadius ?? current.chatInputRadius).clamp(10, 32).toDouble(),
+    fontSize: (fontSize ?? current.fontSize).clamp(12, 20).toDouble(),
+    chatSpacing: (spacing ?? current.chatSpacing).clamp(2, 22).toDouble(),
   );
 }
 
