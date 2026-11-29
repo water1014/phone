@@ -13,7 +13,6 @@ export function MemoryPage({onBack}:Props){
   const [draft,setDraft]=useState('');
   const [adding,setAdding]=useState(false);
   const [newCategory,setNewCategory]=useState('重要记忆');
-  const [notice,setNotice]=useState('');
   const refresh=()=>setRecords(loadChatMemories());
   const filtered=useMemo(()=>records.filter(item=>{
     const categoryMatch=category==='全部'||(category==='待确认'?item.pending:item.category===category);
