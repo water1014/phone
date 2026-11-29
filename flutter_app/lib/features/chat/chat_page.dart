@@ -29,7 +29,7 @@ import '../mcp/mcp_tool_runtime.dart';
 import '../mcp/mcp_store.dart';
 import '../contacts/contact_store.dart';
 
-Map<String, String> _resolveWorldbookContexts(
+Map<String, String> resolveWorldbookContexts(
   String raw,
   String conversationContext,
   String activeContactId,
@@ -42,12 +42,18 @@ Map<String, String> _resolveWorldbookContexts(
       final data = decoded['data'];
       if (decoded['entries'] != null) {
         entries = decoded['entries'];
-      } else if (decoded['worldbook'] != null) {
+      } else if (decoded['worldbook'] is Map) {
+        final worldbook = decoded['worldbook'] as Map;
+        entries = worldbook['entries'] ?? worldbook;
+      } else if (decoded['worldbook'] is List) {
         entries = decoded['worldbook'];
       } else if (data is Map && data['entries'] != null) {
         entries = data['entries'];
+      } else if (data is Map && data['worldbook'] is Map) {
+        final worldbook = data['worldbook'] as Map;
+        entries = worldbook['entries'] ?? worldbook;
       } else if (characterBook is Map) {
-        entries = characterBook['entries'];
+        entries = characterBook['entries'] ?? characterBook;
       }
     } else if (decoded is List) {
       entries = decoded;
@@ -755,7 +761,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
         if ((activeContact?.prompt ?? '').trim().isNotEmpty) '角色设定：${activeContact!.prompt.trim()}',
       ].join('\n\n');
       final worldbookContexts = chatPrefs.worldbookEnabled
-          ? _resolveWorldbookContexts(
+          ? resolveWorldbookContexts(
               chatPrefs.worldbookJson,
               '${historyMessages.where((message) => message.mine).map((message) => message.text).join('\n')}\n$value',
               activeContact?.id ?? '',
