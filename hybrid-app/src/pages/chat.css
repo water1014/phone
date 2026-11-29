@@ -10,3 +10,15 @@
 .chat-input-shell{background:var(--chat-input-color,#fff);border-color:var(--chat-border-color,#e7e7e7);border-radius:var(--chat-input-radius,23px)}
 .partner-bubble{background:color-mix(in srgb,var(--partner-bubble-color,#f1f1f1) calc(var(--partner-bubble-opacity,1)*100%),transparent);color:var(--partner-text-color,#222)}
 .mine-bubble{background:color-mix(in srgb,var(--my-bubble-color,#333) calc(var(--my-bubble-opacity,1)*100%),transparent);color:var(--my-text-color,#fff)}
+
+.chat-reasoning,.chat-tool-record{margin:0 0 8px;padding:7px 9px;border:1px solid #00000012;border-radius:10px;background:#ffffff75;color:inherit}
+.chat-reasoning>button,.chat-tool-record>button{width:100%;display:flex;align-items:center;justify-content:space-between;font-size:10px;color:inherit;opacity:.72}
+.chat-reasoning>p{margin:7px 0 1px!important;padding-top:7px;border-top:1px solid #00000012;font-size:11px!important;line-height:1.6!important;white-space:pre-wrap;opacity:.78}
+.chat-tool-item{display:flex;flex-direction:column;gap:3px;padding:7px 0 0;margin-top:6px;border-top:1px solid #00000012;font-size:10px}
+.chat-tool-item span{opacity:.68;overflow-wrap:anywhere}
+.chat-message-actions{display:flex;gap:6px;margin:6px 0 2px;padding:5px;width:max-content;max-width:100%;border:1px solid #e8e8e8;border-radius:12px;background:#fff;box-shadow:0 5px 20px #0000000d;position:relative;z-index:11}
+.chat-message-actions.mine-actions{margin-left:auto}
+.chat-message-actions button{padding:6px 10px;border-radius:8px;font-size:10px;color:#555}
+.chat-message-actions button:active{background:#f1f1f1}
+.chat-action-dismiss{position:absolute;inset:0;z-index:9;background:transparent}
+.chat-message-row{touch-action:pan-y}
