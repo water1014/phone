@@ -1,11 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 
 import 'contact_store.dart';
 
 const _ink = Color(0xFF17191D);
 const _muted = Color(0xFF858B94);
-const _line = Color(0xFFE5E5EA);
 const _page = Color(0xFFF2F2F7);
 
 class PersonaSettingsPage extends StatefulWidget {
