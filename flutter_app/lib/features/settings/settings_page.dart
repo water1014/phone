@@ -168,34 +168,6 @@ class _SettingsPageState extends State<SettingsPage> with SingleTickerProviderSt
     return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(2)} GB';
   }
 
-  Future<void> _clearCache() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('清理临时缓存？'),
-        content: const Text('只清理系统临时目录，不会删除聊天记录、记忆、联系人、世界书或仓库文件。'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('取消')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('清理缓存')),
-        ],
-      ),
-    );
-    if (confirmed != true) return;
-    try {
-      final temp = await getTemporaryDirectory();
-      if (await temp.exists()) {
-        await for (final entity in temp.list(followLinks: false)) {
-          try {
-            await entity.delete(recursive: true);
-          } catch (_) {}
-        }
-      }
-      await _refreshStorage();
-      if (mounted) _notice('临时缓存已清理');
-    } catch (error) {
-      if (mounted) _notice('清理失败：$error');
-    }
-  }
 
   void _notice(String message) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
@@ -460,7 +432,11 @@ class _SettingsPageState extends State<SettingsPage> with SingleTickerProviderSt
       _infoLine('应用文件', _documentsSize),
       _infoLine('临时缓存', _cacheSize),
       _rowAction(Icons.refresh_rounded, '刷新存储统计', '重新计算本机目录大小', _refreshStorage, value: _loadingStorage ? '计算中' : '刷新'),
-      _rowAction(Icons.cleaning_services_outlined, '清理临时缓存', '只清理临时目录，不动聊天与资料', _clearCache),
+      Container(
+        padding: const EdgeInsets.all(11),
+        decoration: BoxDecoration(color: _soft, borderRadius: BorderRadius.circular(10)),
+        child: const Text('暂不开放一键清理缓存，避免误删正在使用的临时图片或媒体文件。', style: TextStyle(fontSize: 10, height: 1.5, color: _muted)),
+      ),
     ]),
     _group('聊天与记忆数据', '原始聊天记录与长期记忆分开保存。编辑记忆不会删除原始聊天。', [
       _rowAction(Icons.auto_awesome_outlined, '记忆管理', '查看、编辑、锁定和追溯记忆', () => context.push('/memory')),
