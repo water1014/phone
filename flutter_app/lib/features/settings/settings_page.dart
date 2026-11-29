@@ -223,7 +223,7 @@ class _SettingsPageState extends State<SettingsPage> {
           maxLines: 1, overflow: TextOverflow.ellipsis,
           style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: _ink)),
         const SizedBox(height: 4),
-        Text('小窝偏好、关系档案与应用管理', style: const TextStyle(fontSize: 10, color: _muted)),
+        const Text('小窝偏好、关系档案与应用管理', style: TextStyle(fontSize: 10, color: _muted)),
       ])),
       const Icon(Icons.chevron_right_rounded, color: Color(0xFFB7BAC0), size: 19),
     ]),
