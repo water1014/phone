@@ -1,0 +1,62 @@
+export type ChatMemoryRecord = {
+  id:string;
+  content:string;
+  category:string;
+  sourceConversationId:string;
+  sourceCreatedAt:string;
+  sourceText:string;
+  createdAt:string;
+  locked:boolean;
+  origin:'auto'|'manual';
+  pending:boolean;
+};
+const KEY='xiaowo.chat.longTermMemories.v1';
+const SETTINGS_KEY='xiaowo.chat.longTermMemories.settings.v1';
+export function migrateFlutterMemories(preferences:Record<string,string>){
+  const raw=preferences['chat.longTermMemories.v1'];
+  if(raw&&!localStorage.getItem(KEY)){
+    try{const parsed=JSON.parse(raw);if(Array.isArray(parsed))localStorage.setItem(KEY,JSON.stringify(parsed))}catch{}
+  }
+  if(!localStorage.getItem(SETTINGS_KEY)){
+    localStorage.setItem(SETTINGS_KEY,JSON.stringify({
+      autoSuggest:preferences['chat.longTermMemories.settings.v1.autoSuggest']!=='false',
+      explicitRequestsAutoApprove:preferences['chat.longTermMemories.settings.v1.explicitRequestsAutoApprove']!=='false'
+    }));
+  }
+}
+export function loadChatMemories():ChatMemoryRecord[]{
+  try{const raw=localStorage.getItem(KEY);const parsed=raw?JSON.parse(raw):[];return Array.isArray(parsed)?parsed.filter((item:any)=>item&&typeof item.content==='string'):[]}catch{return []}
+}
+function save(records:ChatMemoryRecord[]){localStorage.setItem(KEY,JSON.stringify(records))}
+export function captureChatMemory(text:string,conversationId='hybrid-main',createdAt=new Date().toISOString()){
+  const value=text.trim();
+  if(value.length<5||value.length>1200)return;
+  const explicit=/^(?:请)?(?:帮我)?(?:记住|记一下|记下来|记得)：?\s*/.test(value);
+  const settings=(()=>{try{return JSON.parse(localStorage.getItem(SETTINGS_KEY)||'{}')}catch{return {}}})();
+  const durable=/(我喜欢|我不喜欢|我讨厌|我希望|我习惯|我偏好|以后不要|以后别|以后记得|请不要忘记|我的生日|我的名字|我的职业|我的专业|我的目标|我正在|我目前|我在准备|我打算|我计划|我养了|我家有|我们的约定|我们约定|我们决定|我们第一次|每年|每周|每天|通常|对我来说很重要)/.test(value);
+  if(!explicit&&!durable)return;
+  if(settings.autoSuggest===false&&!explicit)return;
+  const content=explicit?(value.replace(/^(?:请)?(?:帮我)?(?:记住|记一下|记下来|记得)：?\s*/,'').trim()||value):value;
+  const records=loadChatMemories();
+  if(records.some(item=>item.sourceConversationId===conversationId&&item.sourceCreatedAt===createdAt))return;
+  if(records.some(item=>item.sourceConversationId===conversationId&&item.content===content))return;
+  const category=/(喜欢|不喜欢|讨厌|偏好|习惯|希望)/.test(content)?'偏好习惯':/(生日|名字|职业|住在|家人|朋友)/.test(content)?'个人信息':/(约定|第一次|纪念|重要|那天|回忆)/.test(content)?'共同回忆':/(以后|记住|不要|别)/.test(content)?'重要约定':'重要记忆';
+  records.unshift({
+    id:'memory-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),
+    content,category,sourceConversationId:conversationId,sourceCreatedAt:createdAt,
+    sourceText:value,createdAt:new Date().toISOString(),locked:false,origin:'auto',
+    pending:!explicit||settings.explicitRequestsAutoApprove===false
+  });
+  save(records);
+}
+export function searchChatMemories(query:string,limit=4):ChatMemoryRecord[]{
+  const records=loadChatMemories().filter(item=>!item.pending);
+  const terms=query.toLowerCase().split(/[\s，。！？、；：,.!?;:（）()\[\]{}]+/).filter(x=>x.length>1);
+  if(!terms.length)return [];
+  return records.map(item=>{
+    const content=item.content.toLowerCase(),source=item.sourceText.toLowerCase();
+    const matches=terms.filter(term=>content.includes(term)||source.includes(term)).length;
+    const score=terms.reduce((sum,term)=>sum+(content.includes(term)?3:source.includes(term)?1:0),0)+(item.locked&&matches?5:0);
+    return {item,score};
+  }).filter(x=>x.score>0).sort((a,b)=>b.score-a.score).slice(0,limit).map(x=>x.item);
+}
