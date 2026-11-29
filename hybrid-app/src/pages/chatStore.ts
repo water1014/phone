@@ -39,7 +39,8 @@ export function upsertChatWindow(record:Partial<ChatWindowInfo>&{id:string}):voi
   const records=loadChatWindowIndex();
   const index=records.findIndex(item=>item.id===record.id);
   const now=new Date().toISOString();
-  const next={id:record.id,title:record.title||records[index]?.title||'新聊天',createdAt:record.createdAt||records[index]?.createdAt||now,updatedAt:record.updatedAt||now,...records[index],...record};
+  const previous=index>=0?records[index]:undefined;
+  const next:ChatWindowInfo={...previous,...record,id:record.id,title:record.title||previous?.title||'新聊天',createdAt:record.createdAt||previous?.createdAt||now,updatedAt:record.updatedAt||now};
   if(index>=0)records[index]=next;else records.unshift(next);
   records.sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt)));
   localStorage.setItem(WINDOW_INDEX_KEY,JSON.stringify(records));
