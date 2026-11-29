@@ -1,0 +1,125 @@
+import { useEffect, useRef, useState } from 'react';
+import { ArrowLeft, Check, Download, FileCode2, RotateCcw, Upload, X } from 'lucide-react';
+import './chat-beautify.css';
+
+type ThemePrefs = {
+  customChatCss?: string; chatThemeName?: string; chatPageColor?: string;
+  chatHeaderColor?: string; chatComposerColor?: string; chatInputColor?: string;
+  chatBorderColor?: string; myBubbleColor?: string; partnerBubbleColor?: string;
+  myTextColor?: string; partnerTextColor?: string; fontSize?: number;
+  bubbleRadius?: number; chatInputRadius?: number; chatSpacing?: number;
+};
+const KEY = 'xiaowo.chat.preferences.v1';
+const DEFAULT_CSS = `.chat-page { background: #fafafa; }
+.chat-header { background: #fafafa; }
+.chat-bubble.mine-bubble { background: #333; color: #fff; }
+.chat-bubble.partner-bubble { background: #f1f1f1; color: #222; }
+.chat-input-shell { border-radius: 22px; }`;
+function readPrefs(): ThemePrefs {
+  try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { return {}; }
+}
+function savePrefs(prefs: ThemePrefs) {
+  localStorage.setItem(KEY, JSON.stringify({ ...readPrefs(), ...prefs }));
+  window.dispatchEvent(new CustomEvent('xiaowo:chat-preferences', { detail: { ...readPrefs(), ...prefs } }));
+}
+function downloadCss(css: string, name: string) {
+  const blob = new Blob([css], { type: 'text/css;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url; anchor.download = name.endsWith('.css') ? name : name + '.css';
+  document.body.appendChild(anchor); anchor.click(); anchor.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+type Props = { onBack: () => void };
+export function ChatBeautifyPage({ onBack }: Props) {
+  const [prefs, setPrefs] = useState<ThemePrefs>(readPrefs);
+  const [css, setCss] = useState(prefs.customChatCss || '');
+  const [editing, setEditing] = useState(false);
+  const [notice, setNotice] = useState('');
+  const [busy, setBusy] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const activeCss = prefs.customChatCss || '';
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape' && editing) setEditing(false); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [editing]);
+
+  function update(patch: Partial<ThemePrefs>, message = '已应用到聊天页面') {
+    const next = { ...prefs, ...patch };
+    setPrefs(next);
+    savePrefs(next);
+    setNotice(message);
+  }
+  async function importCss(file?: File) {
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) { setNotice('CSS 文件不能超过 2 MB'); return; }
+    setBusy(true);
+    try {
+      const text = await file.text();
+      if (!text.includes('{') || !text.includes(':')) throw new Error('没有识别到有效 CSS 规则');
+      // Validate syntax before saving. Unsupported browser rules remain in the original file.
+      const sheet = new CSSStyleSheet();
+      sheet.replaceSync(text);
+      setCss(text);
+      update({ customChatCss: text, chatThemeName: file.name.replace(/\\.css$/i, '') }, 'CSS 已导入并保存，返回聊天即可查看效果');
+    } catch (error) {
+      setNotice('导入失败：' + (error instanceof Error ? error.message : 'CSS 格式有误'));
+    } finally { setBusy(false); if (fileRef.current) fileRef.current.value = ''; }
+  }
+  function applyEditor() {
+    try {
+      const sheet = new CSSStyleSheet();
+      sheet.replaceSync(css);
+      update({ customChatCss: css, chatThemeName: '自定义 CSS' }, 'CSS 已保存并应用');
+      setEditing(false);
+    } catch (error) { setNotice('CSS 语法有误：' + (error instanceof Error ? error.message : '请检查代码')); }
+  }
+  function reset() {
+    setCss('');
+    update({ customChatCss: '', chatThemeName: '雾白' }, '已清除自定义 CSS，恢复黑白默认样式');
+  }
+  return <section className="beautify-page">
+    <header className="beautify-header">
+      <button className="beautify-icon-button" onClick={onBack} aria-label="返回"><ArrowLeft size={21}/></button>
+      <div><span>CHAT BEAUTY STUDIO</span><h1>聊天美化</h1></div>
+      <button className="beautify-icon-button" onClick={reset} aria-label="恢复默认"><RotateCcw size={18}/></button>
+    </header>
+    <div className="beautify-scroll">
+      <section className="beautify-preview-card">
+        <div className="beautify-card-heading"><div><b>实时预览</b><small>主题应用在聊天页面，不只是预览卡片</small></div><span className={activeCss ? 'beautify-status active' : 'beautify-status'}>{activeCss ? '已载入 CSS' : '默认样式'}</span></div>
+        <div className="beautify-phone-preview">
+          <div className="bp-header"><span>‹</span><div><b>宋祁</b><small>在这里陪你</small></div><span>···</span></div>
+          <div className="bp-messages">
+            <div className="bp-message partner"><span>祁</span><p>今天想和你一起把聊天界面布置得漂亮一点。</p></div>
+            <div className="bp-message mine"><p>好呀，我们慢慢调成喜欢的样子。</p></div>
+          </div>
+          <div className="bp-input"><span>＋</span><i>说点什么吧…</i><span>☺</span><b>↑</b></div>
+        </div>
+      </section>
+      <section className="beautify-section">
+        <div className="beautify-section-title"><div className="beautify-file-icon"><FileCode2 size={18}/></div><div><b>糯米机 CSS 主题</b><small>导入 .css 原文件，保留完整 CSS 文本</small></div></div>
+        <input ref={fileRef} type="file" accept=".css,text/css,.txt,text/plain" hidden onChange={event => importCss(event.target.files?.[0])}/>
+        <div className="beautify-actions">
+          <button onClick={() => fileRef.current?.click()} disabled={busy}><Upload size={17}/>{busy ? '正在读取…' : '导入 CSS'}</button>
+          <button onClick={() => downloadCss(activeCss || DEFAULT_CSS, (prefs.chatThemeName || 'xiaowo-chat-theme') + '.css')}><Download size={17}/>导出 CSS</button>
+        </div>
+        <div className="beautify-file-state"><span className={activeCss ? 'file-dot active' : 'file-dot'}/><span>{activeCss ? (prefs.chatThemeName || '自定义主题') + ' · ' + activeCss.length.toLocaleString() + ' 字符' : '尚未导入主题文件'}</span><button onClick={() => { setCss(activeCss); setEditing(true); }}>编辑 CSS</button></div>
+        <p className="beautify-help">CSS 会保存在本机，并在聊天页加载。支持糯米机常见的 .mes、.mes_block、.mes_text 选择器，以及小窝自身的聊天结构选择器。外部网页专用的布局规则可能需要适配。</p>
+      </section>
+      <section className="beautify-section">
+        <div className="beautify-section-title"><div className="beautify-file-icon"><Check size={18}/></div><div><b>快速调整</b><small>不导入文件也可以先调整基础外观</small></div></div>
+        <div className="beautify-range-row"><label>消息字号</label><strong>{prefs.fontSize ?? 14}px</strong><input type="range" min="12" max="20" value={prefs.fontSize ?? 14} onChange={e => update({ fontSize: Number(e.target.value) })}/></div>
+        <div className="beautify-range-row"><label>气泡圆角</label><strong>{prefs.bubbleRadius ?? 19}px</strong><input type="range" min="8" max="30" value={prefs.bubbleRadius ?? 19} onChange={e => update({ bubbleRadius: Number(e.target.value) })}/></div>
+        <div className="beautify-range-row"><label>消息间距</label><strong>{prefs.chatSpacing ?? 9}px</strong><input type="range" min="2" max="22" value={prefs.chatSpacing ?? 9} onChange={e => update({ chatSpacing: Number(e.target.value) })}/></div>
+      </section>
+      {notice && <p className="beautify-notice">{notice}</p>}
+    </div>
+    {editing && <div className="beautify-editor-scrim" onClick={() => setEditing(false)}><section className="beautify-editor" onClick={event => event.stopPropagation()}>
+      <header><div><b>编辑 CSS</b><small>保存后立即应用到聊天页</small></div><button onClick={() => setEditing(false)}><X size={19}/></button></header>
+      <textarea spellCheck={false} value={css} onChange={event => setCss(event.target.value)} placeholder=".mes_block { border-radius: 16px; }"/>
+      <footer><button onClick={() => setEditing(false)}>取消</button><button className="primary" onClick={applyEditor}>保存并应用</button></footer>
+    </section></div>}
+  </section>;
+}
