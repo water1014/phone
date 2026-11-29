@@ -1173,9 +1173,34 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
         }
         final requestedName = artifact.fileName.replaceAll(String.fromCharCode(92), '/').split('/').last.trim();
         final cleanedName = requestedName.replaceAll(RegExp(r'[<>:"|?*]'), '_');
-        final outputName = cleanedName.isEmpty || cleanedName == '.' || cleanedName == '..' ? '作品.txt' : cleanedName;
-        final safeName = '${DateTime.now().microsecondsSinceEpoch}_$outputName';
-        final outputFile = File('${outputDir.path}/$safeName');
+        var outputName = cleanedName.isEmpty || cleanedName == '.' || cleanedName == '..' ? '作品.txt' : cleanedName;
+        final requestedExtension = outputName.split('.').last.toLowerCase();
+        final isFileRevision = RegExp(r'(修改|改一下|改成|改为|继续编辑|继续修改|原文件|同一个文件|这个文件|在原文件)').hasMatch(latestUserRequest);
+        _ChatMessage? previousArtifact;
+        if (isFileRevision) {
+          for (var i = replyIndex - 1; i >= 0; i--) {
+            final candidate = _messages[i];
+            if (!candidate.mine && candidate.attachmentPath != null && candidate.attachmentName != null) {
+              previousArtifact = candidate;
+              break;
+            }
+          }
+        }
+        var reusePreviousFile = false;
+        File outputFile;
+        if (previousArtifact != null &&
+            previousArtifact.attachmentName!.split('.').last.toLowerCase() == requestedExtension &&
+            await File(previousArtifact.attachmentPath!).exists()) {
+          // A revision updates the same generated artifact in place. Earlier
+          // chat messages keep pointing to this file instead of creating
+          // confusing duplicate copies with timestamped names.
+          outputName = previousArtifact.attachmentName!;
+          outputFile = File(previousArtifact.attachmentPath!);
+          reusePreviousFile = true;
+        } else {
+          final safeName = '${DateTime.now().microsecondsSinceEpoch}_$outputName';
+          outputFile = File('${outputDir.path}/$safeName');
+        }
         final extension = outputName.split('.').last.toLowerCase();
         if (const {'pdf', 'docx', 'pptx', 'xlsx'}.contains(extension)) {
           final bytes = await ChatDocumentGenerator.generate(outputName, artifact.content);
