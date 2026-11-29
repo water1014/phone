@@ -10,3 +10,14 @@
 .bp-input .chat-add-button{width:24px;height:24px;display:grid;place-items:center;border-radius:8px;background:#f3f3f3;color:#777;font-size:15px}
 .bp-input .chat-emoji-button{width:22px;height:24px;display:grid;place-items:center;color:#888;font-size:13px}
 .bp-input .chat-send-button{width:25px;height:25px;display:grid;place-items:center;border:0;border-radius:8px;background:#333;color:#fff;font-size:13px}
+
+.beautify-presets{display:flex;flex-wrap:wrap;gap:7px;margin:0 0 13px}
+.beautify-presets button{height:34px;padding:0 15px;border:1px solid #e5e5e5;border-radius:18px;background:#fff;color:#555;font-size:11px}
+.beautify-presets button:active{background:#eee}
+.beautify-color-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin-bottom:12px}
+.beautify-color-item{min-width:0;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:8px 9px;border:1px solid #eee;border-radius:11px;background:#fff}
+.beautify-color-item span{font-size:10px;color:#666;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.beautify-color-item input{width:25px;height:25px;flex-shrink:0;padding:0;border:0;border-radius:50%;background:transparent}
+.beautify-color-item input::-webkit-color-swatch-wrapper{padding:0}
+.beautify-color-item input::-webkit-color-swatch{border:1px solid #ddd;border-radius:50%}
+@media(max-width:360px){.beautify-color-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
