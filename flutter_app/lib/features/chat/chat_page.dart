@@ -861,6 +861,23 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
         messages: requestMessages,
         cancelToken: cancelToken,
       );
+      void appendToolPlanProgress(ChatStreamEvent event) {
+        if (!mounted || (event.textDelta.isEmpty && event.reasoningDelta.isEmpty)) return;
+        setState(() {
+          final current = _messages[replyIndex];
+          _messages[replyIndex] = _ChatMessage(
+            text: current.text + event.textDelta,
+            mine: false,
+            time: current.time,
+            reasoning: (current.reasoning ?? '') + event.reasoningDelta,
+            isTyping: true,
+            inputTokens: event.inputTokens ?? current.inputTokens,
+            outputTokens: event.outputTokens ?? current.outputTokens,
+          );
+        });
+        _followStreamingReply();
+      }
+
       final enabledToolSchemas = await McpToolRuntime.enabledToolSchemas();
       if (enabledToolSchemas.isNotEmpty) {
         try {
@@ -869,6 +886,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
             messages: requestMessages,
             tools: enabledToolSchemas,
             cancelToken: cancelToken,
+            onProgress: appendToolPlanProgress,
           );
           var toolRounds = 0;
           var executedToolCalls = 0;
@@ -960,6 +978,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                 messages: requestMessages,
                 tools: enabledToolSchemas,
                 cancelToken: cancelToken,
+                onProgress: appendToolPlanProgress,
               );
             } else {
               plan = const ChatToolPlan();
@@ -969,8 +988,6 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
           if (executedToolCalls > 0) {
             if (plan.content.trim().isNotEmpty && plan.toolCalls.isEmpty) {
               responseStream = Stream<ChatStreamEvent>.value(ChatStreamEvent(
-                textDelta: plan.content,
-                reasoningDelta: plan.reasoning,
                 inputTokens: plan.inputTokens,
                 outputTokens: plan.outputTokens,
                 cacheHitTokens: plan.cacheHitTokens,
@@ -985,10 +1002,8 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                 cancelToken: cancelToken,
               );
             }
-          } else if (plan.content.trim().isNotEmpty) {
+          } else {
             responseStream = Stream<ChatStreamEvent>.value(ChatStreamEvent(
-              textDelta: plan.content,
-              reasoningDelta: plan.reasoning,
               inputTokens: plan.inputTokens,
               outputTokens: plan.outputTokens,
               cacheHitTokens: plan.cacheHitTokens,
@@ -999,6 +1014,19 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
           }
         } catch (error) {
           if (cancelToken.isCancelled) rethrow;
+          // If this endpoint rejected streamed function calling after emitting
+          // partial preview text, clear it before the ordinary streamed fallback.
+          if (mounted) {
+            setState(() {
+              final current = _messages[replyIndex];
+              _messages[replyIndex] = _ChatMessage(
+                text: '',
+                mine: false,
+                time: current.time,
+                isTyping: true,
+              );
+            });
+          }
           // Some OpenAI-compatible endpoints do not implement function calling.
           // Fall back to the normal streaming chat request for those providers.
           responseStream = _api.streamReply(

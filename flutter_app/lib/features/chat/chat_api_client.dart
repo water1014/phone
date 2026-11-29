@@ -255,6 +255,7 @@ class ChatApiClient {
     required List<Map<String, dynamic>> messages,
     required List<Map<String, dynamic>> tools,
     CancelToken? cancelToken,
+    void Function(ChatStreamEvent event)? onProgress,
   }) async {
     if (!hasAuthentication(config)) {
       throw Exception('请填写 API Key，或在自定义请求头中配置认证信息');
@@ -266,20 +267,22 @@ class ChatApiClient {
     Object? lastError;
     for (final url in _completionCandidates(config.baseUrl)) {
       try {
-        final response = await _dio.post<dynamic>(
+        final response = await _dio.post<ResponseBody>(
           url,
           data: {
             'model': config.model.trim(),
             'messages': messages,
-            'stream': false,
+            'stream': true,
+            if (config.provider == 'deepseek' || config.provider == 'openai')
+              'stream_options': {'include_usage': true},
             'tools': tools,
             'tool_choice': 'auto',
           },
           options: Options(
             headers: headers,
-            responseType: ResponseType.json,
+            responseType: ResponseType.stream,
             validateStatus: (status) => status != null && status < 500,
-            receiveTimeout: const Duration(minutes: 2),
+            receiveTimeout: const Duration(minutes: 3),
           ),
           cancelToken: cancelToken,
         );
@@ -289,30 +292,129 @@ class ChatApiClient {
           continue;
         }
         if (status < 200 || status >= 300) {
-          throw Exception('HTTP $status：${response.data}');
+          final detail = response.data == null
+              ? ''
+              : await utf8.decoder.bind(response.data!.stream).join();
+          throw Exception('HTTP $status${detail.isEmpty ? '' : '：${detail.substring(0, detail.length < 240 ? detail.length : 240)}'}');
         }
-        final decoded = response.data is String
-            ? jsonDecode(response.data as String)
-            : response.data;
-        if (decoded is! Map) throw const FormatException('工具调用响应格式无效');
-        final choices = decoded['choices'];
-        final choice = choices is List && choices.isNotEmpty ? choices.first : null;
-        final message = choice is Map ? choice['message'] : null;
-        if (message is! Map) throw const FormatException('接口没有返回 assistant message');
-        final rawCalls = message['tool_calls'];
-        final calls = rawCalls is List
-            ? rawCalls.whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList()
-            : <Map<String, dynamic>>[];
-        final usage = decoded['usage'] is Map ? decoded['usage'] as Map : null;
+
+        final contentType = response.headers.value('content-type') ?? '';
+        if (contentType.contains('application/json')) {
+          final raw = await utf8.decoder.bind(response.data!.stream).join();
+          final decoded = jsonDecode(raw);
+          if (decoded is! Map) throw const FormatException('工具调用响应格式无效');
+          final choices = decoded['choices'];
+          final choice = choices is List && choices.isNotEmpty ? choices.first : null;
+          final message = choice is Map ? choice['message'] : null;
+          if (message is! Map) throw const FormatException('接口没有返回 assistant message');
+          final rawCalls = message['tool_calls'];
+          final calls = rawCalls is List
+              ? rawCalls.whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList()
+              : <Map<String, dynamic>>[];
+          final usage = decoded['usage'] is Map ? decoded['usage'] as Map : null;
+          final content = (message['content'] ?? '').toString();
+          final reasoning = (message['reasoning_content'] ?? message['reasoning'] ?? '').toString();
+          if (content.isNotEmpty || reasoning.isNotEmpty) {
+            onProgress?.call(ChatStreamEvent(textDelta: content, reasoningDelta: reasoning));
+          }
+          return ChatToolPlan(
+            content: content,
+            reasoning: reasoning,
+            toolCalls: calls,
+            inputTokens: (usage?['prompt_tokens'] as num?)?.toInt(),
+            outputTokens: (usage?['completion_tokens'] as num?)?.toInt(),
+            cacheHitTokens: _cacheHitTokens(usage),
+            cacheMissTokens: _cacheMissTokens(usage),
+            cacheCreationTokens: _cacheCreationTokens(usage),
+          );
+        }
+
+        final contentBuffer = StringBuffer();
+        final reasoningBuffer = StringBuffer();
+        final toolCalls = <int, Map<String, dynamic>>{};
+        int? inputTokens;
+        int? outputTokens;
+        int? cacheHits;
+        int? cacheMisses;
+        int? cacheCreations;
+
+        await for (final line in response.data!.stream
+            .cast<List<int>>()
+            .transform(utf8.decoder)
+            .transform(const LineSplitter())) {
+          if (!line.startsWith('data:')) continue;
+          final data = line.substring(5).trim();
+          if (data.isEmpty) continue;
+          if (data == '[DONE]') break;
+          Map<String, dynamic> decoded;
+          try {
+            decoded = Map<String, dynamic>.from(jsonDecode(data) as Map);
+          } catch (_) {
+            continue;
+          }
+          final choices = decoded['choices'];
+          final choice = choices is List && choices.isNotEmpty
+              ? choices.first as Map?
+              : null;
+          final delta = choice?['delta'] as Map? ?? choice?['message'] as Map?;
+          final rawContent = delta?['content'];
+          final textDelta = rawContent is String
+              ? rawContent
+              : rawContent is List
+                  ? rawContent.map((part) => part is Map ? part['text'] ?? '' : '').join()
+                  : '';
+          final reasoningDelta = (delta?['reasoning_content'] ?? delta?['reasoning'] ?? '').toString();
+          if (textDelta.isNotEmpty) contentBuffer.write(textDelta);
+          if (reasoningDelta.isNotEmpty) reasoningBuffer.write(reasoningDelta);
+
+          final rawToolDeltas = delta?['tool_calls'];
+          if (rawToolDeltas is List) {
+            for (final rawTool in rawToolDeltas.whereType<Map>()) {
+              final index = (rawTool['index'] as num?)?.toInt() ?? toolCalls.length;
+              final current = toolCalls.putIfAbsent(index, () => {
+                'id': '',
+                'type': 'function',
+                'function': {'name': '', 'arguments': ''},
+              });
+              final id = rawTool['id'];
+              if (id is String && id.isNotEmpty) current['id'] = id;
+              final functionDelta = rawTool['function'];
+              if (functionDelta is Map) {
+                final function = current['function'] as Map<String, dynamic>;
+                final name = functionDelta['name'];
+                final arguments = functionDelta['arguments'];
+                if (name is String) function['name'] = '${function['name']}$name';
+                if (arguments is String) function['arguments'] = '${function['arguments']}$arguments';
+              }
+            }
+          }
+
+          final usage = decoded['usage'] as Map?;
+          inputTokens = (usage?['prompt_tokens'] as num?)?.toInt() ?? inputTokens;
+          outputTokens = (usage?['completion_tokens'] as num?)?.toInt() ?? outputTokens;
+          cacheHits = _cacheHitTokens(usage) ?? cacheHits;
+          cacheMisses = _cacheMissTokens(usage) ?? cacheMisses;
+          cacheCreations = _cacheCreationTokens(usage) ?? cacheCreations;
+
+          if (textDelta.isNotEmpty || reasoningDelta.isNotEmpty) {
+            onProgress?.call(ChatStreamEvent(
+              textDelta: textDelta,
+              reasoningDelta: reasoningDelta,
+            ));
+          }
+        }
+
+        final calls = toolCalls.entries.toList()
+          ..sort((left, right) => left.key.compareTo(right.key));
         return ChatToolPlan(
-          content: (message['content'] ?? '').toString(),
-          reasoning: (message['reasoning_content'] ?? message['reasoning'] ?? '').toString(),
-          toolCalls: calls,
-          inputTokens: (usage?['prompt_tokens'] as num?)?.toInt(),
-          outputTokens: (usage?['completion_tokens'] as num?)?.toInt(),
-          cacheHitTokens: _cacheHitTokens(usage),
-          cacheMissTokens: _cacheMissTokens(usage),
-          cacheCreationTokens: _cacheCreationTokens(usage),
+          content: contentBuffer.toString(),
+          reasoning: reasoningBuffer.toString(),
+          toolCalls: calls.map((entry) => entry.value).toList(),
+          inputTokens: inputTokens,
+          outputTokens: outputTokens,
+          cacheHitTokens: cacheHits,
+          cacheMissTokens: cacheMisses,
+          cacheCreationTokens: cacheCreations,
         );
       } on DioException catch (error) {
         lastError = error;
