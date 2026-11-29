@@ -176,7 +176,7 @@ export async function searchFlutterConversationArchive(query:string,excludedKeys
   }catch{return []}
 }
 
-export type FlutterConversationBackup={activeId:string;conversations:{id:string;title:string;createdAt?:string;updatedAt?:string;contactId?:string}[];messagesByConversation:Record<string,StoredChatMessage[]>};
+export type FlutterConversationBackup={activeId:string;conversations:{id:string;title:string;createdAt?:string;updatedAt?:string;summary?:string;contactId?:string}[];messagesByConversation:Record<string,StoredChatMessage[]>};
 export async function loadFlutterConversationBackup():Promise<FlutterConversationBackup|null>{
   try{
     const db=await openDb();
