@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Check, Download, FileCode2, RotateCcw, Upload, X } from 'lucide-react';
+import { scopeChatCss } from './chatCss';
 import './chat-beautify.css';
 
 type ThemePrefs = {
@@ -39,6 +40,15 @@ export function ChatBeautifyPage({ onBack }: Props) {
   const [busy, setBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const activeCss = prefs.customChatCss || '';
+
+  useEffect(() => {
+    if (!activeCss.trim()) return;
+    const style = document.createElement('style');
+    style.dataset.xiaowoBeautifyPreview = 'true';
+    style.textContent = scopeChatCss(activeCss);
+    document.head.appendChild(style);
+    return () => style.remove();
+  }, [activeCss]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape' && editing) setEditing(false); };
@@ -89,13 +99,13 @@ export function ChatBeautifyPage({ onBack }: Props) {
     <div className="beautify-scroll">
       <section className="beautify-preview-card">
         <div className="beautify-card-heading"><div><b>实时预览</b><small>主题应用在聊天页面，不只是预览卡片</small></div><span className={activeCss ? 'beautify-status active' : 'beautify-status'}>{activeCss ? '已载入 CSS' : '默认样式'}</span></div>
-        <div className="beautify-phone-preview">
-          <div className="bp-header"><span>‹</span><div><b>宋祁</b><small>在这里陪你</small></div><span>···</span></div>
+        <div className="beautify-phone-preview chat-page" style={{"--chat-font-size":`${prefs.fontSize ?? 14}px`,"--chat-bubble-radius":`${prefs.bubbleRadius ?? 19}px`,"--chat-message-gap":`${prefs.chatSpacing ?? 13}px`} as React.CSSProperties}>
+          <div className="bp-header chat-header"><span>‹</span><div><b>宋祁</b><small>在这里陪你</small></div><span>···</span></div>
           <div className="bp-messages">
-            <div className="bp-message partner"><span>祁</span><p>今天想和你一起把聊天界面布置得漂亮一点。</p></div>
-            <div className="bp-message mine"><p>好呀，我们慢慢调成喜欢的样子。</p></div>
+            <div className="bp-message partner mes" is_user="false"><span>祁</span><p className="mes_block mes_text chat-bubble partner-bubble">今天想和你一起把聊天界面布置得漂亮一点。</p></div>
+            <div className="bp-message mine mes" is_user="true"><p className="mes_block mes_text chat-bubble mine-bubble">好呀，我们慢慢调成喜欢的样子。</p></div>
           </div>
-          <div className="bp-input"><span>＋</span><i>说点什么吧…</i><span>☺</span><b>↑</b></div>
+          <div className="bp-input chat-composer"><span>＋</span><i className="chat-input-shell">说点什么吧…</i><span>☺</span><b>↑</b></div>
         </div>
       </section>
       <section className="beautify-section">
