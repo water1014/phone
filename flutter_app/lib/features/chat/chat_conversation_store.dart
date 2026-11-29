@@ -12,6 +12,7 @@ class ChatConversationRecord {
     required this.createdAt,
     required this.updatedAt,
     this.summary = '',
+    this.contactId = '',
   });
 
   final String id;
@@ -19,6 +20,7 @@ class ChatConversationRecord {
   final DateTime createdAt;
   final DateTime updatedAt;
   final String summary;
+  final String contactId;
 
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -26,6 +28,7 @@ class ChatConversationRecord {
     'createdAt': createdAt.toIso8601String(),
     'updatedAt': updatedAt.toIso8601String(),
     'summary': summary,
+    'contactId': contactId,
   };
 
   factory ChatConversationRecord.fromJson(Map<String, dynamic> json) {
@@ -36,6 +39,7 @@ class ChatConversationRecord {
       createdAt: DateTime.tryParse(json['createdAt'] as String? ?? '') ?? now,
       updatedAt: DateTime.tryParse(json['updatedAt'] as String? ?? '') ?? now,
       summary: json['summary'] as String? ?? '',
+      contactId: json['contactId'] as String? ?? '',
     );
   }
 
@@ -43,12 +47,14 @@ class ChatConversationRecord {
     String? title,
     DateTime? updatedAt,
     String? summary,
+    String? contactId,
   }) => ChatConversationRecord(
     id: id,
     title: title ?? this.title,
     createdAt: createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
     summary: summary ?? this.summary,
+    contactId: contactId ?? this.contactId,
   );
 }
 
@@ -185,7 +191,7 @@ abstract final class ChatConversationStore {
     await _writeIndex(prefs, conversations);
   }
 
-  static Future<ChatConversationRecord> create({String summary = ''}) async {
+  static Future<ChatConversationRecord> create({String summary = '', String contactId = ''}) async {
     final prefs = await SharedPreferences.getInstance();
     final now = DateTime.now();
     final id = 'conversation_${now.microsecondsSinceEpoch}';
@@ -195,6 +201,7 @@ abstract final class ChatConversationStore {
       createdAt: now,
       updatedAt: now,
       summary: summary,
+      contactId: contactId,
     );
     final conversations = await loadConversations();
     conversations.insert(0, record);
@@ -202,6 +209,30 @@ abstract final class ChatConversationStore {
     await prefs.setString(_activeKey, id);
     await prefs.setString(_messagesKey(id), '[]');
     return record;
+  }
+
+  static Future<ChatConversationRecord> ensureForContact(String contactId) async {
+    final conversations = await loadConversations();
+    final matches = conversations.where((item) => item.contactId == contactId).toList()
+      ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+    if (matches.isNotEmpty) {
+      await switchTo(matches.first.id);
+      return matches.first;
+    }
+    final active = await ensureActive();
+    if (active.contactId.isEmpty) {
+      final prefs = await SharedPreferences.getInstance();
+      final updated = active.copyWith(contactId: contactId);
+      final all = await loadConversations();
+      final index = all.indexWhere((item) => item.id == active.id);
+      if (index >= 0) {
+        all[index] = updated;
+        await _writeIndex(prefs, all);
+      }
+      await switchTo(updated.id);
+      return updated;
+    }
+    return create(contactId: contactId);
   }
 
   static Future<void> switchTo(String id) async {
