@@ -38,7 +38,6 @@ class XiaowoApp extends StatelessWidget {
       GoRoute(path: '/mcp', builder: (context, state) => const McpPage()),
       GoRoute(path: '/contacts', builder: (context, state) => const ContactsPage()),
       GoRoute(path: '/calendar', builder: (context, state) => const CalendarSchedulePage()),
-      GoRoute(path: '/schedule', builder: (context, state) => const CalendarSchedulePage(initialSchedule: true)),
       GoRoute(path: '/mood', builder: (context, state) => const MoodPage()),
       GoRoute(path: '/ledger', builder: (context, state) => const LedgerPage()),
 
