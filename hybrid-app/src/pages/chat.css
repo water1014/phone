@@ -22,3 +22,6 @@
 .chat-message-actions button:active{background:#f1f1f1}
 .chat-action-dismiss{position:absolute;inset:0;z-index:9;background:transparent}
 .chat-message-row{touch-action:pan-y}
+
+.chat-message-group.compact-previous{margin-top:-8px;margin-bottom:5px}
+.chat-message-group.compact-previous .chat-message-name{display:none}
