@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -137,7 +138,7 @@ class _WorkspacePageState extends State<WorkspacePage> {
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 16),
             children: [
-              for (final label in ['全部', '文档', '网页', '图片', ..._customCategories])
+              for (final label in ['全部', '文档', '网页', '图片', '其他', ..._customCategories])
                 Padding(
                   padding: const EdgeInsets.only(right: 8),
                   child: ChoiceChip(
