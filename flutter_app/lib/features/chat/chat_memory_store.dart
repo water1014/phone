@@ -507,8 +507,9 @@ abstract final class ChatMemoryStore {
 
   static Map<String, dynamic> _buildConversationIndex(
     String title,
-    List<ChatMessageRecord> messages,
-  ) {
+    List<ChatMessageRecord> messages, {
+    DateTime? updatedAt,
+  }) {
     final postings = <String, List<int>>{};
     for (var index = 0; index < messages.length; index++) {
       final message = messages[index];
@@ -520,24 +521,50 @@ abstract final class ChatMemoryStore {
     return {
       'title': title,
       'messageCount': messages.length,
+      'updatedAt': updatedAt?.toIso8601String() ?? '',
       'postings': postings,
     };
   }
 
-  /// Builds a lightweight inverted index once for existing archives.
-  /// Only terms and message positions are indexed; original text remains
-  /// exclusively in ChatConversationStore.
+  /// Reconciles the lightweight index against the authoritative archive.
+  /// Only changed/new conversations are read again; original message text
+  /// remains exclusively in ChatConversationStore and is never rewritten.
   static Future<void> ensureOriginalMessageIndex() async {
     final prefs = await SharedPreferences.getInstance();
-    if (prefs.getBool(_originalIndexBuiltKey) == true) return;
     final conversations = await ChatConversationStore.loadConversations();
-    final index = <String, dynamic>{};
-    for (final conversation in conversations) {
-      final messages = await ChatConversationStore.loadMessages(conversation.id);
-      index[conversation.id] = _buildConversationIndex(conversation.title, messages);
+    final raw = prefs.getString(_originalIndexKey);
+    Map<String, dynamic> index;
+    try {
+      index = raw == null || raw.isEmpty
+          ? <String, dynamic>{}
+          : Map<String, dynamic>.from(jsonDecode(raw) as Map);
+    } catch (_) {
+      index = <String, dynamic>{};
     }
-    await prefs.setString(_originalIndexKey, jsonEncode(index));
-    await prefs.setBool(_originalIndexBuiltKey, true);
+
+    final activeIds = conversations.map((item) => item.id).toSet();
+    index.removeWhere((id, _) => !activeIds.contains(id));
+    var changed = false;
+    for (final conversation in conversations) {
+      final existing = index[conversation.id];
+      final needsRefresh = existing is! Map ||
+          existing['title'] != conversation.title ||
+          existing['updatedAt'] != conversation.updatedAt.toIso8601String();
+      if (!needsRefresh) continue;
+      final messages = await ChatConversationStore.loadMessages(conversation.id);
+      index[conversation.id] = _buildConversationIndex(
+        conversation.title,
+        messages,
+        updatedAt: conversation.updatedAt,
+      );
+      changed = true;
+    }
+    if (changed || raw == null || raw.isEmpty) {
+      await prefs.setString(_originalIndexKey, jsonEncode(index));
+    }
+    if (prefs.getBool(_originalIndexBuiltKey) != true) {
+      await prefs.setBool(_originalIndexBuiltKey, true);
+    }
   }
 
   /// Refreshes the index for the conversation just saved.
@@ -548,16 +575,28 @@ abstract final class ChatMemoryStore {
   }) async {
     final prefs = await SharedPreferences.getInstance();
     await ensureOriginalMessageIndex();
+    final conversations = await ChatConversationStore.loadConversations();
+    DateTime? updatedAt;
+    for (final conversation in conversations) {
+      if (conversation.id == conversationId) {
+        updatedAt = conversation.updatedAt;
+        break;
+      }
+    }
     final raw = prefs.getString(_originalIndexKey);
     Map<String, dynamic> index;
     try {
-      index = raw == null
+      index = raw == null || raw.isEmpty
           ? <String, dynamic>{}
           : Map<String, dynamic>.from(jsonDecode(raw) as Map);
     } catch (_) {
       index = <String, dynamic>{};
     }
-    index[conversationId] = _buildConversationIndex(title, messages);
+    index[conversationId] = _buildConversationIndex(
+      title,
+      messages,
+      updatedAt: updatedAt,
+    );
     await prefs.setString(_originalIndexKey, jsonEncode(index));
   }
 

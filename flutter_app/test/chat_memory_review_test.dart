@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:xiaowo/features/chat/chat_memory_store.dart';
+import 'package:xiaowo/features/chat/chat_conversation_store.dart';
+import 'package:xiaowo/features/chat/chat_message.dart';
 
 ChatMemoryRecord memory({
   required String id,
@@ -146,6 +148,38 @@ void main() {
     );
 
     expect(rare, greaterThan(common));
+  });
+
+  test('reconciles an outdated original-message index without changing archive text', () async {
+    final conversation = await ChatConversationStore.create(contactId: 'contact_a');
+    final first = ChatMessageRecord(
+      text: '旧档案关键词',
+      mine: true,
+      createdAt: DateTime(2026, 11, 29, 10),
+    );
+    await ChatConversationStore.saveMessages(conversation.id, [first]);
+
+    final initialMatches = await ChatMemoryStore.searchOriginalMessages(
+      query: '旧档案关键词',
+      activeConversationId: '',
+      recentMessageKeys: const {},
+    );
+    expect(initialMatches.map((item) => item.text), contains('旧档案关键词'));
+
+    final replacement = ChatMessageRecord(
+      text: '新档案关键词',
+      mine: true,
+      createdAt: DateTime(2026, 11, 29, 11),
+    );
+    await ChatConversationStore.saveMessages(conversation.id, [replacement]);
+
+    final refreshedMatches = await ChatMemoryStore.searchOriginalMessages(
+      query: '新档案关键词',
+      activeConversationId: '',
+      recentMessageKeys: const {},
+    );
+    expect(refreshedMatches.map((item) => item.text), contains('新档案关键词'));
+    expect(await ChatConversationStore.loadMessages(conversation.id), [replacement]);
   });
 
   test('does not mutate or remove any memory records', () {

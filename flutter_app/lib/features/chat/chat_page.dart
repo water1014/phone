@@ -81,8 +81,13 @@ Map<String, String> resolveWorldbookContexts(
       final constant = trigger == 'always' || entry['constant'] == true ||
           entry['always_active'] == true || (trigger.isEmpty && primary.isEmpty);
       final primaryMatch = primary.isNotEmpty && primary.any((word) => context.contains(word.toLowerCase()));
+      // SillyTavern's selective switch controls whether secondary keywords
+      // participate at all. Many imported books contain dormant secondary
+      // keywords while selective is false; those must not block activation.
+      final selective = entry['selective'] == true;
       final secondaryMatch = secondary.isEmpty || secondary.any((word) => context.contains(word.toLowerCase()));
-      if (!constant && !(primaryMatch && secondaryMatch)) continue;
+      final keywordMatch = primaryMatch && (!selective || secondaryMatch);
+      if (!constant && !keywordMatch) continue;
       final title = (entry['comment'] ?? entry['name'] ?? '').toString().trim();
       final displayTitle = title.isEmpty ? '世界书设定' : title;
       final block = '[$displayTitle]\n$content';
