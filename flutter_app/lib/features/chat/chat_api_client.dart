@@ -350,6 +350,8 @@ class ChatApiClient {
             'model': config.model.trim(),
             'messages': messages,
             'stream': true,
+            if (config.provider == 'deepseek' || config.provider == 'openai')
+              'stream_options': {'include_usage': true},
           },
           options: Options(
             responseType: ResponseType.stream,
