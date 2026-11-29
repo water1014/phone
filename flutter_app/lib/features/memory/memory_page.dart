@@ -459,7 +459,15 @@ class _MemoryPageState extends State<MemoryPage> {
                           if (record.id == id) { _showDetail(record); break; }
                         }
                       },
-                      onAddPeople: () => _editCategory('个人信息'),
+                      onAddPeople: () {
+                        // Close the visualization route before opening the editor.
+                        // Presenting a dialog from the covered MemoryPage route caused
+                        // navigator/overlay errors on some Android builds.
+                        Navigator.of(context).pop();
+                        WidgetsBinding.instance.addPostFrameCallback((_) {
+                          if (mounted) _editCategory('个人信息');
+                        });
+                      },
                     ),
                   )),
                 ),
