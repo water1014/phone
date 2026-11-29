@@ -485,9 +485,9 @@ class _WaterCurtainPainter extends CustomPainter {
           center: Alignment(.48, .24),
           radius: .9,
           colors: [
-            const Color(0x334D8D91),
-            const Color(0x0C4D8D91),
-            const Color(0x004D8D91),
+            Color(0x334D8D91),
+            Color(0x0C4D8D91),
+            Color(0x004D8D91),
           ],
         ).createShader(rect),
     );
@@ -496,8 +496,8 @@ class _WaterCurtainPainter extends CustomPainter {
       ..shader = const RadialGradient(
         colors: [
           Color(0x5577B9B7),
-          const Color(0x1177B9B7),
-          const Color(0x0077B9B7),
+          Color(0x1177B9B7),
+          Color(0x0077B9B7),
         ],
       ).createShader(Rect.fromCircle(
         center: Offset(size.width * .5, 0),
