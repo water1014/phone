@@ -41,19 +41,106 @@ Color _beautyColor(String value, Color fallback) {
 
 String _hex(Color color) => '#${color.toARGB32().toRadixString(16).padLeft(8, '0').substring(2).toUpperCase()}';
 
+String _stripCssComments(String css) =>
+    css.replaceAll(RegExp(r'/\*[\s\S]*?\*/'), '');
+
+List<String> _splitCssTopLevel(String source, String delimiter) {
+  final parts = <String>[];
+  var depth = 0;
+  var quote = '';
+  var escaped = false;
+  var start = 0;
+  for (var i = 0; i < source.length; i++) {
+    final ch = source[i];
+    if (escaped) {
+      escaped = false;
+      continue;
+    }
+    if (ch == r'\') {
+      escaped = true;
+      continue;
+    }
+    if (quote.isNotEmpty) {
+      if (ch == quote) quote = '';
+      continue;
+    }
+    if (ch == '"' || ch == "'") {
+      quote = ch;
+      continue;
+    }
+    if (ch == '(' || ch == '[') depth++;
+    if (ch == ')' || ch == ']') depth = (depth - 1).clamp(0, 100000);
+    if (depth == 0 && ch == delimiter) {
+      parts.add(source.substring(start, i).trim());
+      start = i + 1;
+    }
+  }
+  parts.add(source.substring(start).trim());
+  return parts.where((part) => part.isNotEmpty).toList();
+}
+
+List<Map<String, String>> _cssRuleBlocks(String css) {
+  final clean = _stripCssComments(css);
+  final rules = <Map<String, String>>[];
+
+  void parseRange(int rangeStart, int rangeEnd) {
+    var cursor = rangeStart;
+    while (cursor < rangeEnd) {
+      while (cursor < rangeEnd &&
+          (clean[cursor].trim().isEmpty || clean[cursor] == ';' || clean[cursor] == '}')) {
+        cursor++;
+      }
+      if (cursor >= rangeEnd) break;
+      final open = clean.indexOf('{', cursor);
+      if (open < 0 || open >= rangeEnd) break;
+      final selector = clean.substring(cursor, open).trim();
+      var depth = 1;
+      var close = open + 1;
+      var quote = '';
+      var escaped = false;
+      while (close < rangeEnd && depth > 0) {
+        final ch = clean[close];
+        if (escaped) {
+          escaped = false;
+        } else if (ch == r'\') {
+          escaped = true;
+        } else if (quote.isNotEmpty) {
+          if (ch == quote) quote = '';
+        } else if (ch == '"' || ch == "'") {
+          quote = ch;
+        } else if (ch == '{') {
+          depth++;
+        } else if (ch == '}') {
+          depth--;
+        }
+        close++;
+      }
+      if (depth != 0) break;
+      final bodyEnd = close - 1;
+      final body = clean.substring(open + 1, bodyEnd);
+      if (selector.startsWith('@')) {
+        parseRange(open + 1, bodyEnd);
+      } else if (selector.isNotEmpty) {
+        rules.add({'selector': selector, 'body': body});
+      }
+      cursor = close;
+    }
+  }
+
+  parseRange(0, clean.length);
+  return rules;
+}
+
 Map<String, String> _cssVariables(String css) {
-  final clean = css.replaceAll(RegExp(r'/\*[\s\S]*?\*/'), '');
   final result = <String, String>{};
-  for (final block in RegExp(r'([^{}]+)\{([^{}]*)\}').allMatches(clean)) {
-    // Chat themes often scope their custom properties to the chat screen
-    // instead of :root. Collect declarations from all blocks so scoped
-    // variables such as --ay-paper and --bubble-me-bg are available too.
-    for (final declaration in (block.group(2) ?? '').split(';')) {
+  for (final block in _cssRuleBlocks(css)) {
+    for (final declaration in _splitCssTopLevel(block['body'] ?? '', ';')) {
       final colon = declaration.indexOf(':');
       if (colon < 1) continue;
       final key = declaration.substring(0, colon).trim().toLowerCase();
       if (!key.startsWith('--')) continue;
-      result[key] = declaration.substring(colon + 1).trim();
+      result[key] = declaration.substring(colon + 1).trim()
+          .replaceAll(RegExp(r'\s*!important\s*$', caseSensitive: false), '');
     }
   }
   return result;
@@ -61,7 +148,7 @@ Map<String, String> _cssVariables(String css) {
 
 String _resolveCssValue(String value, Map<String, String> variables) {
   var resolved = value;
-  for (var pass = 0; pass < 8; pass++) {
+  for (var pass = 0; pass < 12; pass++) {
     final match = RegExp(r'var\(\s*(--[\w-]+)\s*(?:,\s*([^()]*))?\)').firstMatch(resolved);
     if (match == null) break;
     final replacement = variables[match.group(1)] ?? match.group(2)?.trim() ?? '';
@@ -71,23 +158,58 @@ String _resolveCssValue(String value, Map<String, String> variables) {
   return resolved;
 }
 
-Map<String, String> _cssDeclarations(String css, List<String> hints, Map<String, String> variables) {
+Map<String, String> _cssDeclarations(
+    String css, List<String> hints, Map<String, String> variables) {
   final result = <String, String>{};
-  final clean = css.replaceAll(RegExp(r'/\*[\s\S]*?\*/'), '');
-  final blocks = RegExp(r'([^{}]+)\{([^{}]*)\}').allMatches(clean);
-  for (final block in blocks) {
-    final selectors = (block.group(1) ?? '').toLowerCase().split(',');
-    if (!selectors.any((selector) => hints.any((hint) => selector.contains(hint)))) continue;
-    for (final declaration in (block.group(2) ?? '').split(';')) {
+  for (final block in _cssRuleBlocks(css)) {
+    final selectors = _splitCssTopLevel(block['selector'] ?? ',', ',')
+        .map((selector) => selector.toLowerCase())
+        .toList();
+    if (!selectors.any((selector) => hints.any((hint) => selector.contains(hint)))) {
+      continue;
+    }
+    for (final declaration in _splitCssTopLevel(block['body'] ?? '', ';')) {
       final colon = declaration.indexOf(':');
       if (colon < 1) continue;
       final key = declaration.substring(0, colon).trim().toLowerCase();
-      final raw = declaration.substring(colon + 1).replaceAll(RegExp(r'\s*!important\s*', caseSensitive: false), '').trim();
+      final raw = declaration.substring(colon + 1)
+          .replaceAll(RegExp(r'\s*!important\s*$', caseSensitive: false), '')
+          .trim();
       final value = _resolveCssValue(raw, variables);
       if (value.isNotEmpty) result[key] = value;
     }
   }
   return result;
+}
+
+String _cssCompatibilitySummary(String css) {
+  final rules = _cssRuleBlocks(css);
+  final variables = _cssVariables(css);
+  final supported = <String>{
+    'background', 'background-color', 'color', 'border-color',
+    'border-radius', 'font-size', 'gap', 'row-gap', 'margin',
+    'padding', 'opacity',
+  };
+  var recognized = 0;
+  for (final rule in rules) {
+    for (final declaration in _splitCssTopLevel(rule['body'] ?? '', ';')) {
+      final colon = declaration.indexOf(':');
+      if (colon < 1) continue;
+      if (supported.contains(declaration.substring(0, colon).trim().toLowerCase())) {
+        recognized++;
+      }
+    }
+  }
+  final advanced = <String>[];
+  if (RegExp(r'::[\w-]+').hasMatch(css)) advanced.add('伪元素');
+  if (RegExp(r':has\s*\(', caseSensitive: false).hasMatch(css)) advanced.add(':has 结构选择器');
+  if (RegExp(r'\b(mask|filter|backdrop-filter)\s*:', caseSensitive: false).hasMatch(css)) advanced.add('遮罩/滤镜');
+  if (RegExp(r'\b(animation|transition|transform)\s*:', caseSensitive: false).hasMatch(css)) advanced.add('动画/变换');
+  final detail = advanced.isEmpty ? '未发现明显的网页专属效果' : '未映射：' + advanced.join('、');
+  return '扫描 ' + rules.length.toString() + ' 条样式规则、' +
+      variables.length.toString() + ' 个 CSS 变量；识别到 ' +
+      recognized.toString() + ' 项常见样式声明。' + detail +
+      '。复杂选择器和网页布局仍需在原生界面逐项适配。';
 }
 
 String? _cssColor(Map<String, String> declarations, List<String> keys) {
@@ -476,7 +598,7 @@ class _ChatBeautifyPageState extends State<ChatBeautifyPage> {
       final css = utf8.decode(bytes, allowMalformed: true);
       if (!css.contains('{') || !css.contains(':')) throw Exception('文件中没有识别到有效 CSS 规则');
       await _update(_applySupportedCss(ChatPreferenceStore.value.value, css));
-      if (mounted) setState(() => _notice = 'CSS 已载入，识别到的颜色与排版已应用到聊天页面。');
+      if (mounted) setState(() => _notice = 'CSS 已载入。' + _cssCompatibilitySummary(css));
     } catch (error) {
       if (mounted) setState(() => _notice = 'CSS 导入失败：$error');
     } finally {
@@ -511,7 +633,7 @@ class _ChatBeautifyPageState extends State<ChatBeautifyPage> {
     if (css == null) return;
     try {
       await _update(_applySupportedCss(ChatPreferenceStore.value.value, css));
-      if (mounted) setState(() => _notice = 'CSS 已重新应用到聊天页面。');
+      if (mounted) setState(() => _notice = 'CSS 已重新应用。' + _cssCompatibilitySummary(css));
     } catch (error) {
       if (mounted) setState(() => _notice = 'CSS 应用失败：$error');
     }
