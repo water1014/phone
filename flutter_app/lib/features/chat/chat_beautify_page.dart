@@ -69,7 +69,7 @@ List<String> _splitCssTopLevel(String source, String delimiter) {
       continue;
     }
     if (ch == '(' || ch == '[') depth++;
-    if (ch == ')' || ch == ']') depth = (depth - 1).clamp(0, 100000);
+    if (ch == ')' || ch == ']') depth = (depth - 1).clamp(0, 100000).toInt();
     if (depth == 0 && ch == delimiter) {
       parts.add(source.substring(start, i).trim());
       start = i + 1;
