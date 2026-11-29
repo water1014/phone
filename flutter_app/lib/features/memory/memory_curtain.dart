@@ -176,7 +176,7 @@ class _CurtainPainter extends CustomPainter {
     ).createShader(const Rect.fromLTWH(0, 0, 960, 560)));
     canvas.drawCircle(const Offset(480, 250), 230, Paint()..shader = const RadialGradient(
       colors: [Color(0x30F5C98F), Color(0x0CF5C98F), Color(0x00F5C98F)],
-    ).createShader(const Rect.fromCircle(center: Offset(480, 250), radius: 230)));
+    ).createShader(Rect.fromCircle(center: const Offset(480, 250), radius: 230)));
     canvas.drawLine(const Offset(75, 76), const Offset(885, 76), Paint()..color = const Color(0x44E9DDC7)..strokeWidth = 1);
     _text(canvas, '水帘', 18, const Color(0xFFE9E0D0), const Offset(35, 20), spacing: 7);
     _text(canvas, 'MEMORIES, HELD IN WATER', 8, const Color(0x778F887A), const Offset(37, 49), spacing: 2);
@@ -203,9 +203,9 @@ class _CurtainPainter extends CustomPainter {
       ).createShader(Rect.fromCircle(center: center, radius: 7)));
       canvas.drawCircle(center.translate(-2, -2), 1.5, Paint()..color = Colors.white);
     }
-    canvas.drawOval(const Rect.fromCenter(center: Offset(480, 525), width: 650, height: 38), Paint()..shader = const RadialGradient(
+    canvas.drawOval(Rect.fromCenter(center: const Offset(480, 525), width: 650, height: 38), Paint()..shader = const RadialGradient(
       colors: [Color(0x1DF5D6A7), Color(0x00F5D6A7)],
-    ).createShader(const Rect.fromCircle(center: Offset(480, 525), radius: 325)));
+    ).createShader(Rect.fromCircle(center: const Offset(480, 525), radius: 325)));
     canvas.restore();
   }
 
