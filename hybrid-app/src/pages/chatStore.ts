@@ -133,11 +133,12 @@ export async function writeFlutterConversationBackup(preferences:Record<string,s
     }
     if(!index.length){
       messagesByConversation.conversation_legacy=decodeFlutterMessageList(preferences['chat.messages.v1'],'legacy');
+      index.push({id:'conversation_legacy',title:'旧聊天记录',createdAt:'',updatedAt:'',contactId:''});
     }
     const db=await openDb();
     await new Promise<void>((resolve,reject)=>{
       const tx=db.transaction(STORE_NAME,'readwrite');
-      tx.objectStore(STORE_NAME).put({activeId,conversations:index,messagesByConversation},FLUTTER_BACKUP_KEY);
+      tx.objectStore(STORE_NAME).put({activeId:activeId||'conversation_legacy',conversations:index,messagesByConversation},FLUTTER_BACKUP_KEY);
       tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
     });
     db.close();
