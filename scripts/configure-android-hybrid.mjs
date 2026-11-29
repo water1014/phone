@@ -114,7 +114,7 @@ class XiaowoNativePlugin : Plugin() {
                 }
                 call.resolve(result)
             } catch (error: Exception) {
-                call.reject("Chat request failed: ${error.message}", error)
+                call.reject("Chat request failed: \${error.message}", error)
             } finally {
                 activeChatRequests.remove(requestId)
                 connection?.disconnect()
