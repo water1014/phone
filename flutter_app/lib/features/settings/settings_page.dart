@@ -346,9 +346,8 @@ class _SettingsPageState extends State<SettingsPage> {
       _rowAction(Icons.favorite_border_rounded, '关系开始日期', _dateText(_relationshipDate), _pickRelationshipDate, value: '修改'),
       _primaryButton('保存关系日期', _savingProfile ? null : _saveProfile),
     ]),
-    _group('角色资料', '宋祁和其他联系人的人物设定独立保存。', [
-      _rowAction(Icons.person_pin_circle_outlined, '角色与外貌设定', '聊天人设、固定外貌、生图正反向提示词', () => context.push('/persona')),
-      _rowAction(Icons.people_outline_rounded, '联系人管理', '联系人、NPC 与独立会话', () => context.push('/contacts')),
+    _group('联系人与角色', '每位联系人自己的聊天人设、外貌与生图提示词，都在联系人资料中统一编辑。', [
+      _rowAction(Icons.people_outline_rounded, '联系人管理', '编辑联系人资料、聊天人设、固定外貌与生图提示词', () => context.push('/contacts')),
     ]),
   ]);
 
@@ -433,8 +432,7 @@ class _SettingsPageState extends State<SettingsPage> {
       const SizedBox(height: 11),
       _primaryButton(_savingPrompt ? '保存中…' : '保存全局提示词', _savingPrompt ? null : _savePrompt),
     ]),
-    _group('独立设定', '这些内容有各自的存储位置，不会互相覆盖。', [
-      _rowAction(Icons.person_pin_circle_outlined, '角色人设与生图提示词', '每个联系人独立保存', () => context.push('/persona')),
+    _group('世界观资料', '世界书用于补充角色之外的世界背景与规则。', [
       _rowAction(Icons.menu_book_outlined, '世界书', '世界观、地点、人物关系与关键词触发', () => context.push('/worldbook')),
     ]),
   ]);
