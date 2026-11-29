@@ -747,8 +747,14 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
         } else if (message.attachmentPath != null && await File(message.attachmentPath!).exists()) {
           final file = File(message.attachmentPath!);
           final extension = message.attachmentName?.split('.').last.toLowerCase() ?? '';
+          final generatedSource = File('${file.path}.source.txt');
           const readable = {'txt', 'md', 'csv', 'json', 'xml', 'yaml', 'yml', 'log', 'html', 'htm', 'css', 'js', 'mjs', 'ts', 'tsx', 'jsx', 'dart', 'py', 'java', 'kt', 'kts', 'swift', 'c', 'h', 'cpp', 'hpp', 'rs', 'go', 'php', 'rb', 'sh', 'bash', 'sql', 'toml', 'ini', 'conf', 'properties', 'gradle', 'svg'};
-          if (readable.contains(extension)) {
+          if (await generatedSource.exists()) {
+            // Generated office/PDF files keep their editable source beside the
+            // binary artifact so later requests can revise the original file.
+            final content = await generatedSource.readAsString();
+            history.add({'role': message.mine ? 'user' : 'assistant', 'content': '${requestText.isEmpty ? '' : '$requestText\n'}[助手先前生成的附件：${message.attachmentName}，以下为可编辑源内容]\n$content'});
+          } else if (readable.contains(extension)) {
             final content = await file.readAsString();
             history.add({'role': message.mine ? 'user' : 'assistant', 'content': '${requestText.isEmpty ? '' : '$requestText\n'}[附件：${message.attachmentName}]\n$content'});
           } else {
@@ -1206,6 +1212,9 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
         } else {
           await outputFile.writeAsString(artifact.content, flush: true);
         }
+        // Keep the editable source for future in-place revisions of generated
+        // Word, Excel, PowerPoint and PDF attachments.
+        await File('${outputFile.path}.source.txt').writeAsString(artifact.content, flush: true);
         final outputSize = await outputFile.length();
         final current = _messages[replyIndex];
         setState(() {
