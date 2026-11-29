@@ -3,8 +3,9 @@ import type { CSSProperties } from 'react';
 import { scopeChatCss } from './chatCss';
 import { readChatArchive, writeChatArchive, migrateFlutterChatMessages, type StoredChatMessage } from './chatStore';
 import { readLegacyChatData } from '../native';
+import { loadChatApiConfig, streamChatReply } from './chatApi';
 import {
-  ArrowUp, CalendarDays, FilePlus2, ImagePlus, Menu, MoreHorizontal,
+  ArrowUp, Pause, CalendarDays, FilePlus2, ImagePlus, Menu, MoreHorizontal,
   Search, Settings2, Smile, X, Plus, MessageSquareText
 } from 'lucide-react';
 import './chat.css';
@@ -28,6 +29,7 @@ function replySegments(text:string, mode:number):string[] {
 export function ChatPage({ onOpenDrawer, onOpenSettings }: Props) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [archiveLoaded, setArchiveLoaded] = useState(false);
+  const [sending,setSending]=useState(false);
   const [prefs,setPrefs]=useState<ChatPrefs>(loadPrefs);
   const [draft, setDraft] = useState('');
   const [searching, setSearching] = useState(false);
@@ -42,6 +44,7 @@ export function ChatPage({ onOpenDrawer, onOpenSettings }: Props) {
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const touchTimer = useRef<number | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -90,14 +93,39 @@ export function ChatPage({ onOpenDrawer, onOpenSettings }: Props) {
     setToast(value);
     window.setTimeout(() => setToast(''), 2200);
   }
-  function send() {
+  async function send() {
     const text = draft.trim();
-    if (!text) return;
-    setMessages(old => [...old, { id: String(Date.now()), role: 'user', text, time: new Date().toISOString(), replyToText: replyingTo?.text }]);
+    if (!text || sending) return;
+    const userMessage:ChatMessage={id:'user-'+Date.now(),role:'user',text,time:new Date().toISOString(),replyToText:replyingTo?.text,replyToMine:replyingTo?.role==='user'};
+    const assistantId='assistant-'+Date.now();
+    const assistantMessage:ChatMessage={id:assistantId,role:'assistant',text:'',time:new Date().toISOString()};
+    const history=[...messages,userMessage];
+    setMessages(old=>[...old,userMessage,assistantMessage]);
     setDraft('');
     setShowAttach(false);
     setReplyingTo(null);
-    notify('消息已保存在本机，AI 对话服务尚未接入。');
+    setSending(true);
+    const controller=new AbortController();
+    abortRef.current=controller;
+    try{
+      const config=await loadChatApiConfig();
+      const requestMessages=history.slice(-40).map(item=>({role:item.role,content:item.text} as {role:'user'|'assistant';content:string}));
+      await streamChatReply(config,requestMessages,controller.signal,delta=>{
+        setMessages(old=>old.map(item=>item.id===assistantId?{
+          ...item,
+          text:item.text+delta.text,
+          reasoning:(item.reasoning||'')+delta.reasoning
+        }:item));
+        listRef.current?.scrollTo({top:listRef.current.scrollHeight,behavior:'auto'});
+      });
+      setMessages(old=>old.map(item=>item.id===assistantId&&!item.text.trim()?{...item,text:'（接口已完成响应，但没有返回文本内容）'}:item));
+    }catch(error){
+      const message=controller.signal.aborted?'已停止生成':(error instanceof Error?error.message:'未知错误');
+      setMessages(old=>old.map(item=>item.id===assistantId?{...item,text:item.text||('请求失败：'+message)}:item));
+    }finally{
+      abortRef.current=null;
+      setSending(false);
+    }
   }
   async function copyMessage(message: ChatMessage) {
     try {
@@ -199,7 +227,7 @@ export function ChatPage({ onOpenDrawer, onOpenSettings }: Props) {
         </div>
         <textarea ref={inputRef} rows={1} value={draft} placeholder="说点什么吧…" onChange={e => setDraft(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && prefs.enterSend) { e.preventDefault(); send(); } }}/>
         <button className="chat-emoji-button" aria-label="表情" onClick={() => notify('表情面板正在迁移。')}><Smile size={21}/></button>
-        <button className="chat-send-button" aria-label="发送" onClick={send}><ArrowUp size={21}/></button>
+        <button className="chat-send-button" aria-label={sending?"停止生成":"发送"} onClick={()=>sending?abortRef.current?.abort():void send()}>{sending?<Pause size={19}/>:<ArrowUp size={21}/>}</button>
       </div>
       <div className="chat-composer-hint">Enter 发送 · Shift + Enter 换行</div>
     </footer>
