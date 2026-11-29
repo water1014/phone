@@ -74,7 +74,7 @@ export function ChatPage({ onOpenDrawer, onOpenSettings }: Props) {
   function send() {
     const text = draft.trim();
     if (!text) return;
-    setMessages(old => [...old, { id: String(Date.now()), role: 'user', text, time: new Date().toISOString() }]);
+    setMessages(old => [...old, { id: String(Date.now()), role: 'user', text, time: new Date().toISOString(), replyToText: replyingTo?.text }]);
     setDraft('');
     setShowAttach(false);
     setReplyingTo(null);
