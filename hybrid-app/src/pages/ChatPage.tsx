@@ -29,7 +29,7 @@ function resolveWorldbookContexts(raw:string,context:string,activeContactId:stri
         if(!activeContactId||!contacts.includes(activeContactId))continue;
       }
       const content=String(entry.content||'').trim();if(!content)continue;
-      const words=(value:any):string[]=>Array.isArray(value)?value.map(String).map(x=>x.trim()).filter(Boolean):String(value||'').split(/[,，;；\\n]/).map(x=>x.trim()).filter(Boolean);
+      const words=(value:any):string[]=>Array.isArray(value)?value.map(String).map(x=>x.trim()).filter(Boolean):String(value||'').split(/[,，;；\n]/).map(x=>x.trim()).filter(Boolean);
       const primary=words(entry.key??entry.keys),secondary=words(entry.keysecondary??entry.secondary_keys);
       const constant=entry.trigger==='always'||entry.constant===true||entry.always_active===true||(entry.trigger===''&&primary.length===0);
       const match=primary.length>0&&primary.some(word=>context.toLowerCase().includes(word.toLowerCase()));
@@ -37,9 +37,9 @@ function resolveWorldbookContexts(raw:string,context:string,activeContactId:stri
       const secondaryMatch=secondary.length===0||secondary.some(word=>context.toLowerCase().includes(word.toLowerCase()));
       if(!constant&&!(match&&(!selective||secondaryMatch)))continue;
       const title=String(entry.comment||entry.name||'世界书设定').trim()||'世界书设定';
-      (entry.position==='before'?before:after).push('['+title+']\\n'+content);
+      (entry.position==='before'?before:after).push('['+title+']\n'+content);
     }
-    return {before:before.join('\\n\\n').slice(0,10000),after:after.join('\\n\\n').slice(0,10000)};
+    return {before:before.join('\n\n').slice(0,10000),after:after.join('\n\n').slice(0,10000)};
   }catch{return {before:'',after:''}}
 }
 function retrieveOriginalMessages(archive:ChatMessage[],query:string,recentIds:Set<string>){
@@ -191,24 +191,24 @@ export function ChatPage({ onOpenDrawer, onOpenSettings }: Props) {
       try{const parsed=JSON.parse(localStorage.getItem('xiaowo.contacts.v1')||'[]');if(Array.isArray(parsed))contacts=parsed}catch{}
       const activeContactId=localStorage.getItem('xiaowo.contacts.active.v1')||'';
       const activeContact=contacts.find(item=>item?.id===activeContactId)||contacts[0];
-      const persona=[activeContact?.bio?.trim()?('简介：'+activeContact.bio.trim()):'',activeContact?.prompt?.trim()?('角色设定：'+activeContact.prompt.trim()):''].filter(Boolean).join('\\n\\n');
-      if(persona)requestMessages.push({role:'system',content:'当前聊天联系人的资料与角色设定：\\n'+persona});
+      const persona=[activeContact?.bio?.trim()?('简介：'+activeContact.bio.trim()):'',activeContact?.prompt?.trim()?('角色设定：'+activeContact.prompt.trim()):''].filter(Boolean).join('\n\n');
+      if(persona)requestMessages.push({role:'system',content:'当前聊天联系人的资料与角色设定：\n'+persona});
       for(const item of recentMessages){
-        const quoted=item.replyToText?'[引用消息：'+(item.replyToMine?'我':(prefs.partnerName||'宋祁'))+'：'+item.replyToText+']\\n':'';
+        const quoted=item.replyToText?'[引用消息：'+(item.replyToMine?'我':(prefs.partnerName||'宋祁'))+'：'+item.replyToText+']\n':'';
         requestMessages.push({role:item.role,content:quoted+item.text});
       }
       const dynamicContext:string[]=[];
       if(prefs.worldbookEnabled&&prefs.worldbookJson){
-        const worldbook=resolveWorldbookContexts(prefs.worldbookJson,history.map(item=>item.text).join('\\n'),String(activeContact?.id||activeContactId));
-        if(worldbook.before)dynamicContext.push('[世界书前置设定]\\n'+worldbook.before);
-        if(worldbook.after)dynamicContext.push('[本轮世界书补充设定]\\n'+worldbook.after);
+        const worldbook=resolveWorldbookContexts(prefs.worldbookJson,history.map(item=>item.text).join('\n'),String(activeContact?.id||activeContactId));
+        if(worldbook.before)dynamicContext.push('[世界书前置设定]\n'+worldbook.before);
+        if(worldbook.after)dynamicContext.push('[本轮世界书补充设定]\n'+worldbook.after);
       }
       const recentIds=new Set(recentMessages.map(item=>item.id));
       const originalMatches=retrieveOriginalMessages(messages,text,recentIds);
-      if(originalMatches.length)dynamicContext.push('[相关原始聊天记录]\\n以下内容来自本地完整聊天档案，保持原文，不是摘要：\\n'+originalMatches.map(item=>'['+(item.role==='user'?'用户':'宋祁')+'｜'+new Date(item.time).toLocaleString('zh-CN')+']\\n'+item.text).join('\\n\\n'));
+      if(originalMatches.length)dynamicContext.push('[相关原始聊天记录]\n以下内容来自本地完整聊天档案，保持原文，不是摘要：\n'+originalMatches.map(item=>'['+(item.role==='user'?'用户':'宋祁')+'｜'+new Date(item.time).toLocaleString('zh-CN')+']\n'+item.text).join('\n\n'));
       if(dynamicContext.length){
         const latest=[...requestMessages].reverse().find(item=>item.role==='user');
-        if(latest)latest.content+='\\n\\n[本轮检索到的补充背景，仅供理解当前问题]\\n'+dynamicContext.join('\\n\\n');
+        if(latest)latest.content+='\n\n[本轮检索到的补充背景，仅供理解当前问题]\n'+dynamicContext.join('\n\n');
       }
       await streamChatReply(config,requestMessages,controller.signal,delta=>{
         setMessages(old=>old.map(item=>item.id===assistantId?{
