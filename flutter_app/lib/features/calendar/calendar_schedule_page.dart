@@ -165,7 +165,7 @@ class _CalendarSchedulePageState extends State<CalendarSchedulePage> {
     final today = DateTime.now();
     return Scaffold(
       backgroundColor: Colors.white,
-      drawer: const AppSideDrawer(active: 'calendar'),
+      drawer: AppSideDrawer(active: widget.initialSchedule ? 'schedule' : 'calendar'),
       appBar: AppBar(
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.transparent,
@@ -519,7 +519,9 @@ class _EventEditorState extends State<_EventEditor> {
       context: context,
       initialTime: _time.isEmpty ? TimeOfDay.now() : TimeOfDay(hour: int.tryParse(initial[0]) ?? 9, minute: int.tryParse(initial.length > 1 ? initial[1] : '0') ?? 0),
     );
-    if (picked != null) setState(() => _time = picked.format(context));
+    if (picked != null) {
+      setState(() => _time = picked.hour.toString().padLeft(2, '0') + ':' + picked.minute.toString().padLeft(2, '0'));
+    }
   }
 
   void _save() {
