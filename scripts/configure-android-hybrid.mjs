@@ -217,8 +217,12 @@ class XiaowoNativePlugin : Plugin() {
         for ((storedKey, rawValue) in prefs.all) {
             if (!storedKey.startsWith("flutter.")) continue
             val key = storedKey.removePrefix("flutter.")
-            if (key !in allowedExact && !key.startsWith("chat.messages.v2.")) continue
-            if (rawValue is String) values.put(key, rawValue)
+            if (key !in allowedExact && !key.startsWith("chat.messages.v2.") && !key.startsWith("chat.beauty.") && !key.startsWith("chat.")) continue
+            when (rawValue) {
+                is String -> values.put(key, rawValue)
+                is Boolean, is Int, is Long, is Float -> values.put(key, rawValue.toString())
+                is Set<*> -> values.put(key, org.json.JSONArray(rawValue.filterIsInstance<String>()).toString())
+            }
         }
         result.put("available", true)
         result.put("preferences", values)
