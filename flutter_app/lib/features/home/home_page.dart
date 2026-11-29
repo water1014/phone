@@ -142,7 +142,7 @@ class _HomePageState extends State<HomePage> {
         context.push('/diary');
         break;
       case 'settings':
-        _showComingSoon('设置');
+        context.push('/settings');
         break;
       default:
         _showComingSoon(id);
@@ -162,7 +162,9 @@ class _HomePageState extends State<HomePage> {
   @override
   Widget build(BuildContext context) {
     final days = _togetherDays;
-    return Scaffold(
+    return PopScope<Object?>(
+      canPop: false,
+      child: Scaffold(
       backgroundColor: Colors.white,
       drawer: const AppSideDrawer(active: 'home'),
       drawerEnableOpenDragGesture: false,
@@ -207,6 +209,7 @@ class _HomePageState extends State<HomePage> {
             ),
           ],
         ),
+      ),
       ),
     );
   }
