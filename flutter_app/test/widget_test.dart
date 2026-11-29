@@ -45,15 +45,19 @@ void main() {
     tester.view.devicePixelRatio = 1;
 
     await tester.pumpWidget(const ProviderScope(child: XiaowoApp()));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
 
+    expect(find.text('设置'), findsWidgets);
     await tester.tap(find.text('设置').last);
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('个性化'), findsOneWidget);
     expect(find.text('数据与隐私'), findsOneWidget);
 
     await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('宋祁 & 我'), findsOneWidget);
 
     addTearDown(tester.view.resetPhysicalSize);
