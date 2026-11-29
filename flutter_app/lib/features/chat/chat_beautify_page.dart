@@ -248,7 +248,8 @@ String? _firstCssVariable(Map<String, String> variables, List<String> names) {
 ChatPreferences _applySupportedCss(ChatPreferences current, String css) {
   final variables = _cssVariables(css);
   final page = _cssDeclarations(css, [
-    'html', 'body', '#chat', '#chat-container', '.chat-container', '.chat-page',\n    '.chat-content', '.chat-body', '.chat-background', '.chat-main',
+    'html', 'body', '#chat', '#chat-container', '.chat-container', '.chat-page',
+    '.chat-content', '.chat-body', '.chat-background', '.chat-main',
     '.chat-messages', '.messages-container', '.chat-area', '.chat-window',
     '#chat-detail-screen', '.chat-detail-screen',
   ], variables);
