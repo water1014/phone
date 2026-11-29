@@ -131,7 +131,8 @@ class _WorldbookPageState extends State<WorldbookPage> {
       final f = picked.files.single;
       final bytes = f.bytes ?? (f.path == null ? null : await File(f.path!).readAsBytes());
       if (bytes == null || bytes.isEmpty || bytes.length > 4 * 1024 * 1024) throw Exception('文件为空或超过 4 MB');
-      final fallbackName = f.name.replaceFirst(RegExp(r'\\.json
+      final fallbackName = f.name.replaceFirst(RegExp(r'\.json$', caseSensitive: false), '').trim();
+      await WorldbookStore.importJson(utf8.decode(bytes), fallbackBookName: fallbackName);
       await _load();
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('世界书导入成功')));
     } catch (e) {
