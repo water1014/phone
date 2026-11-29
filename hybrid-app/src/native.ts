@@ -11,6 +11,8 @@ export interface XiaowoRuntimeInfo {
 interface XiaowoNativePlugin {
   getRuntimeInfo(): Promise<XiaowoRuntimeInfo>;
   readLegacyChatData(): Promise<{available:boolean;preferences:Record<string,string>}>;
+  readSecureValue(options:{key:string}): Promise<{value:string}>;
+  writeSecureValue(options:{key:string;value:string}): Promise<{success:boolean}>;
 }
 
 export const XiaowoNative = registerPlugin<XiaowoNativePlugin>('XiaowoNative');
@@ -29,4 +31,13 @@ export async function readLegacyChatData() {
   } catch {
     return { available: false, preferences: {} as Record<string,string> };
   }
+}
+
+export async function readSecureValue(key:string): Promise<string> {
+  try { return (await XiaowoNative.readSecureValue({key})).value || ''; }
+  catch { return ''; }
+}
+export async function writeSecureValue(key:string,value:string): Promise<boolean> {
+  try { return (await XiaowoNative.writeSecureValue({key,value})).success === true; }
+  catch { return false; }
 }
