@@ -9,8 +9,8 @@ import './chat.css';
 
 type ChatMessage = { id: string; role: 'assistant' | 'user'; text: string; time: string };
 type Props = { onOpenDrawer: () => void; onOpenSettings: () => void };
-type ChatPrefs = {showAvatar:boolean;showName:boolean;showTime:boolean;compact:boolean;enterSend:boolean;showBubbles:boolean;fontSize:number;bubbleRadius:number;chatSpacing?:number;customChatCss?:string;partnerName:string;quickReplies:string[]};
-const DEFAULT_PREFS:ChatPrefs={showAvatar:false,showName:true,showTime:true,compact:true,enterSend:true,showBubbles:true,fontSize:14,bubbleRadius:19,partnerName:'宋祁',quickReplies:['在吗','抱抱','晚安']};
+type ChatPrefs = {showAvatar:boolean;showName:boolean;showTime:boolean;compact:boolean;enterSend:boolean;showBubbles:boolean;fontSize:number;bubbleRadius:number;chatSpacing?:number;chatPageColor?:string;chatHeaderColor?:string;chatComposerColor?:string;chatInputColor?:string;chatBorderColor?:string;myBubbleColor?:string;partnerBubbleColor?:string;myTextColor?:string;partnerTextColor?:string;myBubbleOpacity?:number;partnerBubbleOpacity?:number;chatInputRadius?:number;customChatCss?:string;partnerName:string;quickReplies:string[]};
+const DEFAULT_PREFS:ChatPrefs={showAvatar:false,showName:true,showTime:true,compact:true,enterSend:true,showBubbles:true,fontSize:14,bubbleRadius:19,chatPageColor:'#FAFAFA',chatHeaderColor:'#FAFAFA',chatComposerColor:'#FAFAFA',chatInputColor:'#FFFFFF',chatBorderColor:'#E7E7E7',myBubbleColor:'#333333',partnerBubbleColor:'#F1F1F1',myTextColor:'#FFFFFF',partnerTextColor:'#222222',myBubbleOpacity:1,partnerBubbleOpacity:1,chatInputRadius:23,partnerName:'宋祁',quickReplies:['在吗','抱抱','晚安']};
 function loadPrefs():ChatPrefs{try{return {...DEFAULT_PREFS,...JSON.parse(localStorage.getItem('xiaowo.chat.preferences.v1')||'{}')};}catch{return DEFAULT_PREFS;}}
 const STORAGE_KEY = 'xiaowo.hybrid.chat.messages.v2';
 
@@ -66,7 +66,7 @@ export function ChatPage({ onOpenDrawer, onOpenSettings }: Props) {
     if (Number.isNaN(date.getTime())) return '';
     return date.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false });
   }
-  return <section className="chat-page" style={{'--chat-font-size':`${prefs.fontSize}px`,'--chat-bubble-radius':`${prefs.bubbleRadius}px`,'--chat-message-gap':`${prefs.chatSpacing ?? 13}px`} as CSSProperties}>
+  return <section className="chat-page" style={{'--chat-font-size':`${prefs.fontSize}px`,'--chat-bubble-radius':`${prefs.bubbleRadius}px`,'--chat-message-gap':`${prefs.chatSpacing ?? 13}px`,'--chat-page-color':prefs.chatPageColor || '#FAFAFA','--chat-header-color':prefs.chatHeaderColor || '#FAFAFA','--chat-composer-color':prefs.chatComposerColor || '#FAFAFA','--chat-input-color':prefs.chatInputColor || '#FFFFFF','--chat-border-color':prefs.chatBorderColor || '#E7E7E7','--my-bubble-color':prefs.myBubbleColor || '#333333','--partner-bubble-color':prefs.partnerBubbleColor || '#F1F1F1','--my-text-color':prefs.myTextColor || '#FFFFFF','--partner-text-color':prefs.partnerTextColor || '#222222','--my-bubble-opacity':prefs.myBubbleOpacity ?? 1,'--partner-bubble-opacity':prefs.partnerBubbleOpacity ?? 1,'--chat-input-radius':`${prefs.chatInputRadius ?? 23}px`} as CSSProperties}>
     <header className="chat-header">
       <button className="chat-header-button" aria-label="打开侧栏" onClick={onOpenDrawer}><Menu size={22}/></button>
       <div className="chat-person"><strong>宋祁</strong><span><i/>在这里陪你</span></div>
