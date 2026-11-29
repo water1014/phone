@@ -95,7 +95,7 @@ export function ChatPage({ onOpenDrawer, onOpenSettings }: Props) {
             {dayChanged && <div className="chat-time-divider">{new Date(message.time).toLocaleDateString('zh-CN', { month: 'long', day: 'numeric' })}</div>}
             <div className={'chat-message-row mes ' + (message.role === 'user' ? 'mine' : 'partner')} data-is-user={message.role === 'user' ? 'true' : 'false'}>
               {message.role === 'assistant' && prefs.showAvatar && <div className="chat-message-avatar">祁</div>}
-              <div className={'chat-bubble mes_block ' + (message.role === 'user' ? 'mine-bubble' : 'partner-bubble') + (!prefs.showBubbles?' no-bubble':'')}>
+              <div className={'chat-bubble mes_block ' + (message.role === 'user' ? 'mine-bubble' : 'partner-bubble') + (message.role === 'assistant' && !prefs.showBubbles ? ' no-bubble' : '')}>
                 {message.role==='assistant'&&prefs.showName&&<label className="chat-message-name">{prefs.partnerName||'宋祁'}</label>}<p className="mes_text">{message.text}</p>{prefs.showTime&&<time>{formatTime(message.time)}</time>}
               </div>
               {message.role === 'user' && prefs.showAvatar && <div className="chat-message-avatar user-avatar">我</div>}
