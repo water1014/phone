@@ -424,20 +424,42 @@ abstract final class McpStore {
     }
     final raw = response.data?.toString() ?? '';
     if (raw.trim().isEmpty) return {};
+    return decodeRpcResponse(raw);
+  }
+
+  /// Parses JSON and Streamable HTTP SSE JSON-RPC responses consistently.
+  static Map<String, dynamic> decodeRpcResponse(String raw) {
+    final candidates = <String>[];
     if (raw.contains('data:')) {
-      for (final line in raw.split('\n')) {
-        if (!line.startsWith('data:')) continue;
-        final data = line.substring(5).trim();
-        if (data.isNotEmpty) {
-          final decoded = jsonDecode(data);
-          if (decoded is Map<String, dynamic>) return decoded;
-        }
+      for (final line in raw.split(RegExp(r'\r?\n'))) {
+        final trimmed = line.trimLeft();
+        if (!trimmed.startsWith('data:')) continue;
+        final data = trimmed.substring(5).trim();
+        if (data.isNotEmpty && data != '[DONE]') candidates.add(data);
       }
+    } else {
+      candidates.add(raw.trim());
     }
-    final decoded = jsonDecode(raw);
-    if (decoded is! Map<String, dynamic>) throw const FormatException('MCP 服务返回了无法识别的数据');
-    if (decoded['error'] != null) throw Exception(decoded['error']['message'] ?? 'MCP 请求失败');
-    return decoded;
+
+    for (final candidate in candidates) {
+      dynamic decoded;
+      try {
+        decoded = jsonDecode(candidate);
+      } on FormatException {
+        continue;
+      }
+      if (decoded is! Map) continue;
+      final response = Map<String, dynamic>.from(decoded);
+      final error = response['error'];
+      if (error != null) {
+        final message = error is Map
+            ? (error['message'] ?? error['code'] ?? 'MCP 请求失败').toString()
+            : error.toString();
+        throw Exception(message);
+      }
+      return response;
+    }
+    throw const FormatException('MCP 服务返回了无法识别的数据');
   }
 
   static Future<McpServerRecord> connect(McpServerRecord server) async {
@@ -469,9 +491,13 @@ abstract final class McpStore {
     final result = response['result'];
     if (result is Map) {
       final content = result['content'];
-      if (content is List) {
-        return content.map((item) => item is Map ? (item['text'] ?? item['type'] ?? '').toString() : item.toString()).join('\n');
+      final text = content is List
+          ? content.map((item) => item is Map ? (item['text'] ?? item['type'] ?? '').toString() : item.toString()).join('\n')
+          : '';
+      if (result['isError'] == true) {
+        throw Exception(text.isEmpty ? '远程 MCP 工具执行失败' : text);
       }
+      if (text.isNotEmpty) return text;
       return jsonEncode(result);
     }
     return jsonEncode(response);
