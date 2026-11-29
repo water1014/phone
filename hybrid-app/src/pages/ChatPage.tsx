@@ -85,6 +85,8 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
 
   useEffect(() => {
     let cancelled = false;
+    setArchiveLoaded(false);
+    setMessages([]);
     void (async () => {
       const existing = await readChatArchive(conversationId);
       if (existing.length > 0) {
@@ -107,7 +109,7 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
   }, [conversationId]);
   useEffect(() => {
     if (archiveLoaded) void writeChatArchive(messages,conversationId);
-  }, [messages, archiveLoaded]);
+  }, [messages, archiveLoaded, conversationId]);
   useEffect(()=>{const update=(event:Event)=>setPrefs((event as CustomEvent<ChatPrefs>).detail||loadPrefs());window.addEventListener('xiaowo:chat-preferences',update);return()=>window.removeEventListener('xiaowo:chat-preferences',update);},[]);
   useEffect(()=>{
     let cancelled=false;
