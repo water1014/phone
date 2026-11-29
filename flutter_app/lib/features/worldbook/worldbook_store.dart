@@ -187,7 +187,7 @@ abstract final class WorldbookStore {
       ? item.copyWith(category: '') : item).toList());
   }
 
-  static Future<void> importJson(String raw) async {
+  static Future<void> importJson(String raw, {String? fallbackBookName}) async {
     final decoded = jsonDecode(raw);
     if (decoded is Map && decoded['categories'] is Map) {
       final categories = decoded['categories'] as Map;
@@ -200,7 +200,7 @@ abstract final class WorldbookStore {
     }
     final imported = _extractEntries(raw);
     if (imported.isEmpty) throw Exception('没有找到可用的世界书条目');
-    final bookName = _bookNameFrom(decoded);
+    final parsedBookName = _bookNameFrom(decoded);\n    final bookName = parsedBookName.isNotEmpty ? parsedBookName : (fallbackBookName ?? '').trim();
     final grouped = imported.map((item) => item.bookName.trim().isNotEmpty || bookName.isEmpty
       ? item : item.copyWith(bookName: bookName)).toList();
     final current = await loadEntries();
