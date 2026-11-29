@@ -127,6 +127,9 @@ class _ChatMessage {
     this.isTyping = false,
     this.inputTokens,
     this.outputTokens,
+    this.cacheHitTokens,
+    this.cacheMissTokens,
+    this.cacheCreationTokens,
     this.imagePath,
     this.stickerUrl,
     this.audioPath,
@@ -148,6 +151,9 @@ class _ChatMessage {
   final bool isTyping;
   final int? inputTokens;
   final int? outputTokens;
+  final int? cacheHitTokens;
+  final int? cacheMissTokens;
+  final int? cacheCreationTokens;
   final String? imagePath;
   final String? stickerUrl;
   final String? audioPath;
@@ -489,6 +495,9 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
           isSystem: message.isSystem,
           inputTokens: message.inputTokens,
           outputTokens: message.outputTokens,
+          cacheHitTokens: message.cacheHitTokens,
+          cacheMissTokens: message.cacheMissTokens,
+          cacheCreationTokens: message.cacheCreationTokens,
           imagePath: message.imagePath,
           stickerUrl: message.stickerUrl,
           audioPath: message.audioPath,
@@ -538,6 +547,9 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
           isSystem: message.isSystem,
           inputTokens: message.inputTokens,
           outputTokens: message.outputTokens,
+          cacheHitTokens: message.cacheHitTokens,
+          cacheMissTokens: message.cacheMissTokens,
+          cacheCreationTokens: message.cacheCreationTokens,
           imagePath: message.imagePath,
           stickerUrl: message.stickerUrl,
           audioPath: message.audioPath,
@@ -873,6 +885,9 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
             isTyping: true,
             inputTokens: event.inputTokens ?? current.inputTokens,
             outputTokens: event.outputTokens ?? current.outputTokens,
+            cacheHitTokens: event.cacheHitTokens ?? current.cacheHitTokens,
+            cacheMissTokens: event.cacheMissTokens ?? current.cacheMissTokens,
+            cacheCreationTokens: event.cacheCreationTokens ?? current.cacheCreationTokens,
           );
         });
         _followStreamingReply();
@@ -1075,6 +1090,9 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
               isTyping: !event.finished,
               inputTokens: inputTokens ?? current.inputTokens,
               outputTokens: outputTokens ?? current.outputTokens,
+              cacheHitTokens: pendingCacheHitTokens ?? current.cacheHitTokens,
+              cacheMissTokens: pendingCacheMissTokens ?? current.cacheMissTokens,
+              cacheCreationTokens: pendingCacheCreationTokens ?? current.cacheCreationTokens,
               alternateReplies: current.alternateReplies,
               selectedAlternative: current.selectedAlternative,
             );
@@ -1090,6 +1108,9 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
               reasoning: current.reasoning,
               inputTokens: current.inputTokens,
               outputTokens: current.outputTokens,
+              cacheHitTokens: current.cacheHitTokens,
+              cacheMissTokens: current.cacheMissTokens,
+              cacheCreationTokens: current.cacheCreationTokens,
               imagePath: current.imagePath,
               stickerUrl: current.stickerUrl,
               audioPath: current.audioPath,
@@ -1220,6 +1241,9 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
               reasoning: current.reasoning,
               inputTokens: current.inputTokens,
               outputTokens: current.outputTokens,
+              cacheHitTokens: current.cacheHitTokens,
+              cacheMissTokens: current.cacheMissTokens,
+              cacheCreationTokens: current.cacheCreationTokens,
               alternateReplies: current.alternateReplies,
               selectedAlternative: current.selectedAlternative,
             );
@@ -1359,6 +1383,20 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     context.push('/memory');
   }
 
+  String _formatTokenCount(int? value) {
+    if (value == null || value < 0) return '—';
+    if (value >= 1000000) return '${(value / 1000000).toStringAsFixed(1)}M';
+    if (value >= 10000) return '${(value / 1000).toStringAsFixed(1)}k';
+    return value.toString();
+  }
+
+  String _cacheHitRateLabel(_ChatMessage message) {
+    final hits = message.cacheHitTokens;
+    final misses = message.cacheMissTokens;
+    if (hits == null || misses == null || hits + misses <= 0) return '—';
+    return '${(hits * 100 / (hits + misses)).toStringAsFixed(1)}%';
+  }
+
   int _estimatePromptTokens(List<Map<String, dynamic>> messages) {
     var characters = 0;
     for (final message in messages) {
@@ -1486,6 +1524,9 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
           isSystem: message.isSystem,
           inputTokens: message.inputTokens,
           outputTokens: message.outputTokens,
+          cacheHitTokens: message.cacheHitTokens,
+          cacheMissTokens: message.cacheMissTokens,
+          cacheCreationTokens: message.cacheCreationTokens,
           imagePath: message.imagePath,
           stickerUrl: message.stickerUrl,
           audioPath: message.audioPath,
@@ -2142,29 +2183,40 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
             if (!mine && !message.isTyping && !message.isSystem)
               Padding(
                 padding: const EdgeInsets.only(top: 3, left: 1),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  InkWell(
-                    borderRadius: BorderRadius.circular(12),
-                    onTap: () => _rerollReply(message),
-                    child: const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 5, vertical: 4),
-                      child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        Icon(Icons.refresh_rounded, size: 13, color: Color(0xFF888888)),
-                        SizedBox(width: 3),
-                        Text('Reroll', style: TextStyle(fontSize: 10, color: Color(0xFF888888))),
-                      ]),
-                    ),
-                  ),
-                  if (message.alternateReplies.isNotEmpty)
-                    InkWell(
-                      borderRadius: BorderRadius.circular(12),
-                      onTap: () => _showReplyVersions(message),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
-                        child: Text('版本 ${message.alternateReplies.length + 1}', style: const TextStyle(fontSize: 10, color: Color(0xFF888888))),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        '输入 ${_formatTokenCount(message.inputTokens)}  ·  输出 ${_formatTokenCount(message.outputTokens)}  ·  缓存 ${_cacheHitRateLabel(message)}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 9, color: Color(0xFF999999)),
                       ),
                     ),
-                ]),
+                    InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: () => _rerollReply(message),
+                      child: const Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 5, vertical: 4),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          Icon(Icons.refresh_rounded, size: 13, color: Color(0xFF888888)),
+                          SizedBox(width: 3),
+                          Text('Reroll', style: TextStyle(fontSize: 10, color: Color(0xFF888888))),
+                        ]),
+                      ),
+                    ),
+                    if (message.alternateReplies.isNotEmpty)
+                      InkWell(
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: () => _showReplyVersions(message),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
+                          child: Text('版本 ${message.alternateReplies.length + 1}', style: const TextStyle(fontSize: 10, color: Color(0xFF888888))),
+                        ),
+                      ),
+                  ],
+                ),
               ),
             if (prefs.showTime && !compact)
               Padding(
@@ -2223,6 +2275,8 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       _messages[index] = _ChatMessage(
         text: chosen, mine: current.mine, time: current.time, reasoning: current.reasoning,
         inputTokens: current.inputTokens, outputTokens: current.outputTokens,
+        cacheHitTokens: current.cacheHitTokens, cacheMissTokens: current.cacheMissTokens,
+        cacheCreationTokens: current.cacheCreationTokens,
         imagePath: current.imagePath, stickerUrl: current.stickerUrl, audioPath: current.audioPath, audioDurationMs: current.audioDurationMs, attachmentPath: current.attachmentPath,
         attachmentName: current.attachmentName, attachmentSize: current.attachmentSize,
         alternateReplies: nextVersions,
@@ -2321,6 +2375,9 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
             isSystem: message.isSystem,
             inputTokens: message.inputTokens,
             outputTokens: message.outputTokens,
+            cacheHitTokens: message.cacheHitTokens,
+            cacheMissTokens: message.cacheMissTokens,
+            cacheCreationTokens: message.cacheCreationTokens,
             imagePath: message.imagePath,
             stickerUrl: message.stickerUrl,
             audioPath: message.audioPath,

@@ -10,6 +10,9 @@ class ChatMessageRecord {
     this.isTyping = false,
     this.inputTokens,
     this.outputTokens,
+    this.cacheHitTokens,
+    this.cacheMissTokens,
+    this.cacheCreationTokens,
     this.imagePath,
     this.stickerUrl,
     this.audioPath,
@@ -32,6 +35,9 @@ class ChatMessageRecord {
   final bool isTyping;
   final int? inputTokens;
   final int? outputTokens;
+  final int? cacheHitTokens;
+  final int? cacheMissTokens;
+  final int? cacheCreationTokens;
   final String? imagePath;
   final String? stickerUrl;
   final String? audioPath;
@@ -53,6 +59,9 @@ class ChatMessageRecord {
     'isSystem': isSystem,
     'inputTokens': inputTokens,
     'outputTokens': outputTokens,
+    'cacheHitTokens': cacheHitTokens,
+    'cacheMissTokens': cacheMissTokens,
+    'cacheCreationTokens': cacheCreationTokens,
     'imagePath': imagePath,
     'stickerUrl': stickerUrl,
     'audioPath': audioPath,
@@ -76,6 +85,9 @@ class ChatMessageRecord {
         isSystem: json['isSystem'] as bool? ?? false,
         inputTokens: json['inputTokens'] as int?,
         outputTokens: json['outputTokens'] as int?,
+        cacheHitTokens: json['cacheHitTokens'] as int?,
+        cacheMissTokens: json['cacheMissTokens'] as int?,
+        cacheCreationTokens: json['cacheCreationTokens'] as int?,
         imagePath: json['imagePath'] as String?,
         stickerUrl: json['stickerUrl'] as String?,
         audioPath: json['audioPath'] as String?,
