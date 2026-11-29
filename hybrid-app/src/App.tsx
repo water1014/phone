@@ -12,6 +12,7 @@ import { ChatApiSettingsPage } from './pages/ChatApiSettingsPage';
 import { MemoryPage } from './pages/MemoryPage';
 import { ConversationArchivePage } from './pages/ConversationArchivePage';
 import { upsertChatWindow } from './pages/chatStore';
+import { loadChatMemories } from './pages/chatMemory';
 
 type Page = 'home' | 'chat' | 'chatArchive' | 'chatSettings' | 'chatBeauty' | 'chatApi' | 'diary' | 'settings' | 'memory' | 'more';
 type Message = { text: string; time: string };
@@ -57,7 +58,8 @@ function App() {
   const [since,setSince]=useState(read('xw_loveDate','2026-10-28'));
   const [messages]=useState<Message[]>(readHomeMessages);
   const [diary]=useState<Diary|null>(readLatestDiary);
-  const [memoryCount]=useState(Number(read('xw_home_memory_count','0')));
+  const memoryRecords=loadChatMemories();
+  const memoryCount=localStorage.getItem('xiaowo.chat.longTermMemories.v1')!==null?memoryRecords.filter(item=>!item.pending).length:Number(read('xw_home_memory_count','0'));
   const [diaryCount]=useState(Number(read('xw_home_diary_count','0')));
   const [photoCount]=useState(Number(read('xw_home_photo_count','0')));
   const [avatar]=useState(read('xw_ava_his',''));
