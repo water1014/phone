@@ -39,7 +39,7 @@ export function MemoryPage({onBack}:Props){
           {item.pending&&<button className="memory-approve" onClick={()=>approve(item)}><Check size={14}/>确认保存</button>}
           <button onClick={()=>toggleLock(item)}>{item.locked?<Lock size={14}/>:<LockOpen size={14}/>} {item.locked?'已锁定':'锁定'}</button>
           <button onClick={()=>edit(item)}>编辑</button>
-          <button className="memory-delete" onClick={()=>remove(item)}><Trash2 size={14}/>删除</button>
+          <button className="memory-delete" disabled={item.locked} onClick={()=>remove(item)}><Trash2 size={14}/>{item.locked?"解锁后删除":"删除"}</button>
         </div>
       </article>):<div className="memory-empty"><Bookmark size={23}/><b>这里还没有记忆</b><span>可以手动添加，聊天中提取的内容也会出现在这里等待确认。</span></div>}
     </div>
