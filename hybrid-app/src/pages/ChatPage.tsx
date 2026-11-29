@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 import './chat.css';
 
-type ChatMessage = { id: string; role: 'assistant' | 'user'; text: string; time: string; reasoning?: string; toolCalls?: {name:string;summary?:string;status?:string}[] };
+type ChatMessage = { id: string; role: 'assistant' | 'user'; text: string; time: string; reasoning?: string; toolCalls?: {name:string;summary?:string;status?:string}[]; replyLayoutOverride?:number; replyToText?:string };
 type Props = { onOpenDrawer: () => void; onOpenSettings: () => void };
 type ChatPrefs = {showAvatar:boolean;showName:boolean;showTime:boolean;compact:boolean;enterSend:boolean;showBubbles:boolean;showReasoning:boolean;replyLayout:number;fontSize:number;bubbleRadius:number;chatSpacing?:number;chatPageColor?:string;chatHeaderColor?:string;chatComposerColor?:string;chatInputColor?:string;chatBorderColor?:string;myBubbleColor?:string;partnerBubbleColor?:string;myTextColor?:string;partnerTextColor?:string;myBubbleOpacity?:number;partnerBubbleOpacity?:number;chatInputRadius?:number;customChatCss?:string;partnerName:string;quickReplies:string[]};
 const DEFAULT_PREFS:ChatPrefs={showAvatar:false,showName:true,showTime:true,compact:true,enterSend:true,showBubbles:true,showReasoning:true,replyLayout:0,fontSize:14,bubbleRadius:19,chatPageColor:'#FAFAFA',chatHeaderColor:'#FAFAFA',chatComposerColor:'#FAFAFA',chatInputColor:'#FFFFFF',chatBorderColor:'#E7E7E7',myBubbleColor:'#333333',partnerBubbleColor:'#F1F1F1',myTextColor:'#FFFFFF',partnerTextColor:'#222222',myBubbleOpacity:1,partnerBubbleOpacity:1,chatInputRadius:23,partnerName:'宋祁',quickReplies:['在吗','抱抱','晚安']};
@@ -42,6 +42,7 @@ export function ChatPage({ onOpenDrawer, onOpenSettings }: Props) {
   const [dateFilter, setDateFilter] = useState('');
   const [toast, setToast] = useState('');
   const [actionMessageId, setActionMessageId] = useState<string | null>(null);
+  const [replyingTo, setReplyingTo] = useState<ChatMessage | null>(null);
   const [expandedDetails, setExpandedDetails] = useState<Record<string, boolean>>({});
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -76,6 +77,7 @@ export function ChatPage({ onOpenDrawer, onOpenSettings }: Props) {
     setMessages(old => [...old, { id: String(Date.now()), role: 'user', text, time: new Date().toISOString() }]);
     setDraft('');
     setShowAttach(false);
+    setReplyingTo(null);
     notify('消息已保存在本机，AI 对话服务尚未接入。');
   }
   async function copyMessage(message: ChatMessage) {
@@ -96,6 +98,16 @@ export function ChatPage({ onOpenDrawer, onOpenSettings }: Props) {
     inputRef.current?.focus();
     setActionMessageId(null);
     notify('已放回输入框，修改后可以重新发送');
+  }
+  function quoteMessage(message: ChatMessage) {
+    setReplyingTo(message);
+    setActionMessageId(null);
+    inputRef.current?.focus();
+  }
+  function toggleMessageLayout(message: ChatMessage) {
+    setMessages(old=>old.map(item=>item.id===message.id?{...item,replyLayoutOverride:(item.replyLayoutOverride ?? prefs.replyLayout)===1?0:1}:item));
+    setActionMessageId(null);
+    notify((message.replyLayoutOverride ?? prefs.replyLayout)===1?'已切换为完整长段':'已切换为聊天分句');
   }
   function deleteMessage(message: ChatMessage) {
     setMessages(old => old.filter(item => item.id !== message.id));
@@ -145,16 +157,17 @@ export function ChatPage({ onOpenDrawer, onOpenSettings }: Props) {
                 {message.role==='assistant'&&prefs.showName&&<label className="chat-message-name">{prefs.partnerName||'宋祁'}</label>}
                 {prefs.showReasoning && message.reasoning?.trim() && <div className="chat-reasoning"><button onClick={()=>setExpandedDetails(old=>({...old,[message.id]:!old[message.id]}))}><span>{expandedDetails[message.id]?'收起思考过程':'查看思考过程'}</span><span>{expandedDetails[message.id]?'−':'+'}</span></button>{expandedDetails[message.id]&&<p>{message.reasoning}</p>}</div>}
                 {message.toolCalls?.length ? <div className="chat-tool-record"><button onClick={()=>setExpandedDetails(old=>({...old,[message.id+':tools']:!old[message.id+':tools']}))}><span>工具调用记录 · {message.toolCalls.length}</span><span>{expandedDetails[message.id+':tools']?'−':'+'}</span></button>{expandedDetails[message.id+':tools']&&message.toolCalls.map((tool,index)=><div className="chat-tool-item" key={index}><b>{tool.name}</b><span>{tool.summary || tool.status || '已记录'}</span></div>)}</div> : null}
-                {replySegments(message.text,message.role==='assistant'?prefs.replyLayout:0).map((part,index)=><p className="mes_text" key={index}>{part}</p>)}{prefs.showTime&&<time>{formatTime(message.time)}</time>}
+                {message.replyToText && <div className="chat-quoted-message">引用：{message.replyToText}</div>}{replySegments(message.text,message.role==='assistant'?(message.replyLayoutOverride ?? prefs.replyLayout):0).map((part,index)=><p className="mes_text" key={index}>{part}</p>)}{prefs.showTime&&<time>{formatTime(message.time)}</time>}
               </div>
               {message.role === 'user' && prefs.showAvatar && <div className="chat-message-avatar user-avatar">我</div>}
             </div>
-            {actionMessageId===message.id && <div className={'chat-message-actions '+(message.role==='user'?'mine-actions':'partner-actions')}><button onClick={()=>copyMessage(message)}>复制</button>{message.role==='user'&&<button onClick={()=>editMessage(message)}>编辑</button>}<button onClick={()=>deleteMessage(message)}>删除</button><button onClick={()=>setActionMessageId(null)}>关闭</button></div>}
+            {actionMessageId===message.id && <div className={'chat-message-actions '+(message.role==='user'?'mine-actions':'partner-actions')}><button onClick={()=>quoteMessage(message)}>引用</button>{message.role==='assistant'&&<button onClick={()=>toggleMessageLayout(message)}>{(message.replyLayoutOverride ?? prefs.replyLayout)===1?'长段':'分句'}</button>}<button onClick={()=>copyMessage(message)}>复制</button>{message.role==='user'&&<button onClick={()=>editMessage(message)}>编辑</button>}<button onClick={()=>deleteMessage(message)}>删除</button><button onClick={()=>setActionMessageId(null)}>关闭</button></div>}
           </div>;
         })}
       </div>}
     </div>
     <footer className="chat-composer">
+      {replyingTo && <div className="chat-replying-preview"><span><b>回复 {replyingTo.role==='assistant'?(prefs.partnerName||'宋祁'):'我'}</b><small>{replyingTo.text.slice(0,90)}</small></span><button onClick={()=>setReplyingTo(null)} aria-label="取消引用"><X size={16}/></button></div>}
       <div className="chat-quick-replies">{(prefs.quickReplies.length?prefs.quickReplies:[]).map(item => <button key={item} onClick={() => quickReply(item)}>{item}</button>)}</div>
       <div className="chat-input-shell">
         <div className="chat-attach-wrap">
