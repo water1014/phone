@@ -20,7 +20,7 @@ export function MemoryPage({onBack}:Props){
     return categoryMatch&&queryMatch;
   }),[records,category,query]);
   function edit(item:ChatMemoryRecord){setEditing(item);setDraft(item.content)}
-  function saveEdit(){if(!editing)return;updateChatMemory(editing.id,{content:draft});setEditing(null);refresh()}
+  function saveEdit(){if(!editing||!draft.trim())return;updateChatMemory(editing.id,{content:draft});setEditing(null);refresh()}
   function add(){if(!draft.trim())return;createChatMemory(draft,newCategory);setDraft('');setAdding(false);refresh()}
   function remove(item:ChatMemoryRecord){if(!window.confirm('确定删除这条独立记忆吗？原始聊天记录不会删除。'))return;deleteChatMemory(item.id);refresh()}
   function approve(item:ChatMemoryRecord){updateChatMemory(item.id,{pending:false});refresh()}
