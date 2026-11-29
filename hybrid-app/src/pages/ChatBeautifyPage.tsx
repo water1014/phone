@@ -74,7 +74,7 @@ export function ChatBeautifyPage({ onBack }: Props) {
       const sheet = new CSSStyleSheet();
       sheet.replaceSync(text);
       setCss(text);
-      update({ customChatCss: text, chatThemeName: file.name.replace(/\\.css$/i, '') }, 'CSS 已导入并保存，返回聊天即可查看效果');
+      update({ customChatCss: text, chatThemeName: file.name.replace(/\.css$/i, '') }, 'CSS 已导入并保存，返回聊天即可查看效果');
     } catch (error) {
       setNotice('导入失败：' + (error instanceof Error ? error.message : 'CSS 格式有误'));
     } finally { setBusy(false); if (fileRef.current) fileRef.current.value = ''; }
