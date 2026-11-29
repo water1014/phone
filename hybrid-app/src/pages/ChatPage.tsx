@@ -7,6 +7,9 @@ import './chat.css';
 
 type ChatMessage = { id: string; role: 'assistant' | 'user'; text: string; time: string };
 type Props = { onOpenDrawer: () => void; onOpenSettings: () => void };
+type ChatPrefs = {showAvatar:boolean;showName:boolean;showTime:boolean;compact:boolean;enterSend:boolean;showBubbles:boolean;fontSize:number;bubbleRadius:number;quickReplies:string[]};
+const DEFAULT_PREFS:ChatPrefs={showAvatar:false,showName:true,showTime:true,compact:true,enterSend:true,showBubbles:true,fontSize:14,bubbleRadius:19,quickReplies:['在吗','抱抱','晚安']};
+function loadPrefs():ChatPrefs{try{return {...DEFAULT_PREFS,...JSON.parse(localStorage.getItem('xiaowo.chat.preferences.v1')||'{}')};}catch{return DEFAULT_PREFS;}}
 const STORAGE_KEY = 'xiaowo.hybrid.chat.messages.v2';
 
 function loadMessages(): ChatMessage[] {
@@ -18,6 +21,7 @@ function loadMessages(): ChatMessage[] {
 
 export function ChatPage({ onOpenDrawer, onOpenSettings }: Props) {
   const [messages, setMessages] = useState<ChatMessage[]>(loadMessages);
+  const [prefs,setPrefs]=useState<ChatPrefs>(loadPrefs);
   const [draft, setDraft] = useState('');
   const [searching, setSearching] = useState(false);
   const [query, setQuery] = useState('');
@@ -29,6 +33,7 @@ export function ChatPage({ onOpenDrawer, onOpenSettings }: Props) {
   const listRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => { localStorage.setItem(STORAGE_KEY, JSON.stringify(messages)); }, [messages]);
+  useEffect(()=>{const update=(event:Event)=>setPrefs((event as CustomEvent<ChatPrefs>).detail||loadPrefs());window.addEventListener('xiaowo:chat-preferences',update);return()=>window.removeEventListener('xiaowo:chat-preferences',update);},[]);
   useEffect(() => { listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: 'smooth' }); }, [messages.length]);
 
   const visible = useMemo(() => messages.filter(message => {
@@ -86,18 +91,18 @@ export function ChatPage({ onOpenDrawer, onOpenSettings }: Props) {
           return <div className="chat-message-group" key={message.id}>
             {dayChanged && <div className="chat-time-divider">{new Date(message.time).toLocaleDateString('zh-CN', { month: 'long', day: 'numeric' })}</div>}
             <div className={'chat-message-row ' + (message.role === 'user' ? 'mine' : 'partner')}>
-              {message.role === 'assistant' && <div className="chat-message-avatar">祁</div>}
-              <div className={'chat-bubble ' + (message.role === 'user' ? 'mine-bubble' : 'partner-bubble')}>
-                <p>{message.text}</p><time>{formatTime(message.time)}</time>
+              {message.role === 'assistant' && prefs.showAvatar && <div className="chat-message-avatar">祁</div>}
+              <div className={'chat-bubble ' + (message.role === 'user' ? 'mine-bubble' : 'partner-bubble') + (!prefs.showBubbles?' no-bubble':'')} style={{fontSize:prefs.fontSize,borderRadius:prefs.bubbleRadius}}>
+                {message.role==='assistant'&&prefs.showName&&<label className="chat-message-name">{prefs.partnerName||'宋祁'}</label>}<p>{message.text}</p>{prefs.showTime&&<time>{formatTime(message.time)}</time>}
               </div>
-              {message.role === 'user' && <div className="chat-message-avatar user-avatar">我</div>}
+              {message.role === 'user' && prefs.showAvatar && <div className="chat-message-avatar user-avatar">我</div>}
             </div>
           </div>;
         })}
       </div>}
     </div>
     <footer className="chat-composer">
-      <div className="chat-quick-replies">{['在吗', '抱抱', '晚安'].map(item => <button key={item} onClick={() => quickReply(item)}>{item}</button>)}</div>
+      <div className="chat-quick-replies">{(prefs.quickReplies.length?prefs.quickReplies:[]).map(item => <button key={item} onClick={() => quickReply(item)}>{item}</button>)}</div>
       <div className="chat-input-shell">
         <div className="chat-attach-wrap">
           <button className="chat-add-button" aria-label="更多功能" onClick={() => setShowAttach(v => !v)}><Plus size={23}/></button>
@@ -107,7 +112,7 @@ export function ChatPage({ onOpenDrawer, onOpenSettings }: Props) {
             <button onClick={() => notify('表情包面板正在迁移。')}><Smile size={18}/>表情</button>
           </div>}
         </div>
-        <textarea ref={inputRef} rows={1} value={draft} placeholder="说点什么吧…" onChange={e => setDraft(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }}/>
+        <textarea ref={inputRef} rows={1} value={draft} placeholder="说点什么吧…" onChange={e => setDraft(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && prefs.enterSend) { e.preventDefault(); send(); } }}/>
         <button className="chat-emoji-button" aria-label="表情" onClick={() => notify('表情面板正在迁移。')}><Smile size={21}/></button>
         <button className="chat-send-button" aria-label="发送" onClick={send}><ArrowUp size={21}/></button>
       </div>
