@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { ChatPage } from './pages/ChatPage';
+import { ChatSettingsPage } from './pages/ChatSettingsPage';
 
 type Page = 'home' | 'chat' | 'chatSettings' | 'diary' | 'settings' | 'memory' | 'more';
 type Message = { text: string; time: string };
@@ -85,7 +86,7 @@ function App() {
   const dateText=now.toLocaleDateString('zh-CN',{year:'numeric',month:'long',day:'numeric'});
   const weekday=['星期日','星期一','星期二','星期三','星期四','星期五','星期六'][now.getDay()];
   return <div className="app-shell">
-    {page==='chat' ? <ChatPage onOpenDrawer={()=>setDrawer(true)} onOpenSettings={()=>setPage('chatSettings')}/> : <main className="page-scroll">
+    {page==='chatSettings' ? <ChatSettingsPage onBack={()=>setPage('chat')} onOpenBeautify={()=>toastMsg('美化工作台正在独立重建，下一步接入')} onOpenContacts={()=>toastMsg('联系人页面正在按 Flutter 原版迁移')}/> : page==='chat' ? <ChatPage onOpenDrawer={()=>setDrawer(true)} onOpenSettings={()=>setPage('chatSettings')}/> : <main className="page-scroll">
       <div className="page-inner">
         <header className="home-topbar">
           <button className="square-button" aria-label="打开侧栏" onClick={()=>setDrawer(true)}><Menu size={19}/></button>
