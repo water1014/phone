@@ -60,3 +60,17 @@ export function searchChatMemories(query:string,limit=4):ChatMemoryRecord[]{
     return {item,score};
   }).filter(x=>x.score>0).sort((a,b)=>b.score-a.score).slice(0,limit).map(x=>x.item);
 }
+
+export function saveChatMemories(records:ChatMemoryRecord[]):void{save(records)}
+export function approveChatMemory(id:string):void{save(loadChatMemories().map(item=>item.id===id?{...item,pending:false}:item))}
+export function updateChatMemory(id:string,patch:Partial<Pick<ChatMemoryRecord,'content'|'category'|'locked'|'pending'>>):void{
+  save(loadChatMemories().map(item=>item.id===id?{...item,...patch,content:patch.content?.trim()??item.content}:item).filter(item=>item.content.length>0));
+}
+export function deleteChatMemory(id:string):void{save(loadChatMemories().filter(item=>item.id!==id))}
+export function createChatMemory(content:string,category='重要记忆'):void{
+  const value=content.trim();if(!value)return;
+  const now=new Date().toISOString();
+  const records=loadChatMemories();
+  records.unshift({id:'manual-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),content:value,category,sourceConversationId:'manual',sourceCreatedAt:now,sourceText:value,createdAt:now,locked:false,origin:'manual',pending:false});
+  save(records);
+}
