@@ -33,7 +33,7 @@ class _CalendarSchedulePageState extends State<CalendarSchedulePage> {
     final now = DateTime.now();
     _month = DateTime(now.year, now.month);
     _selectedDay = DateTime(now.year, now.month, now.day);
-    _scheduleMode = widget.initialSchedule;
+    _scheduleMode = false;
     _loadEvents();
   }
 
@@ -164,7 +164,7 @@ class _CalendarSchedulePageState extends State<CalendarSchedulePage> {
     final today = DateTime.now();
     return Scaffold(
       backgroundColor: Colors.white,
-      drawer: AppSideDrawer(active: widget.initialSchedule ? 'schedule' : 'calendar'),
+      drawer: const AppSideDrawer(active: 'calendar'),
       appBar: AppBar(
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.transparent,
@@ -175,7 +175,7 @@ class _CalendarSchedulePageState extends State<CalendarSchedulePage> {
             onPressed: () => Scaffold.of(context).openDrawer(),
           ),
         ),
-        title: const Text('日历与安排', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+        title: const Text('日程', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
         centerTitle: true,
         actions: [
           IconButton(
