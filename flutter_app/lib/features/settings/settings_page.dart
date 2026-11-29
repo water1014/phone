@@ -32,6 +32,7 @@ class _SettingsPageState extends State<SettingsPage> {
   bool _savingProfile = false;
   bool _savingPrompt = false;
   bool _loadingStorage = false;
+  int _selectedTab = 0;
   String _apiProvider = '尚未读取';
   String _apiModel = '';
   String _apiUrl = '';
@@ -184,23 +185,20 @@ class _SettingsPageState extends State<SettingsPage> {
       title: const Text('设置', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: _ink)),
     ),
     body: _loading
-      ? const Center(child: CircularProgressIndicator(strokeWidth: 2))
-      : ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 34),
-          children: [
-            _profileHeader(),
-            _sectionLabel('个性化'),
-            _appearanceTab(),
-            _sectionLabel('关系档案'),
-            _profileTab(),
-            _sectionLabel('AI 与工具'),
-            _connectionTab(),
-            _sectionLabel('提示词与世界观'),
-            _promptsTab(),
-            _sectionLabel('数据与隐私'),
-            _dataTab(),
-          ],
-        ),
+        ? const Center(child: CircularProgressIndicator(strokeWidth: 2))
+        : Column(children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+              child: _profileHeader(),
+            ),
+            _sectionTabs(),
+            Expanded(
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 180),
+                child: _selectedTabContent(),
+              ),
+            ),
+          ]),
   );
 
   Widget _profileHeader() => Container(
@@ -229,15 +227,67 @@ class _SettingsPageState extends State<SettingsPage> {
     ]),
   );
 
-  Widget _sectionLabel(String label) => Padding(
-    padding: const EdgeInsets.fromLTRB(3, 2, 3, 8),
-    child: Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _muted)),
+  Widget _sectionTabs() => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+    child: Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: _line),
+      ),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(children: [
+          _tabItem('外观', 0, Icons.palette_outlined),
+          _tabItem('档案', 1, Icons.person_outline_rounded),
+          _tabItem('AI连接', 2, Icons.hub_outlined),
+          _tabItem('提示词', 3, Icons.edit_note_rounded),
+          _tabItem('数据', 4, Icons.storage_outlined),
+        ]),
+      ),
+    ),
   );
 
+  Widget _tabItem(String label, int index, IconData icon) {
+    final selected = _selectedTab == index;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 2),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: () => setState(() => _selectedTab = index),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          width: 66,
+          padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 5),
+          decoration: BoxDecoration(
+            color: selected ? _ink : Colors.transparent,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Icon(icon, size: 16, color: selected ? Colors.white : _muted),
+            const SizedBox(height: 4),
+            Text(label, maxLines: 1, style: TextStyle(
+              fontSize: 10,
+              fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+              color: selected ? Colors.white : _muted,
+            )),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _selectedTabContent() => switch (_selectedTab) {
+    0 => _appearanceTab(),
+    1 => _profileTab(),
+    2 => _connectionTab(),
+    3 => _promptsTab(),
+    _ => _dataTab(),
+  };
+
   Widget _pageList(List<Widget> children) => ListView(
-    shrinkWrap: true,
-    physics: const NeverScrollableScrollPhysics(),
-    padding: EdgeInsets.zero,
+    padding: const EdgeInsets.fromLTRB(16, 10, 16, 30),
     children: children,
   );
 
