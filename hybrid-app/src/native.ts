@@ -67,7 +67,8 @@ export async function nativeChatRequest(
     } finally {
       signal.removeEventListener('abort',abort);
     }
-  } catch {
+  } catch (error) {
+    if(signal.aborted)throw error;
     return null;
   } finally {
     if(listener)await listener.remove().catch(()=>{});
