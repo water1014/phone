@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  Activity, ArrowLeft, BookOpen, Bookmark, CalendarDays, Camera, ChevronRight,
+  Activity, ArrowLeft, BookOpen, Bookmark, CalendarDays, Camera, ChevronRight, Home,
   FileText, Gamepad2, Heart, Image, Menu, MessageCircle, Music2, Package,
-  Palette, Puzzle, Settings2, Smile, Sparkles, Users, Wallet, WandSparkles, X
+  Palette, Puzzle, Settings2, SlidersHorizontal, Smile, Sparkles, UserRound, Users, Wallet, WandSparkles, X
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
@@ -54,19 +54,26 @@ function App() {
   const [photoCount]=useState(Number(read('xw_home_photo_count','0')));
   const [avatar]=useState(read('xw_ava_his',''));
   const [toast,setToast]=useState('');
+  const [editKind,setEditKind]=useState<'bio'|'quote'|'since'|null>(null);
+  const [editDraft,setEditDraft]=useState('');
   useEffect(()=>{const timer=window.setInterval(()=>setNow(new Date()),20000);return()=>window.clearInterval(timer);},[]);
   const days=useMemo(()=>{const d=new Date(since+'T00:00:00');return Number.isNaN(d.getTime())?'—':Math.max(0,Math.floor((new Date().setHours(0,0,0,0)-d.getTime())/86400000));},[since,now]);
   const title=({home:'小窝',chat:'聊天',diary:'日记',settings:'设置',memory:'记忆',more:'全部功能'} as Record<Page,string>)[page];
   function toastMsg(s:string){setToast(s);window.setTimeout(()=>setToast(''),2100);}
   function edit(kind:'bio'|'quote'|'since'){
-    const current=kind==='bio'?bio:kind==='quote'?quote:since;
-    const label=kind==='bio'?'写一句介绍':kind==='quote'?'留下一句话':'相伴起算日';
-    const value=window.prompt(label,current);
-    if(value===null)return;
-    if(kind==='since'&&value&&Number.isNaN(Date.parse(value))){toastMsg('日期请使用 YYYY-MM-DD 格式');return;}
-    const key=kind==='bio'?'xw_bio':kind==='quote'?'xw_quote':'xw_loveDate';
-    localStorage.setItem(key,value);
-    if(kind==='bio')setBio(value);else if(kind==='quote')setQuote(value);else setSince(value||'2026-10-28');
+    setEditKind(kind);
+    setEditDraft(kind==='bio'?bio:kind==='quote'?quote:since);
+  }
+  function saveEdit(){
+    if(!editKind)return;
+    const value=editDraft.trim();
+    if(editKind==='since'&&value&&Number.isNaN(Date.parse(value))){toastMsg('日期请使用 YYYY-MM-DD 格式');return;}
+    const key=editKind==='bio'?'xw_bio':editKind==='quote'?'xw_quote':'xw_loveDate';
+    if(value)localStorage.setItem(key,value);else localStorage.removeItem(key);
+    if(editKind==='bio')setBio(value);
+    else if(editKind==='quote')setQuote(value);
+    else setSince(value||'2026-10-28');
+    setEditKind(null);
   }
   function navigate(id:string){
     setDrawer(false);
@@ -85,7 +92,7 @@ function App() {
         </header>
         {page==='home'&&<div className="home-dashboard">
           <HomeCard className="profile-card">
-            <div className="profile-avatar">{avatar?<img src={avatar} alt="宋祁头像"/>:<span>祁</span>}</div>
+            <div className="profile-avatar">{avatar?<img src={avatar} alt="宋祁头像"/>:<UserRound size={22}/ >}</div>
             <div className="profile-info">
               <div className="profile-name">宋祁 &amp; 我 <span className="verified">✓</span></div>
               <div className="profile-handle">@xiaowo</div>
@@ -110,16 +117,18 @@ function App() {
       </div>
     </main>
     {page==='home'&&<nav className="home-dock">
-      <button className="active" onClick={()=>navigate('home')}><span>⌂</span>首页</button>
+      <button className="active" onClick={()=>navigate('home')}><Home size={21}/>首页</button>
       <button onClick={()=>navigate('chat')}><MessageCircle size={19}/>聊天</button>
       <button onClick={()=>navigate('diary')}><BookOpen size={19}/>日记</button>
-      <button onClick={()=>navigate('settings')}><Settings2 size={19}/>设置</button>
+      <button onClick={()=>navigate('settings')}><SlidersHorizontal size={19}/>设置</button>
     </nav>}
     {drawer&&<div className="drawer-scrim" onClick={()=>setDrawer(false)}><aside className="side-drawer" onClick={e=>e.stopPropagation()}>
       <div className="drawer-head"><div className="drawer-mark">祁</div><div><b>小窝</b><span>和宋祁一起生活的地方</span></div><button onClick={()=>setDrawer(false)}><X size={19}/></button></div>
       <button className="drawer-home" onClick={()=>navigate('home')}>⌂　回到首页 <ChevronRight size={15}/></button>
-      <div className="drawer-list">{groups.map(group=><section key={group.title}><h3>{group.title}</h3>{group.items.map(item=><button key={item.id} onClick={()=>navigate(item.id)} className={page===item.id?'selected':''}><item.icon size={18}/><span>{item.title}</span><ChevronRight size={14}/></button>)}</section>)}</div>
+      <div className="drawer-list">{groups.map(group=><section key={group.title}><h3>{group.title}</h3>{group.items.map(item=><button key={item.id} onClick={()=>navigate(item.id)} className={page===item.id?'selected':''}><item.icon size={18}/><span>{item.title}</span>{page===item.id?<i className="drawer-selected-dot"/>:<i className="drawer-trailing-space"/>}</button>)}</section>)}</div>
+      <footer className="drawer-footer"><span className="drawer-footer-cloud">⌁</span><span>小窝 · Hybrid</span><span className="drawer-footer-right">侧边导航</span></footer>
     </aside></div>}
+    {editKind&&<div className="dialog-scrim" onClick={()=>setEditKind(null)}><section className="edit-dialog" onClick={e=>e.stopPropagation()}><h2>{editKind==='bio'?'写一句介绍':editKind==='quote'?'留下一句话':'相伴起算日'}</h2>{editKind==='quote'?<textarea autoFocus rows={3} value={editDraft} placeholder="写一点想留下的内容" onChange={e=>setEditDraft(e.target.value)}/>:<input autoFocus value={editDraft} placeholder={editKind==='since'?'2026-10-28':'写一点想留下的内容'} onChange={e=>setEditDraft(e.target.value)}/>}<div className="dialog-actions"><button onClick={()=>setEditKind(null)}>取消</button><button className="save-action" onClick={saveEdit}>保存</button></div></section></div>}
     {toast&&<div className="toast-message">{toast}</div>}
   </div>;
 }
