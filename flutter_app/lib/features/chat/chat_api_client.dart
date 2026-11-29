@@ -169,11 +169,18 @@ class ChatApiClient {
 
   int? _usageValue(Map? usage, List<String> keys) {
     if (usage == null) return null;
+    int? zeroValue;
     for (final key in keys) {
-      final value = usage[key];
-      if (value is num) return value.toInt();
+      final raw = usage[key];
+      final value = raw is num ? raw.toInt() : int.tryParse(raw?.toString() ?? '');
+      if (value == null) continue;
+      // Some gateways emit a zero-valued compatibility field alongside the
+      // provider's real cache counter. Prefer an actual positive counter, but
+      // preserve zero when it is the only value the API reported.
+      if (value > 0) return value;
+      zeroValue ??= value;
     }
-    return null;
+    return zeroValue;
   }
 
   int? _cacheHitTokens(Map? usage) {
@@ -184,7 +191,7 @@ class ChatApiClient {
       'cache_read_input_tokens',
       'cache_read_tokens',
       'cached_input_tokens',
-      'cached_prompt_tokens',
+      'cached_prompt_tokens',\n      'cache_read',\n      'cache_read_tokens_total',
     ]);
     if (direct != null) return direct;
 
