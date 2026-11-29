@@ -91,11 +91,10 @@ class _CalendarSchedulePageState extends State<CalendarSchedulePage> {
       a.year == b.year && a.month == b.month && a.day == b.day;
 
   String _dateLabel(DateTime date) =>
-      date.year.toString() + '年' + date.month.toString().padLeft(2, '0') +
-      '月' + date.day.toString().padLeft(2, '0') + '日';
+      '${date.year}年${date.month.toString().padLeft(2, '0')}月${date.day.toString().padLeft(2, '0')}日';
 
   String _monthLabel(DateTime date) =>
-      date.year.toString() + '年' + date.month.toString() + '月';
+      '${date.year}年${date.month}月';
 
   void _changeMonth(int offset) {
     setState(() {
@@ -134,7 +133,7 @@ class _CalendarSchedulePageState extends State<CalendarSchedulePage> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('删除这条安排？'),
-        content: Text('“' + event.title + '”将从日历中移除。'),
+        content: Text('“${event.title}”将从日历中移除。'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -233,7 +232,7 @@ class _CalendarSchedulePageState extends State<CalendarSchedulePage> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(_monthLabel(_month), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600, color: _ink)),
               const SizedBox(height: 3),
-              Text(_events.where((e) => e.date.year == _month.year && e.date.month == _month.month).length.toString() + ' 条记录', style: const TextStyle(fontSize: 11, color: _muted)),
+              Text('${_events.where((e) => e.date.year == _month.year && e.date.month == _month.month).length} 条记录', style: const TextStyle(fontSize: 11, color: _muted)),
             ]),
           ),
           IconButton(onPressed: () => _changeMonth(-1), icon: const Icon(Icons.chevron_left_rounded)),
@@ -338,7 +337,7 @@ class _CalendarSchedulePageState extends State<CalendarSchedulePage> {
       children: [
         const Text('接下来', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600, color: _ink)),
         const SizedBox(height: 4),
-        Text(events.length.toString() + ' 条待查看的安排', style: const TextStyle(fontSize: 11, color: _muted)),
+        Text('${events.length} 条待查看的安排', style: const TextStyle(fontSize: 11, color: _muted)),
         const SizedBox(height: 18),
         if (events.isEmpty)
           const _EmptyState(title: '暂时没有未来安排', subtitle: '点击右下角，把计划和重要日子记下来')
@@ -520,7 +519,7 @@ class _EventEditorState extends State<_EventEditor> {
       initialTime: _time.isEmpty ? TimeOfDay.now() : TimeOfDay(hour: int.tryParse(initial[0]) ?? 9, minute: int.tryParse(initial.length > 1 ? initial[1] : '0') ?? 0),
     );
     if (picked != null) {
-      setState(() => _time = picked.hour.toString().padLeft(2, '0') + ':' + picked.minute.toString().padLeft(2, '0'));
+      setState(() => _time = '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}');
     }
   }
 
@@ -574,7 +573,7 @@ class _EventEditorState extends State<_EventEditor> {
               Expanded(child: OutlinedButton.icon(
                 onPressed: _pickDate,
                 icon: const Icon(Icons.calendar_today_outlined, size: 16),
-                label: Text(_date.year.toString() + '/' + _date.month.toString().padLeft(2, '0') + '/' + _date.day.toString().padLeft(2, '0')),
+                label: Text('${_date.year}/${_date.month.toString().padLeft(2, '0')}/${_date.day.toString().padLeft(2, '0')}'),
               )),
               const SizedBox(width: 9),
               Expanded(child: OutlinedButton.icon(
