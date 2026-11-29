@@ -806,20 +806,39 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
         return '[原始聊天记录｜${item.conversationTitle}｜$timestamp｜${item.mine ? '用户' : '宋祁'}]\n${item.text}';
       }).join('\n\n');
 
-      final requestMessages = <Map<String, dynamic>>[
+      // Keep stable persona instructions at the beginning of every request.
+      // Query-specific retrieval belongs inside the newest user turn; putting it
+      // before the transcript changes the prompt prefix on every turn and harms
+      // provider-side prefix/KV cache reuse.
+      final dynamicContext = <String>[
         if ((worldbookContexts['before'] ?? '').isNotEmpty)
-          {'role': 'system', 'content': '以下世界书设定应放在角色设定之前理解：\n${worldbookContexts['before'] ?? ''}'},
+          '[世界书前置设定]\n${worldbookContexts['before'] ?? ''}',
+        if (memoryContext.isNotEmpty)
+          '[独立长期记忆]\n以下记忆仅作辅助背景，不得覆盖用户当前表达；必要时可结合来源原文理解：\n$memoryContext',
+        if (originalHistoryContext.isNotEmpty)
+          '[相关原始聊天记录]\n以下内容来自本地完整聊天档案，保持原文，不是摘要：\n$originalHistoryContext',
+        if (pendingMemorySuggestion != null)
+          '[待确认记忆]\n用户刚刚表达了一条可能值得长期记住的信息，尚未正式收录。候选内容：${pendingMemorySuggestion.content}。请结合当前对话自然询问是否希望保存，不要声称已经正式记住。',
+        if ((worldbookContexts['after'] ?? '').isNotEmpty)
+          '[本轮世界书补充设定]\n${worldbookContexts['after'] ?? ''}',
+      ];
+      if (dynamicContext.isNotEmpty) {
+        final latestUserIndex = history.lastIndexWhere((message) => message['role'] == 'user');
+        if (latestUserIndex >= 0) {
+          final latest = history[latestUserIndex];
+          final supplement = '\n\n[本轮检索到的补充背景，仅供理解当前问题]\n${dynamicContext.join('\n\n')}';
+          final content = latest['content'];
+          if (content is String) {
+            latest['content'] = '$content$supplement';
+          } else if (content is List) {
+            content.add({'type': 'text', 'text': supplement});
+          }
+        }
+      }
+      final requestMessages = <Map<String, dynamic>>[
         ...activePrompts.map((prompt) => {'role': 'system', 'content': prompt.content.trim()}),
         if (contactPersonaContext.isNotEmpty)
           {'role': 'system', 'content': '当前聊天联系人的资料与角色设定：\n$contactPersonaContext'},
-        if (memoryContext.isNotEmpty)
-          {'role': 'system', 'content': '以下是从独立长期记忆库中检索到的记忆。它们是辅助背景，不得覆盖用户当前表达；必要时可结合来源原文理解：\n$memoryContext'},
-        if (originalHistoryContext.isNotEmpty)
-          {'role': 'system', 'content': '以下是从本地完整聊天档案中按当前话题检索到的原始消息。内容保持原文，不是摘要；请将其作为真实历史参考：\n$originalHistoryContext'},
-        if (pendingMemorySuggestion != null)
-          {'role': 'system', 'content': '用户刚刚表达了一条可能值得长期记住的信息，已放入独立记忆库的“待确认”队列，尚未正式收录。候选内容：${pendingMemorySuggestion.content}。请结合当前对话自然地询问用户是否希望将它作为长期记忆保存，不要重复追问，不要声称已经正式记住；用户确认后由应用收录。'},
-        if ((worldbookContexts['after'] ?? '').isNotEmpty)
-          {'role': 'system', 'content': '以下是本轮匹配到的世界书设定。请将其作为背景资料使用，不要逐字复述，也不要覆盖更高优先级的系统规则：\n${worldbookContexts['after'] ?? ''}'},
         ...history,
       ];
 
@@ -1952,10 +1971,10 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                 padding: const EdgeInsets.only(left: 2, bottom: 3),
                 child: Text(partnerLabel, style: const TextStyle(fontSize: 11, color: Color(0xFF777777), fontWeight: FontWeight.w500)),
               ),
-            if (!mine && prefs.showReasoning && message.isTyping && (message.reasoning ?? '').trim().isEmpty)
+            if (!mine && message.isTyping && (message.reasoning ?? '').trim().isEmpty)
               const Padding(
                 padding: EdgeInsets.only(left: 2, bottom: 5),
-                child: Text('正在思考…', style: TextStyle(fontSize: 10, color: Color(0xFF888888))),
+                child: Text('Thinking…', style: TextStyle(fontSize: 10, color: Color(0xFF888888), letterSpacing: .3)),
               ),
             if (!mine && prefs.showReasoning && (message.reasoning ?? '').trim().isNotEmpty)
               Padding(
@@ -1976,12 +1995,12 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                     iconColor: const Color(0xFF888888),
                     collapsedIconColor: const Color(0xFFAAAAAA),
                     trailing: const Icon(Icons.keyboard_arrow_down_rounded, size: 15),
-                    title: const Row(
+                    title: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.psychology_outlined, size: 13, color: Color(0xFF888888)),
-                        SizedBox(width: 5),
-                        Text('已思考 · 查看过程', style: TextStyle(fontSize: 10, color: Color(0xFF888888), fontWeight: FontWeight.w400)),
+                        const Icon(Icons.psychology_outlined, size: 13, color: Color(0xFF888888)),
+                        const SizedBox(width: 5),
+                        Text(message.isTyping ? 'Thinking…' : 'Thinking · 查看过程', style: const TextStyle(fontSize: 10, color: Color(0xFF888888), fontWeight: FontWeight.w400)),
                       ],
                     ),
                     children: [
