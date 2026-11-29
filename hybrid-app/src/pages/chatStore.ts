@@ -132,8 +132,10 @@ export async function writeFlutterConversationBackup(preferences:Record<string,s
       messagesByConversation[conversation.id]=decodeFlutterMessageList(preferences[`chat.messages.v2.${conversation.id}`],conversation.id);
     }
     if(!index.length){
-      messagesByConversation.conversation_legacy=decodeFlutterMessageList(preferences['chat.messages.v1'],'legacy');
-      index.push({id:'conversation_legacy',title:'旧聊天记录',createdAt:'',updatedAt:'',contactId:''});
+      const fallbackId=activeId||'conversation_legacy';
+      const fallbackRaw=activeId?preferences[`chat.messages.v2.${activeId}`]:preferences['chat.messages.v1'];
+      messagesByConversation[fallbackId]=decodeFlutterMessageList(fallbackRaw,'legacy');
+      index.push({id:fallbackId,title:'旧聊天记录',createdAt:'',updatedAt:'',contactId:''});
     }
     const db=await openDb();
     await new Promise<void>((resolve,reject)=>{
