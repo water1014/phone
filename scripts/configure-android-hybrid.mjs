@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 
-const root = new URL('../android/', import.meta.url);
+const root = new URL('../hybrid-app/android/', import.meta.url);
 const packagePath = 'com/water1014/xiaowo';
 const javaRoot = new URL(`app/src/main/java/${packagePath}/`, root);
 const mainActivity = new URL('MainActivity.kt', javaRoot);
