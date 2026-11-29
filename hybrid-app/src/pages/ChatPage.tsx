@@ -9,10 +9,20 @@ import './chat.css';
 
 type ChatMessage = { id: string; role: 'assistant' | 'user'; text: string; time: string; reasoning?: string; toolCalls?: {name:string;summary?:string;status?:string}[] };
 type Props = { onOpenDrawer: () => void; onOpenSettings: () => void };
-type ChatPrefs = {showAvatar:boolean;showName:boolean;showTime:boolean;compact:boolean;enterSend:boolean;showBubbles:boolean;fontSize:number;bubbleRadius:number;chatSpacing?:number;chatPageColor?:string;chatHeaderColor?:string;chatComposerColor?:string;chatInputColor?:string;chatBorderColor?:string;myBubbleColor?:string;partnerBubbleColor?:string;myTextColor?:string;partnerTextColor?:string;myBubbleOpacity?:number;partnerBubbleOpacity?:number;chatInputRadius?:number;customChatCss?:string;partnerName:string;quickReplies:string[]};
-const DEFAULT_PREFS:ChatPrefs={showAvatar:false,showName:true,showTime:true,compact:true,enterSend:true,showBubbles:true,fontSize:14,bubbleRadius:19,chatPageColor:'#FAFAFA',chatHeaderColor:'#FAFAFA',chatComposerColor:'#FAFAFA',chatInputColor:'#FFFFFF',chatBorderColor:'#E7E7E7',myBubbleColor:'#333333',partnerBubbleColor:'#F1F1F1',myTextColor:'#FFFFFF',partnerTextColor:'#222222',myBubbleOpacity:1,partnerBubbleOpacity:1,chatInputRadius:23,partnerName:'宋祁',quickReplies:['在吗','抱抱','晚安']};
+type ChatPrefs = {showAvatar:boolean;showName:boolean;showTime:boolean;compact:boolean;enterSend:boolean;showBubbles:boolean;showReasoning:boolean;replyLayout:number;fontSize:number;bubbleRadius:number;chatSpacing?:number;chatPageColor?:string;chatHeaderColor?:string;chatComposerColor?:string;chatInputColor?:string;chatBorderColor?:string;myBubbleColor?:string;partnerBubbleColor?:string;myTextColor?:string;partnerTextColor?:string;myBubbleOpacity?:number;partnerBubbleOpacity?:number;chatInputRadius?:number;customChatCss?:string;partnerName:string;quickReplies:string[]};
+const DEFAULT_PREFS:ChatPrefs={showAvatar:false,showName:true,showTime:true,compact:true,enterSend:true,showBubbles:true,showReasoning:true,replyLayout:0,fontSize:14,bubbleRadius:19,chatPageColor:'#FAFAFA',chatHeaderColor:'#FAFAFA',chatComposerColor:'#FAFAFA',chatInputColor:'#FFFFFF',chatBorderColor:'#E7E7E7',myBubbleColor:'#333333',partnerBubbleColor:'#F1F1F1',myTextColor:'#FFFFFF',partnerTextColor:'#222222',myBubbleOpacity:1,partnerBubbleOpacity:1,chatInputRadius:23,partnerName:'宋祁',quickReplies:['在吗','抱抱','晚安']};
 function loadPrefs():ChatPrefs{try{return {...DEFAULT_PREFS,...JSON.parse(localStorage.getItem('xiaowo.chat.preferences.v1')||'{}')};}catch{return DEFAULT_PREFS;}}
 const STORAGE_KEY = 'xiaowo.hybrid.chat.messages.v2';
+function replySegments(text:string, mode:number):string[] {
+  const value=text.trim();
+  if(mode!==1 || !value || value.includes('```') || value.split('\n').some(line=>/^\s*(#{1,6}\s|>|[-*+]\s|\d+[.)]\s|\|)/.test(line))) return [text];
+  return value.split(/\n\s*\n+/).flatMap(paragraph=>{
+    const pieces=paragraph.split(/(?<=[。！？!?；;])/).map(part=>part.trim()).filter(Boolean);
+    return pieces.length===1 && pieces[0].length>42
+      ? (pieces[0].split(/(?<=[，,、])/).map(part=>part.trim()).filter(Boolean).length>1 ? pieces[0].split(/(?<=[，,、])/).map(part=>part.trim()).filter(Boolean) : pieces)
+      : pieces;
+  });
+}
 
 function loadMessages(): ChatMessage[] {
   try {
@@ -126,15 +136,16 @@ export function ChatPage({ onOpenDrawer, onOpenSettings }: Props) {
         {visible.map((message, index) => {
           const previous = visible[index - 1];
           const dayChanged = !previous || new Date(previous.time).toDateString() !== new Date(message.time).toDateString();
-          return <div className="chat-message-group" key={message.id}>
+          const compactPrevious = !!previous && previous.role === message.role && prefs.compact;
+          return <div className={'chat-message-group'+(compactPrevious?' compact-previous':'')} key={message.id}>
             {dayChanged && <div className="chat-time-divider">{new Date(message.time).toLocaleDateString('zh-CN', { month: 'long', day: 'numeric' })}</div>}
             <div className={'chat-message-row mes ' + (message.role === 'user' ? 'mine' : 'partner')} data-is-user={message.role === 'user' ? 'true' : 'false'} onContextMenu={event => {event.preventDefault();setActionMessageId(message.id);}}>
               {message.role === 'assistant' && prefs.showAvatar && <div className="chat-message-avatar">祁</div>}
               <div className={'chat-bubble mes_block ' + (message.role === 'user' ? 'mine-bubble' : 'partner-bubble') + (message.role === 'assistant' && !prefs.showBubbles ? ' no-bubble' : '')} onTouchStart={() => startMessagePress(message.id)} onTouchEnd={cancelMessagePress} onTouchMove={cancelMessagePress} onTouchCancel={cancelMessagePress}>
                 {message.role==='assistant'&&prefs.showName&&<label className="chat-message-name">{prefs.partnerName||'宋祁'}</label>}
-                {message.reasoning?.trim() && <div className="chat-reasoning"><button onClick={()=>setExpandedDetails(old=>({...old,[message.id]:!old[message.id]}))}><span>{expandedDetails[message.id]?'收起思考过程':'查看思考过程'}</span><span>{expandedDetails[message.id]?'−':'+'}</span></button>{expandedDetails[message.id]&&<p>{message.reasoning}</p>}</div>}
+                {prefs.showReasoning && message.reasoning?.trim() && <div className="chat-reasoning"><button onClick={()=>setExpandedDetails(old=>({...old,[message.id]:!old[message.id]}))}><span>{expandedDetails[message.id]?'收起思考过程':'查看思考过程'}</span><span>{expandedDetails[message.id]?'−':'+'}</span></button>{expandedDetails[message.id]&&<p>{message.reasoning}</p>}</div>}
                 {message.toolCalls?.length ? <div className="chat-tool-record"><button onClick={()=>setExpandedDetails(old=>({...old,[message.id+':tools']:!old[message.id+':tools']}))}><span>工具调用记录 · {message.toolCalls.length}</span><span>{expandedDetails[message.id+':tools']?'−':'+'}</span></button>{expandedDetails[message.id+':tools']&&message.toolCalls.map((tool,index)=><div className="chat-tool-item" key={index}><b>{tool.name}</b><span>{tool.summary || tool.status || '已记录'}</span></div>)}</div> : null}
-                <p className="mes_text">{message.text}</p>{prefs.showTime&&<time>{formatTime(message.time)}</time>}
+                {replySegments(message.text,message.role==='assistant'?prefs.replyLayout:0).map((part,index)=><p className="mes_text" key={index}>{part}</p>)}{prefs.showTime&&<time>{formatTime(message.time)}</time>}
               </div>
               {message.role === 'user' && prefs.showAvatar && <div className="chat-message-avatar user-avatar">我</div>}
             </div>
