@@ -38,6 +38,60 @@ class XiaowoNativePlugin : Plugin() {
     // Read only the non-secret Flutter SharedPreferences entries needed to
     // migrate chat history and ordinary chat configuration into the Hybrid UI.
     // API keys remain in FlutterSecureStorage and are deliberately excluded.
+    private fun securePrefs() = context.getSharedPreferences("XiaowoHybridSecure", android.content.Context.MODE_PRIVATE)
+
+    private fun encryptionKey(): java.security.Key {
+        val keyStore = java.security.KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        val alias = "xiaowo_hybrid_aes_key"
+        val existing = keyStore.getKey(alias, null)
+        if (existing != null) return existing
+        val generator = javax.crypto.KeyGenerator.getInstance(
+            android.security.keystore.KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore"
+        )
+        val spec = android.security.keystore.KeyGenParameterSpec.Builder(
+            alias,
+            android.security.keystore.KeyProperties.PURPOSE_ENCRYPT or android.security.keystore.KeyProperties.PURPOSE_DECRYPT
+        ).setBlockModes(android.security.keystore.KeyProperties.BLOCK_MODE_GCM)
+            .setEncryptionPaddings(android.security.keystore.KeyProperties.ENCRYPTION_PADDING_NONE)
+            .setRandomizedEncryptionRequired(true)
+            .build()
+        generator.init(spec)
+        return generator.generateKey()
+    }
+
+    @PluginMethod
+    fun readSecureValue(call: PluginCall) {
+        val name = call.getString("key") ?: return call.reject("Missing key")
+        val encoded = securePrefs().getString(name, null) ?: return call.resolve(JSObject().put("value", ""))
+        try {
+            val packed = android.util.Base64.decode(encoded, android.util.Base64.NO_WRAP)
+            val iv = packed.copyOfRange(0, 12)
+            val encrypted = packed.copyOfRange(12, packed.size)
+            val cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(javax.crypto.Cipher.DECRYPT_MODE, encryptionKey(), javax.crypto.spec.GCMParameterSpec(128, iv))
+            val value = String(cipher.doFinal(encrypted), Charsets.UTF_8)
+            call.resolve(JSObject().put("value", value))
+        } catch (error: Exception) {
+            call.reject("Unable to decrypt secure value", error)
+        }
+    }
+
+    @PluginMethod
+    fun writeSecureValue(call: PluginCall) {
+        val name = call.getString("key") ?: return call.reject("Missing key")
+        val value = call.getString("value") ?: ""
+        try {
+            val cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(javax.crypto.Cipher.ENCRYPT_MODE, encryptionKey())
+            val encrypted = cipher.doFinal(value.toByteArray(Charsets.UTF_8))
+            val packed = cipher.iv + encrypted
+            securePrefs().edit().putString(name, android.util.Base64.encodeToString(packed, android.util.Base64.NO_WRAP)).apply()
+            call.resolve(JSObject().put("success", true))
+        } catch (error: Exception) {
+            call.reject("Unable to encrypt secure value", error)
+        }
+    }
+
     @PluginMethod
     fun readLegacyChatData(call: PluginCall) {
         val prefs = context.getSharedPreferences("FlutterSharedPreferences", android.content.Context.MODE_PRIVATE)
