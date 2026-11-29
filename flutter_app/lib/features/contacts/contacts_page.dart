@@ -41,6 +41,7 @@ class _ContactsPageState extends State<ContactsPage> {
   void dispose() { _search.dispose(); super.dispose(); }
 
   Future<void> _load() async {
+    await ChatPreferenceStore.load();
     final contacts = await ContactStore.load();
     final active = await ContactStore.activeId();
     if (!mounted) return;
@@ -212,7 +213,7 @@ class _ContactsPageState extends State<ContactsPage> {
                     ]),
                   ),
                 ),
-                const Padding(padding: EdgeInsets.fromLTRB(18, 10, 18, 8), child: Text('联系人', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w650, color: _muted))),
+                const Padding(padding: EdgeInsets.fromLTRB(18, 10, 18, 8), child: Text('联系人', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _muted))),
                 for (final entry in groups.entries) ...[
                   Padding(padding: const EdgeInsets.fromLTRB(18, 19, 18, 7), child: Text(entry.key, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _muted))),
                   for (final contact in entry.value)
@@ -413,7 +414,7 @@ class _Avatar extends StatelessWidget {
         image: exists ? DecorationImage(image: FileImage(File(path)), fit: BoxFit.cover) : null),
       alignment: Alignment.center,
       child: exists ? null : Text(name.trim().isEmpty ? '?' : name.trim().characters.first,
-        style: TextStyle(fontSize: size * .42, fontWeight: FontWeight.w650, color: const Color(0xFF59677A))),
+        style: TextStyle(fontSize: size * .42, fontWeight: FontWeight.w600, color: const Color(0xFF59677A))),
     );
   }
 }
