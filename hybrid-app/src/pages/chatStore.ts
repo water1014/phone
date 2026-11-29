@@ -173,6 +173,18 @@ export async function searchFlutterConversationArchive(query:string,excludedKeys
   }catch{return []}
 }
 
+export type FlutterConversationBackup={activeId:string;conversations:{id:string;title:string;createdAt?:string;updatedAt?:string;contactId?:string}[];messagesByConversation:Record<string,StoredChatMessage[]>};
+export async function loadFlutterConversationBackup():Promise<FlutterConversationBackup|null>{
+  try{
+    const db=await openDb();
+    const backup=await new Promise<FlutterConversationBackup|null>((resolve,reject)=>{
+      const request=db.transaction(STORE_NAME,'readonly').objectStore(STORE_NAME).get(FLUTTER_BACKUP_KEY);
+      request.onsuccess=()=>resolve(request.result||null);request.onerror=()=>reject(request.error);
+    });
+    db.close();return backup;
+  }catch{return null}
+}
+
 export function migrateFlutterChatMessages(preferences: Record<string,string>): StoredChatMessage[] {
   const activeId = preferences['chat.activeConversation.v1'] || '';
   const activeRaw = activeId ? preferences[`chat.messages.v2.${activeId}`] : undefined;
