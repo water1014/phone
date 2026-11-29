@@ -1,0 +1,120 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ArrowUp, CalendarDays, FilePlus2, ImagePlus, Menu, MoreHorizontal,
+  Search, Settings2, Smile, X, Plus, MessageSquareText
+} from 'lucide-react';
+import './chat.css';
+
+type ChatMessage = { id: string; role: 'assistant' | 'user'; text: string; time: string };
+type Props = { onOpenDrawer: () => void; onOpenSettings: () => void };
+const STORAGE_KEY = 'xiaowo.hybrid.chat.messages.v2';
+
+function loadMessages(): ChatMessage[] {
+  try {
+    const value = localStorage.getItem(STORAGE_KEY);
+    return value ? JSON.parse(value) as ChatMessage[] : [];
+  } catch { return []; }
+}
+
+export function ChatPage({ onOpenDrawer, onOpenSettings }: Props) {
+  const [messages, setMessages] = useState<ChatMessage[]>(loadMessages);
+  const [draft, setDraft] = useState('');
+  const [searching, setSearching] = useState(false);
+  const [query, setQuery] = useState('');
+  const [showMore, setShowMore] = useState(false);
+  const [showAttach, setShowAttach] = useState(false);
+  const [dateFilter, setDateFilter] = useState('');
+  const [toast, setToast] = useState('');
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => { localStorage.setItem(STORAGE_KEY, JSON.stringify(messages)); }, [messages]);
+  useEffect(() => { listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: 'smooth' }); }, [messages.length]);
+
+  const visible = useMemo(() => messages.filter(message => {
+    const matchesText = !query.trim() || message.text.toLowerCase().includes(query.trim().toLowerCase());
+    const matchesDate = !dateFilter || message.time.startsWith(dateFilter);
+    return matchesText && matchesDate;
+  }), [messages, query, dateFilter]);
+
+  function notify(value: string) {
+    setToast(value);
+    window.setTimeout(() => setToast(''), 2200);
+  }
+  function send() {
+    const text = draft.trim();
+    if (!text) return;
+    setMessages(old => [...old, { id: String(Date.now()), role: 'user', text, time: new Date().toISOString() }]);
+    setDraft('');
+    setShowAttach(false);
+    notify('消息已保存在本机，AI 对话服务尚未接入。');
+  }
+  function quickReply(value: string) {
+    setDraft(value);
+    inputRef.current?.focus();
+  }
+  function formatTime(value: string) {
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return '';
+    return date.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false });
+  }
+  return <section className="chat-page">
+    <header className="chat-header">
+      <button className="chat-header-button" aria-label="打开侧栏" onClick={onOpenDrawer}><Menu size={22}/></button>
+      <div className="chat-person"><strong>宋祁</strong><span><i/>在这里陪你</span></div>
+      {searching && <input className="chat-search-input" autoFocus value={query} onChange={e => setQuery(e.target.value)} placeholder="搜索聊天记录"/>}
+      <button className="chat-header-button" aria-label="搜索聊天" onClick={() => { setSearching(v => !v); setQuery(''); }}><Search size={20}/></button>
+      <div className="chat-more-wrap">
+        <button className="chat-header-button" aria-label="更多" onClick={() => setShowMore(v => !v)}><MoreHorizontal size={23}/></button>
+        {showMore && <div className="chat-menu">
+          <button onClick={() => { setSearching(true); setShowMore(false); }}><Search size={16}/>搜索聊天记录</button>
+          <button onClick={() => { setDateFilter(dateFilter ? '' : new Date().toISOString().slice(0,10)); setShowMore(false); }}><CalendarDays size={16}/>{dateFilter ? '显示全部日期' : '查看今天的消息'}</button>
+          <button onClick={() => { setShowMore(false); onOpenSettings(); }}><Settings2 size={16}/>聊天设置</button>
+        </div>}
+      </div>
+    </header>
+    {dateFilter && <div className="chat-date-filter"><CalendarDays size={14}/><span>日期筛选：{dateFilter}</span><button onClick={() => setDateFilter('')}><X size={14}/></button></div>}
+    <div className="chat-message-area" ref={listRef}>
+      {visible.length === 0 ? <div className="chat-empty-state">
+        <div className="chat-empty-mark"><MessageSquareText size={23}/></div>
+        <strong>{messages.length ? '没有找到相关消息' : '还没有消息'}</strong>
+        <span>{messages.length ? '试试其他关键词或清除日期筛选' : '在下面写一句话，开始你们的聊天。'}</span>
+      </div> : <div className="chat-message-list">
+        {visible.map((message, index) => {
+          const previous = visible[index - 1];
+          const dayChanged = !previous || new Date(previous.time).toDateString() !== new Date(message.time).toDateString();
+          return <div className="chat-message-group" key={message.id}>
+            {dayChanged && <div className="chat-time-divider">{new Date(message.time).toLocaleDateString('zh-CN', { month: 'long', day: 'numeric' })}</div>}
+            <div className={'chat-message-row ' + (message.role === 'user' ? 'mine' : 'partner')}>
+              {message.role === 'assistant' && <div className="chat-message-avatar">祁</div>}
+              <div className={'chat-bubble ' + (message.role === 'user' ? 'mine-bubble' : 'partner-bubble')}>
+                <p>{message.text}</p><time>{formatTime(message.time)}</time>
+              </div>
+              {message.role === 'user' && <div className="chat-message-avatar user-avatar">我</div>}
+            </div>
+          </div>;
+        })}
+      </div>}
+    </div>
+    <footer className="chat-composer">
+      <div className="chat-quick-replies">{['在吗', '抱抱', '晚安'].map(item => <button key={item} onClick={() => quickReply(item)}>{item}</button>)}</div>
+      <div className="chat-input-shell">
+        <div className="chat-attach-wrap">
+          <button className="chat-add-button" aria-label="更多功能" onClick={() => setShowAttach(v => !v)}><Plus size={23}/></button>
+          {showAttach && <div className="chat-attach-menu">
+            <button onClick={() => notify('图片选择功能将在原生文件能力迁移时接入。')}><ImagePlus size={18}/>图片</button>
+            <button onClick={() => notify('文件选择功能将在原生文件能力迁移时接入。')}><FilePlus2 size={18}/>文件</button>
+            <button onClick={() => notify('表情包面板正在迁移。')}><Smile size={18}/>表情</button>
+          </div>}
+        </div>
+        <textarea ref={inputRef} rows={1} value={draft} placeholder="说点什么吧…" onChange={e => setDraft(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }}/>
+        <button className="chat-emoji-button" aria-label="表情" onClick={() => notify('表情面板正在迁移。')}><Smile size={21}/></button>
+        <button className="chat-send-button" aria-label="发送" onClick={send}><ArrowUp size={21}/></button>
+      </div>
+      <div className="chat-composer-hint">Enter 发送 · Shift + Enter 换行</div>
+    </footer>
+    {showMore && <button className="chat-menu-dismiss" aria-label="关闭菜单" onClick={() => setShowMore(false)}/>}
+    {showAttach && <button className="chat-attach-dismiss" aria-label="关闭附件菜单" onClick={() => setShowAttach(false)}/>}
+    {toast && <div className="chat-toast">{toast}</div>}
+  </section>;
+}
