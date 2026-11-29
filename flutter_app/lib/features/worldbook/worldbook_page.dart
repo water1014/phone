@@ -40,7 +40,6 @@ class _WorldbookPageState extends State<WorldbookPage> {
   Future<void> _load() async {
     await ChatPreferenceStore.load();
     final entries = await WorldbookStore.loadEntries();
-    final contacts = await ContactStore.load();
     final categories = await WorldbookStore.loadCategories(_scope);
     if (!mounted) return;
     setState(() { _entries = entries; _categories = categories; _loading = false; });
@@ -81,7 +80,7 @@ class _WorldbookPageState extends State<WorldbookPage> {
 
   Future<void> _delete(WorldbookEntry entry) async {
     final yes = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
-      title: const Text('删除世界书'), content: Text('确定删除「' + entry.title + '」吗？'),
+      title: const Text('删除世界书'), content: Text('确定删除「${entry.title}」吗？'),
       actions: [
         TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('取消')),
         TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('删除', style: TextStyle(color: Colors.red))),
@@ -135,7 +134,7 @@ class _WorldbookPageState extends State<WorldbookPage> {
       await _load();
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('世界书导入成功')));
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('导入失败：' + e.toString())));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('导入失败：${e}')));
     }
   }
 
@@ -147,7 +146,7 @@ class _WorldbookPageState extends State<WorldbookPage> {
         bytes: Uint8List.fromList(utf8.encode(raw)),
       );
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('导出失败：' + e.toString())));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('导出失败：${e}')));
     }
   }
 
@@ -275,7 +274,7 @@ class _WorldbookEditorSheetState extends State<WorldbookEditorSheet> {
     }
     final old = widget.entry;
     Navigator.pop(context, WorldbookEntry(
-      id: old?.id ?? ('world_' + DateTime.now().microsecondsSinceEpoch.toString()),
+      id: old?.id ?? 'world_${DateTime.now().microsecondsSinceEpoch}',
       title: _title.text.trim(), content: _content.text.trim(), keys: _keys.text.trim(),
       secondaryKeys: _secondary.text.trim(), scope: _scope, trigger: _trigger,
       position: _position, enabled: _enabled, contacts: _scope == 'contact' ? _selected.toList() : const [],
@@ -388,7 +387,7 @@ class _Folder extends StatelessWidget {
             child: const Icon(Icons.folder_open_rounded, size: 27, color: Color(0xFF53677E))),
           const SizedBox(width: 13), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
             Text(name, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: _ink)),
-            const SizedBox(height: 5), Text(count.toString() + ' 本世界书', style: const TextStyle(fontSize: 11, color: _muted)),
+            const SizedBox(height: 5), Text('${count} 本世界书', style: const TextStyle(fontSize: 11, color: _muted)),
           ])),
           const Icon(Icons.chevron_right_rounded, size: 24, color: Color(0xFFA4A8AE)),
         ]),
@@ -412,7 +411,7 @@ class _EntryTile extends StatelessWidget {
           Text(entry.title.isEmpty ? '未命名世界书' : entry.title, maxLines: 1, overflow: TextOverflow.ellipsis,
             style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: _ink)),
           const SizedBox(height: 5),
-          Text((entry.scope == 'contact' ? '局部' : '全局') + ' · ' + (entry.trigger == 'keyword' ? '关键词触发' : '常驻注入') + ' · ' + (entry.enabled ? '已启用' : '已停用'),
+          Text('${entry.scope == 'contact' ? '局部' : '全局'} · ${entry.trigger == 'keyword' ? '关键词触发' : '常驻注入'} · ${entry.enabled ? '已启用' : '已停用'}',
             maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, color: _muted)),
           if (entry.content.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 5),
             child: Text(entry.content, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: Color(0xFF737A83), height: 1.45))),
