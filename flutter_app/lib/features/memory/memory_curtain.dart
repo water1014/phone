@@ -10,7 +10,12 @@ class MemoryItem {
 }
 
 class CurtainStrand {
-  const CurtainStrand({required this.zh, required this.en, this.drops = const [], this.awaitingRain = false});
+  const CurtainStrand({
+    required this.zh,
+    required this.en,
+    this.drops = const [],
+    this.awaitingRain = false,
+  });
   final String zh;
   final String en;
   final List<MemoryItem> drops;
@@ -18,57 +23,101 @@ class CurtainStrand {
 }
 
 class MemoryCurtainPage extends StatelessWidget {
-  const MemoryCurtainPage({super.key, required this.records, required this.onOpenMemory, required this.onAddPeople});
+  const MemoryCurtainPage({
+    super.key,
+    required this.records,
+    required this.onOpenMemory,
+    required this.onAddPeople,
+  });
+
   final List<ChatMemoryRecord> records;
   final ValueChanged<String> onOpenMemory;
   final VoidCallback onAddPeople;
 
   List<CurtainStrand> _strands() {
-    List<MemoryItem> select(bool Function(ChatMemoryRecord) test) => records.where(test).take(7).map((r) {
-      final date = r.sourceCreatedAt;
-      final dateText = r.sourceConversationId.isEmpty ? '手动收藏' : '${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
-      return MemoryItem(id: r.id, title: r.content.replaceAll('\n', ' ').trim(), meta: '${r.pending ? '待确认 · ' : ''}${r.category} · $dateText');
-    }).toList();
+    List<MemoryItem> select(bool Function(ChatMemoryRecord) test) {
+      return records.where(test).map((record) {
+        final date = record.sourceCreatedAt;
+        final dateText = record.sourceConversationId.isEmpty
+            ? '手动收藏'
+            : '${date.year}.${date.month.toString().padLeft(2, '0')}.${date.day.toString().padLeft(2, '0')}';
+        return MemoryItem(
+          id: record.id,
+          title: record.content.replaceAll('\n', ' ').trim(),
+          meta: '${record.pending ? '待确认 · ' : ''}${record.category} · $dateText',
+        );
+      }).toList();
+    }
+
     return [
-      CurtainStrand(zh: '核　心', en: 'CORE', drops: select((r) => r.category == '重要约定' || r.category == '偏好习惯')),
-      CurtainStrand(zh: '事　实', en: 'FACT', drops: select((r) => r.category == '个人信息')),
-      CurtainStrand(zh: '流　水', en: 'FLOW', drops: select((r) => r.category == '共同回忆')),
-      CurtainStrand(zh: '沉　淀', en: 'SEDIMENT', drops: select((r) => r.category == '重要记忆' || r.pending)),
-      const CurtainStrand(zh: '人', en: 'PEOPLE', awaitingRain: true),
+      CurtainStrand(zh: '约定', en: 'PROMISES', drops: select((r) => r.category == '重要约定')),
+      CurtainStrand(zh: '偏好', en: 'PREFERENCES', drops: select((r) => r.category == '偏好习惯')),
+      CurtainStrand(zh: '日常', en: 'MOMENTS', drops: select((r) => r.category == '共同回忆')),
+      CurtainStrand(zh: '沉淀', en: 'KEEPSAKES', drops: select((r) => r.category == '重要记忆' || r.pending)),
+      CurtainStrand(zh: '关于你', en: 'ABOUT YOU', drops: select((r) => r.category == '个人信息'), awaitingRain: true),
     ];
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    backgroundColor: const Color(0xFF080A0E),
-    appBar: AppBar(
-      backgroundColor: const Color(0xFF0D0E12),
-      foregroundColor: const Color(0xFFECE5D7),
-      elevation: 0,
-      title: const Text('记忆水帘', style: TextStyle(fontSize: 16, letterSpacing: 2)),
-      centerTitle: true,
-    ),
-    body: SafeArea(
-      top: false,
-      child: MemoryCurtain(
-        strands: _strands(),
-        onMemoryTap: onOpenMemory,
-        onAddPeople: onAddPeople,
+  Widget build(BuildContext context) {
+    final total = records.length;
+    final confirmed = records.where((record) => !record.pending).length;
+    final pending = records.where((record) => record.pending).length;
+    return Scaffold(
+      backgroundColor: const Color(0xFF080F17),
+      appBar: AppBar(
+        backgroundColor: const Color(0xFF080F17),
+        foregroundColor: const Color(0xFFE7F0F1),
+        elevation: 0,
+        title: const Text(
+          '记忆水帘',
+          style: TextStyle(fontSize: 16, letterSpacing: 1.5, fontWeight: FontWeight.w500),
+        ),
+        centerTitle: true,
       ),
-    ),
-  );
+      body: SafeArea(
+        top: false,
+        child: MemoryCurtain(
+          strands: _strands(),
+          total: total,
+          confirmed: confirmed,
+          pending: pending,
+          onMemoryTap: onOpenMemory,
+          onAddPeople: onAddPeople,
+        ),
+      ),
+    );
+  }
 }
 
 class _CurtainDrop {
-  const _CurtainDrop({required this.item, required this.x, required this.y, required this.strand});
+  const _CurtainDrop({
+    required this.item,
+    required this.x,
+    required this.y,
+    required this.strand,
+  });
   final MemoryItem item;
-  final double x, y;
+  final double x;
+  final double y;
   final int strand;
 }
 
 class MemoryCurtain extends StatefulWidget {
-  const MemoryCurtain({super.key, required this.strands, required this.onMemoryTap, required this.onAddPeople});
+  const MemoryCurtain({
+    super.key,
+    required this.strands,
+    required this.total,
+    required this.confirmed,
+    required this.pending,
+    required this.onMemoryTap,
+    required this.onAddPeople,
+  });
+
   final List<CurtainStrand> strands;
+  final int total;
+  final int confirmed;
+  final int pending;
   final ValueChanged<String> onMemoryTap;
   final VoidCallback onAddPeople;
 
@@ -76,82 +125,331 @@ class MemoryCurtain extends StatefulWidget {
   State<MemoryCurtain> createState() => _MemoryCurtainState();
 }
 
-class _MemoryCurtainState extends State<MemoryCurtain> with SingleTickerProviderStateMixin {
+class _MemoryCurtainState extends State<MemoryCurtain>
+    with SingleTickerProviderStateMixin {
   late final AnimationController _animation;
+
+  static const _ink = Color(0xFFE8F1F1);
+  static const _muted = Color(0xFF91A4AA);
+  static const _accent = Color(0xFF9BCBC9);
 
   @override
   void initState() {
     super.initState();
-    _animation = AnimationController(vsync: this, duration: const Duration(seconds: 9))..repeat();
+    _animation = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 12),
+    )..repeat();
   }
 
-  List<_CurtainDrop> _drops() {
+  List<_CurtainDrop> _drops(double width) {
     final result = <_CurtainDrop>[];
-    for (var s = 0; s < widget.strands.length; s++) {
-      final strand = widget.strands[s];
-      for (var d = 0; d < strand.drops.length; d++) {
-        result.add(_CurtainDrop(item: strand.drops[d], x: 140 + s * 170.0, y: 138 + (d % 5) * 76.0, strand: s));
+    for (var strandIndex = 0; strandIndex < widget.strands.length; strandIndex++) {
+      final strand = widget.strands[strandIndex];
+      final x = width * (0.1 + strandIndex * 0.2);
+      for (var dropIndex = 0; dropIndex < strand.drops.length && dropIndex < 4; dropIndex++) {
+        result.add(_CurtainDrop(
+          item: strand.drops[dropIndex],
+          x: x,
+          y: 82 + dropIndex * 52.0,
+          strand: strandIndex,
+        ));
       }
     }
     return result;
   }
 
-  void _tap(TapUpDetails details, Size size) {
-    final x = details.localPosition.dx / size.width * 960;
-    final y = details.localPosition.dy / size.height * 560;
-    final strands = widget.strands;
-    for (var i = 0; i < strands.length; i++) {
-      final sx = 140 + i * 170.0;
-      if (strands[i].awaitingRain && (x - sx).abs() < 65 && (y - 245).abs() < 90) {
-        widget.onAddPeople();
-        return;
-      }
-    }
-    for (final drop in _drops()) {
-      if ((x - drop.x).abs() < 28 && (y - drop.y).abs() < 30) {
-        widget.onMemoryTap(drop.item.id);
-        return;
-      }
-    }
-  }
-
   @override
-  Widget build(BuildContext context) => LayoutBuilder(builder: (context, constraints) {
-    final width = constraints.maxWidth;
-    final height = width * 560 / 960;
-    final size = Size(width, height);
-    final total = widget.strands.fold<int>(0, (sum, s) => sum + s.drops.length);
-    return Column(children: [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
-        child: Row(children: [
-          const Text('THE MEMORY CURTAIN', style: TextStyle(fontSize: 9, letterSpacing: 2.4, color: Color(0xFF9B927F))),
-          const Spacer(),
-          Text('$total 颗水珠', style: const TextStyle(fontSize: 10, color: Color(0xFFB7AD9B))),
-        ]),
-      ),
-      Expanded(child: Center(child: SingleChildScrollView(
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTapUp: (details) => _tap(details, size),
-          child: SizedBox(
-            width: width,
-            height: height,
-            child: AnimatedBuilder(
-              animation: _animation,
-              builder: (context, _) => CustomPaint(
-                painter: _CurtainPainter(strands: widget.strands, drops: _drops(), phase: _animation.value),
+  Widget build(BuildContext context) {
+    return LayoutBuilder(builder: (context, constraints) {
+      final width = constraints.maxWidth;
+      final stageHeight = (width * 0.82).clamp(292.0, 340.0).toDouble();
+      final drops = _drops(width);
+      return SingleChildScrollView(
+        physics: const BouncingScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(18, 12, 18, 34),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'A QUIET PLACE TO KEEP',
+              style: TextStyle(
+                color: Color(0xFF8DA8AC),
+                fontSize: 9,
+                letterSpacing: 2.8,
+                fontWeight: FontWeight.w600,
               ),
             ),
-          ),
+            const SizedBox(height: 10),
+            const Text(
+              '那些被记住的，\n会在这里慢慢发光。',
+              style: TextStyle(
+                color: _ink,
+                fontSize: 25,
+                height: 1.45,
+                fontWeight: FontWeight.w400,
+                letterSpacing: .3,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Text(
+                  '${widget.total} 颗记忆水滴',
+                  style: const TextStyle(color: _muted, fontSize: 11),
+                ),
+                const SizedBox(width: 12),
+                Container(width: 3, height: 3, decoration: const BoxDecoration(color: Color(0xFF56777D), shape: BoxShape.circle)),
+                const SizedBox(width: 12),
+                Text('${widget.confirmed} 已收藏', style: const TextStyle(color: _muted, fontSize: 11)),
+                const SizedBox(width: 10),
+                Text('${widget.pending} 待确认', style: const TextStyle(color: Color(0xFFC6A982), fontSize: 11)),
+              ],
+            ),
+            const SizedBox(height: 22),
+            Container(
+              height: stageHeight,
+              width: double.infinity,
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(25),
+                border: Border.all(color: const Color(0x263B6870)),
+                boxShadow: const [
+                  BoxShadow(color: Color(0x22000000), blurRadius: 28, offset: Offset(0, 16)),
+                ],
+              ),
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: AnimatedBuilder(
+                      animation: _animation,
+                      builder: (context, _) => CustomPaint(
+                        painter: _WaterCurtainPainter(phase: _animation.value),
+                      ),
+                    ),
+                  ),
+                  for (var i = 0; i < widget.strands.length; i++)
+                    Positioned(
+                      top: 17,
+                      left: width * (0.1 + i * 0.2) - 33,
+                      width: 66,
+                      child: Column(
+                        children: [
+                          Text(
+                            widget.strands[i].zh,
+                            maxLines: 1,
+                            style: const TextStyle(
+                              color: Color(0xFFD8E5E3),
+                              fontSize: 10,
+                              letterSpacing: 1,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            widget.strands[i].en,
+                            maxLines: 1,
+                            style: const TextStyle(
+                              color: Color(0x718DA8AC),
+                              fontSize: 6,
+                              letterSpacing: .8,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  for (final drop in drops)
+                    Positioned(
+                      left: drop.x - 16,
+                      top: drop.y - 16,
+                      width: 32,
+                      height: 38,
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => widget.onMemoryTap(drop.item.id),
+                        child: Tooltip(
+                          message: drop.item.title,
+                          child: AnimatedBuilder(
+                            animation: _animation,
+                            builder: (context, _) => Transform.translate(
+                              offset: Offset(
+                                math.sin(_animation.value * math.pi * 2 + drop.strand) * 2,
+                                math.cos(_animation.value * math.pi * 2 + drop.strand * .7) * 2,
+                              ),
+                              child: CustomPaint(
+                                painter: _WaterDropPainter(
+                                  phase: _animation.value,
+                                  tint: drop.strand == 3
+                                      ? const Color(0xFFC6A982)
+                                      : const Color(0xFF9BCBC9),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  for (var i = 0; i < widget.strands.length; i++)
+                    if (widget.strands[i].awaitingRain && widget.strands[i].drops.isEmpty)
+                      Positioned(
+                        left: width * (0.1 + i * 0.2) - 17,
+                        top: stageHeight * .69,
+                        width: 34,
+                        height: 42,
+                        child: GestureDetector(
+                          onTap: widget.onAddPeople,
+                          child: CustomPaint(
+                            painter: _WaterDropPainter(
+                              phase: _animation.value,
+                              tint: const Color(0xFFC6A982),
+                              plus: true,
+                            ),
+                          ),
+                        ),
+                      ),
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 13,
+                    child: Text(
+                      'TOUCH A DROP TO RETURN',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: const Color(0xFFB5C9C8).withValues(alpha: .48),
+                        fontSize: 7,
+                        letterSpacing: 2.4,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 25),
+            Row(
+              children: const [
+                Text(
+                  '水滴收藏',
+                  style: TextStyle(color: _ink, fontSize: 16, fontWeight: FontWeight.w500),
+                ),
+                Spacer(),
+                Text(
+                  'MEMORY NOTES',
+                  style: TextStyle(color: Color(0xFF71878D), fontSize: 8, letterSpacing: 1.8),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            for (var i = 0; i < widget.strands.length; i++)
+              _buildStrandNotes(widget.strands[i], i),
+          ],
         ),
-      ))),
-      const Padding(
-        padding: EdgeInsets.fromLTRB(20, 8, 20, 24),
-        child: Text('轻触一颗水珠，重新打开那段记忆', style: TextStyle(fontSize: 10, color: Color(0xFF8F887A), letterSpacing: .5)),
+      );
+    });
+  }
+
+  Widget _buildStrandNotes(CurtainStrand strand, int index) {
+    if (strand.drops.isEmpty && !strand.awaitingRain) return const SizedBox.shrink();
+    final tint = index == 3 ? const Color(0xFFC6A982) : _accent;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 17),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 5,
+                height: 5,
+                decoration: BoxDecoration(color: tint, shape: BoxShape.circle, boxShadow: [BoxShadow(color: tint.withValues(alpha: .45), blurRadius: 7)]),
+              ),
+              const SizedBox(width: 9),
+              Text(strand.zh, style: const TextStyle(color: _ink, fontSize: 12, fontWeight: FontWeight.w500)),
+              const SizedBox(width: 8),
+              Text(strand.en, style: const TextStyle(color: Color(0xFF71878D), fontSize: 8, letterSpacing: 1.3)),
+              const Spacer(),
+              Text('${strand.drops.length}', style: const TextStyle(color: Color(0xFF71878D), fontSize: 10)),
+            ],
+          ),
+          const SizedBox(height: 9),
+          if (strand.drops.isEmpty && strand.awaitingRain)
+            InkWell(
+              borderRadius: BorderRadius.circular(15),
+              onTap: widget.onAddPeople,
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF101D26),
+                  borderRadius: BorderRadius.circular(15),
+                  border: Border.all(color: const Color(0x335B777B)),
+                ),
+                child: const Row(
+                  children: [
+                    Icon(Icons.add_rounded, color: Color(0xFFC6A982), size: 17),
+                    SizedBox(width: 9),
+                    Text('添加关于你的信息', style: TextStyle(color: Color(0xFFB8C7C7), fontSize: 11)),
+                    Spacer(),
+                    Icon(Icons.arrow_forward_ios_rounded, color: Color(0xFF60757A), size: 11),
+                  ],
+                ),
+              ),
+            )
+          else
+            ...strand.drops.map((item) => Padding(
+              padding: const EdgeInsets.only(bottom: 7),
+              child: Material(
+                color: const Color(0xFF101A23),
+                borderRadius: BorderRadius.circular(15),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(15),
+                  onTap: () => widget.onMemoryTap(item.id),
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.fromLTRB(13, 12, 12, 12),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(15),
+                      border: Border.all(color: const Color(0x222D5960)),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 26,
+                          height: 26,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: tint.withValues(alpha: .10),
+                            border: Border.all(color: tint.withValues(alpha: .24)),
+                          ),
+                          child: Icon(Icons.water_drop_rounded, size: 12, color: tint),
+                        ),
+                        const SizedBox(width: 11),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                item.title.isEmpty ? '未命名记忆' : item.title,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(color: Color(0xFFDCE6E5), fontSize: 11, height: 1.5),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(item.meta, style: const TextStyle(color: Color(0xFF71878D), fontSize: 9)),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        const Icon(Icons.chevron_right_rounded, color: Color(0xFF627A80), size: 18),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            )),
+        ],
       ),
-    ]);
-  });
+    );
+  }
 
   @override
   void dispose() {
@@ -160,63 +458,209 @@ class _MemoryCurtainState extends State<MemoryCurtain> with SingleTickerProvider
   }
 }
 
-class _CurtainPainter extends CustomPainter {
-  const _CurtainPainter({required this.strands, required this.drops, required this.phase});
-  final List<CurtainStrand> strands;
-  final List<_CurtainDrop> drops;
+class _WaterCurtainPainter extends CustomPainter {
+  const _WaterCurtainPainter({required this.phase});
   final double phase;
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.save();
-    canvas.scale(size.width / 960, size.height / 560);
-    canvas.drawRect(const Rect.fromLTWH(0, 0, 960, 560), Paint()..shader = const RadialGradient(
-      center: Alignment(0, -.2), radius: 1.15,
-      colors: [Color(0xFF242019), Color(0xFF101116), Color(0xFF07080C)],
-    ).createShader(const Rect.fromLTWH(0, 0, 960, 560)));
-    canvas.drawCircle(const Offset(480, 250), 230, Paint()..shader = const RadialGradient(
-      colors: [Color(0x30F5C98F), Color(0x0CF5C98F), Color(0x00F5C98F)],
-    ).createShader(Rect.fromCircle(center: const Offset(480, 250), radius: 230)));
-    canvas.drawLine(const Offset(75, 76), const Offset(885, 76), Paint()..color = const Color(0x44E9DDC7)..strokeWidth = 1);
-    _text(canvas, '水帘', 18, const Color(0xFFE9E0D0), const Offset(35, 20), spacing: 7);
-    _text(canvas, 'MEMORIES, HELD IN WATER', 8, const Color(0x778F887A), const Offset(37, 49), spacing: 2);
-    for (var i = 0; i < strands.length; i++) {
-      final x = 140 + i * 170.0;
-      final sway = math.sin(phase * math.pi * 2 + i * 1.2) * 4.5;
-      canvas.drawLine(Offset(x, 76), Offset(x + sway, 495), Paint()..color = const Color(0x39E9DDC7)..strokeWidth = 1);
-      _text(canvas, strands[i].zh, 12, const Color(0xFFD8CFBD), Offset(x - 20, 34), spacing: 2);
-      _text(canvas, strands[i].en, 8, const Color(0x778F887A), Offset(x - 18, 55), spacing: 1.4);
-      if (strands[i].awaitingRain) {
-        final center = Offset(x, 250);
-        final paint = Paint()..color = const Color(0x77E9D7B5)..style = PaintingStyle.stroke..strokeWidth = 1;
-        canvas.drawCircle(center, 16 + math.sin(phase * math.pi * 2) * 2, paint);
-        canvas.drawCircle(center, 25 + math.sin(phase * math.pi * 2) * 3, paint..color = const Color(0x338F887A));
-        _text(canvas, '待 雨', 10, const Color(0x99D8CFBD), Offset(x - 14, 282), spacing: 2);
+    final rect = Offset.zero & size;
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Color(0xFF142630),
+            Color(0xFF0D1A24),
+            Color(0xFF09131D),
+          ],
+        ).createShader(rect),
+    );
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..shader = RadialGradient(
+          center: const Alignment(.48, .24),
+          radius: .9,
+          colors: [
+            const Color(0x334D8D91),
+            const Color(0x0C4D8D91),
+            const Color(0x004D8D91),
+          ],
+        ).createShader(rect),
+    );
+
+    final topGlow = Paint()
+      ..shader = RadialGradient(
+        colors: [
+          const Color(0x5577B9B7),
+          const Color(0x1177B9B7),
+          const Color(0x0077B9B7),
+        ],
+      ).createShader(Rect.fromCircle(
+        center: Offset(size.width * .5, 0),
+        radius: size.width * .62,
+      ));
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset(size.width * .5, 2), width: size.width * 1.2, height: 42),
+      topGlow,
+    );
+    canvas.drawLine(
+      Offset(0, 39),
+      Offset(size.width, 39),
+      Paint()
+        ..color = const Color(0x557DB4B4)
+        ..strokeWidth = 1,
+    );
+
+    final strandCount = (size.width / 5.2).round().clamp(38, 90).toInt();
+    for (var i = 0; i < strandCount; i++) {
+      final x = size.width * i / (strandCount - 1);
+      final t = i / strandCount;
+      final sway = math.sin(phase * math.pi * 2 + i * .29);
+      final path = Path()
+        ..moveTo(x, 40)
+        ..cubicTo(
+          x + sway * 5 + math.sin(i * .6) * 3,
+          size.height * .28,
+          x - sway * 8 + math.cos(i * .31) * 4,
+          size.height * .68,
+          x + math.sin(phase * math.pi * 2 + i * .17) * 5,
+          size.height - 18,
+        );
+      final alpha = (0.12 + (math.sin(i * .41) + 1) * .07).clamp(.08, .28).toDouble();
+      final color = i % 7 == 0 ? const Color(0xFFB9C9B6) : const Color(0xFF80BFC0);
+      canvas.drawPath(
+        path,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = i % 5 == 0 ? 1.15 : .55
+          ..color = color.withValues(alpha: alpha)
+          ..strokeCap = StrokeCap.round,
+      );
+      if (i % 6 == 0) {
+        final glintY = size.height * (.34 + (i % 4) * .11);
+        final glintX = x + sway * 3;
+        canvas.drawCircle(
+          Offset(glintX, glintY),
+          1.1,
+          Paint()..color = const Color(0x99D4E9E1).withValues(alpha: .28 + t * .1),
+        );
       }
     }
-    for (final drop in drops) {
-      final sway = math.sin(phase * math.pi * 2 + drop.strand) * 4;
-      final center = Offset(drop.x + sway, drop.y);
-      canvas.drawCircle(center, 15, Paint()..color = const Color(0x22F5D6A7)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7));
-      canvas.drawCircle(center, 7, Paint()..shader = const RadialGradient(
-        center: Alignment(-.35, -.4), colors: [Colors.white, Color(0x99EADFCB), Color(0x6689A0AD)],
-      ).createShader(Rect.fromCircle(center: center, radius: 7)));
-      canvas.drawCircle(center.translate(-2, -2), 1.5, Paint()..color = Colors.white);
-    }
-    canvas.drawOval(Rect.fromCenter(center: const Offset(480, 525), width: 650, height: 38), Paint()..shader = const RadialGradient(
-      colors: [Color(0x1DF5D6A7), Color(0x00F5D6A7)],
-    ).createShader(Rect.fromCircle(center: const Offset(480, 525), radius: 325)));
-    canvas.restore();
-  }
 
-  void _text(Canvas canvas, String value, double size, Color color, Offset offset, {double spacing = 0}) {
-    final painter = TextPainter(
-      text: TextSpan(text: value, style: TextStyle(fontSize: size, color: color, letterSpacing: spacing)),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    painter.paint(canvas, offset);
+    final bottom = Rect.fromCenter(
+      center: Offset(size.width * .5, size.height - 2),
+      width: size.width * .95,
+      height: 54,
+    );
+    canvas.drawOval(
+      bottom,
+      Paint()
+        ..shader = const RadialGradient(
+          colors: [
+            Color(0x335C999B),
+            Color(0x115C999B),
+            Color(0x005C999B),
+          ],
+        ).createShader(bottom),
+    );
+    for (var i = 0; i < 4; i++) {
+      final y = size.height - 12 + i * 4.0;
+      final wave = Path()
+        ..moveTo(0, y)
+        ..quadraticBezierTo(size.width * .5, y - 5 + math.sin(phase * math.pi * 2 + i) * 2, size.width, y);
+      canvas.drawPath(
+        wave,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = .65
+          ..color = const Color(0x337DB4B4),
+      );
+    }
   }
 
   @override
-  bool shouldRepaint(covariant _CurtainPainter oldDelegate) => oldDelegate.phase != phase || oldDelegate.strands != strands || oldDelegate.drops != drops;
+  bool shouldRepaint(covariant _WaterCurtainPainter oldDelegate) => oldDelegate.phase != phase;
+}
+
+class _WaterDropPainter extends CustomPainter {
+  const _WaterDropPainter({
+    required this.phase,
+    required this.tint,
+    this.plus = false,
+  });
+
+  final double phase;
+  final Color tint;
+  final bool plus;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final pulse = .92 + math.sin(phase * math.pi * 2) * .06;
+    final path = Path()
+      ..moveTo(size.width * .5, size.height * .06)
+      ..cubicTo(size.width * .42, size.height * .22, size.width * .12, size.height * .48, size.width * .16, size.height * .68)
+      ..cubicTo(size.width * .19, size.height * .91, size.width * .36, size.height, size.width * .5, size.height)
+      ..cubicTo(size.width * .68, size.height, size.width * .86, size.height * .86, size.width * .85, size.height * .67)
+      ..cubicTo(size.width * .84, size.height * .47, size.width * .58, size.height * .21, size.width * .5, size.height * .06)
+      ..close();
+    canvas.save();
+    canvas.translate(size.width * (1 - pulse) / 2, size.height * (1 - pulse) / 2);
+    canvas.scale(pulse);
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = tint.withValues(alpha: .13)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7),
+    );
+    canvas.drawPath(
+      path,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            const Color(0xFFE7F4ED).withValues(alpha: .92),
+            tint.withValues(alpha: .8),
+            tint.withValues(alpha: .28),
+          ],
+        ).createShader(Offset.zero & size),
+    );
+    canvas.drawPath(
+      path,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = .7
+        ..color = const Color(0xBFE8F4EC),
+    );
+    canvas.drawCircle(
+      Offset(size.width * .39, size.height * .35),
+      2,
+      Paint()..color = Colors.white.withValues(alpha: .82),
+    );
+    if (plus) {
+      final plusPaint = Paint()
+        ..color = const Color(0xFF263D40)
+        ..strokeWidth = 1.4
+        ..strokeCap = StrokeCap.round;
+      canvas.drawLine(
+        Offset(size.width * .5, size.height * .57),
+        Offset(size.width * .5, size.height * .78),
+        plusPaint,
+      );
+      canvas.drawLine(
+        Offset(size.width * .34, size.height * .675),
+        Offset(size.width * .66, size.height * .675),
+        plusPaint,
+      );
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _WaterDropPainter oldDelegate) =>
+      oldDelegate.phase != phase || oldDelegate.tint != tint || oldDelegate.plus != plus;
 }

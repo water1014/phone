@@ -638,22 +638,25 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       _sending = true;
     });
     FocusScope.of(context).unfocus();
-    unawaited(_saveDraft(''));
-    await _persistChat();
-    try {
-      await ChatMemoryStore.captureUserMessage(
-        text: value,
-        conversationId: _activeConversationId,
-        createdAt: userMessageTime,
-      );
-    } catch (_) {
-      // Memory capture must never block sending or saving the original message.
-    }
-    WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToLatest());
-
+    unawaited(_saveDraft('').catchError((_) {}));
     final cancelToken = CancelToken();
     _activeCancelToken = cancelToken;
     try {
+      // Persistence is part of the send transaction. Keep it inside the same
+      // guarded path as the network request so a storage error cannot escape
+      // the async callback and paint Flutter's red error screen.
+      await _persistChat();
+      try {
+        await ChatMemoryStore.captureUserMessage(
+          text: value,
+          conversationId: _activeConversationId,
+          createdAt: userMessageTime,
+        );
+      } catch (_) {
+        // Memory capture must never block sending or saving the original message.
+      }
+      WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToLatest());
+
       final config = await ChatApiConfigStore.load();
       if (!mounted) return;
       final currentModelKey = '${config.provider}:${config.model}';
@@ -1187,7 +1190,12 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
           ));
         }
       });
-      await _persistChat();
+      try {
+        await _persistChat();
+      } catch (_) {
+        // The in-memory conversation remains available even if local storage
+        // is temporarily unavailable. Never leak a second persistence error.
+      }
       WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToLatest());
     } finally {
       _activeCancelToken = null;
@@ -1224,15 +1232,18 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     final failedMessage = _messages[userIndex];
     final text = failedMessage.text;
     setState(() {
+      // Remove the exact failed message before removing system notices.
+      // Removing notices first can shift userIndex and make removeAt target
+      // the wrong message (or throw RangeError on a retry).
+      _messages.remove(failedMessage);
       _messages.removeWhere((message) => message.isSystem && message.text.startsWith('连接没有成功：'));
-      _messages.removeAt(userIndex);
       _input.text = text;
       _pendingImagePath = failedMessage.imagePath;
       _pendingFilePath = failedMessage.attachmentPath;
       _pendingFileName = failedMessage.attachmentName;
       _pendingFileSize = failedMessage.attachmentSize;
     });
-    await _saveDraft(text);
+    try { await _saveDraft(text); } catch (_) {}
     await _send();
   }
 
