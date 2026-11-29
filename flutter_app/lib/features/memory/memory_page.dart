@@ -455,8 +455,9 @@ class _MemoryPageState extends State<MemoryPage> {
                     builder: (_) => MemoryCurtainPage(
                       records: _records,
                       onOpenMemory: (id) {
-                        final selected = _records.where((record) => record.id == id).firstOrNull;
-                        if (selected == null) return;
+                        final matches = _records.where((record) => record.id == id);
+                        if (matches.isEmpty) return;
+                        final selected = matches.first;
                         Navigator.of(context).pop();
                         WidgetsBinding.instance.addPostFrameCallback((_) {
                           if (mounted) _showDetail(selected);
