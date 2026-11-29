@@ -577,7 +577,6 @@ abstract final class ChatMemoryStore {
     required List<ChatMessageRecord> messages,
   }) async {
     final prefs = await SharedPreferences.getInstance();
-    await ensureOriginalMessageIndex();
     final conversations = await ChatConversationStore.loadConversations();
     DateTime? updatedAt;
     for (final conversation in conversations) {

@@ -954,6 +954,9 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                 reasoningDelta: plan.reasoning,
                 inputTokens: plan.inputTokens,
                 outputTokens: plan.outputTokens,
+                cacheHitTokens: plan.cacheHitTokens,
+                cacheMissTokens: plan.cacheMissTokens,
+                cacheCreationTokens: plan.cacheCreationTokens,
                 finished: true,
               ));
             } else {
@@ -969,6 +972,9 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
               reasoningDelta: plan.reasoning,
               inputTokens: plan.inputTokens,
               outputTokens: plan.outputTokens,
+              cacheHitTokens: plan.cacheHitTokens,
+              cacheMissTokens: plan.cacheMissTokens,
+              cacheCreationTokens: plan.cacheCreationTokens,
               finished: true,
             ));
           }
@@ -3075,7 +3081,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     final name = message.attachmentName ?? '附件';
     final ext = name.contains('.') ? name.split('.').last.toUpperCase() : 'FILE';
     return Container(
-      width: 238,
+      width: 278,
       margin: const EdgeInsets.only(bottom: 7),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -3096,12 +3102,20 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
           Text('$ext · ${_formatFileSize(message.attachmentSize ?? 0)}', style: const TextStyle(fontSize: 9, color: Color(0xFF999999))),
         ])),
         IconButton(
+          tooltip: '用其他应用打开',
+          visualDensity: VisualDensity.compact,
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints(minWidth: 32, minHeight: 34),
+          onPressed: message.attachmentPath == null ? null : () => OpenFilex.open(message.attachmentPath!),
+          icon: const Icon(Icons.open_in_new_rounded, size: 18, color: Color(0xFF666666)),
+        ),
+        IconButton(
           tooltip: '保存到手机',
           visualDensity: VisualDensity.compact,
           padding: EdgeInsets.zero,
-          constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+          constraints: const BoxConstraints(minWidth: 32, minHeight: 34),
           onPressed: () => _saveAttachmentToDevice(message),
-          icon: const Icon(Icons.download_rounded, size: 19, color: Color(0xFF666666)),
+          icon: const Icon(Icons.download_rounded, size: 18, color: Color(0xFF666666)),
         ),
       ]),
     );
@@ -3127,35 +3141,32 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
 
   Future<void> _previewPdf(String path, String fileName) async {
     if (!mounted) return;
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) => Dialog(
-        insetPadding: const EdgeInsets.all(10),
-        clipBehavior: Clip.antiAlias,
-        child: SizedBox(
-          width: double.maxFinite,
-          height: MediaQuery.sizeOf(context).height * .86,
-          child: Column(children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 8, 6, 8),
-              child: Row(children: [
-                const Icon(Icons.picture_as_pdf_outlined, size: 18),
-                const SizedBox(width: 8),
-                Expanded(child: Text(fileName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600))),
-                IconButton(onPressed: () => Navigator.pop(dialogContext), icon: const Icon(Icons.close_rounded)),
-              ]),
+    await Navigator.of(context).push<void>(MaterialPageRoute(
+      builder: (_) => Scaffold(
+        backgroundColor: Colors.white,
+        appBar: AppBar(
+          backgroundColor: Colors.white,
+          foregroundColor: const Color(0xFF222222),
+          title: Text(fileName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14)),
+          actions: [
+            IconButton(
+              tooltip: '用其他应用打开',
+              onPressed: () => OpenFilex.open(path),
+              icon: const Icon(Icons.open_in_new_rounded),
             ),
-            const Divider(height: 1),
-            Expanded(child: PdfPreview(
-              build: (_) => File(path).readAsBytes(),
-              pdfFileName: fileName,
-              canChangeOrientation: false,
-              canChangePageFormat: false,
-            )),
-          ]),
+          ],
+        ),
+        body: SafeArea(
+          top: false,
+          child: PdfPreview(
+            build: (_) => File(path).readAsBytes(),
+            pdfFileName: fileName,
+            canChangeOrientation: false,
+            canChangePageFormat: false,
+          ),
         ),
       ),
-    );
+    ));
   }
 
   Future<void> _previewHtml(String path) async {
@@ -3170,30 +3181,27 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       ))
       ..loadFile(path);
     if (!mounted) return;
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) => Dialog(
-        insetPadding: const EdgeInsets.all(10),
-        clipBehavior: Clip.antiAlias,
-        child: SizedBox(
-          width: double.maxFinite,
-          height: MediaQuery.sizeOf(context).height * .82,
-          child: Column(children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 9, 6, 9),
-              child: Row(children: [
-                const Icon(Icons.code_rounded, size: 18),
-                const SizedBox(width: 8),
-                const Expanded(child: Text('HTML 作品预览', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600))),
-                IconButton(onPressed: () => Navigator.pop(dialogContext), icon: const Icon(Icons.close_rounded)),
-              ]),
+    await Navigator.of(context).push<void>(MaterialPageRoute(
+      builder: (_) => Scaffold(
+        backgroundColor: Colors.white,
+        appBar: AppBar(
+          backgroundColor: Colors.white,
+          foregroundColor: const Color(0xFF222222),
+          title: const Text('HTML 作品预览', style: TextStyle(fontSize: 14)),
+          actions: [
+            IconButton(
+              tooltip: '用其他应用打开',
+              onPressed: () => OpenFilex.open(path),
+              icon: const Icon(Icons.open_in_new_rounded),
             ),
-            const Divider(height: 1),
-            Expanded(child: WebViewWidget(controller: controller)),
-          ]),
+          ],
+        ),
+        body: SafeArea(
+          top: false,
+          child: WebViewWidget(controller: controller),
         ),
       ),
-    );
+    ));
   }
 
   Future<void> _playAudio(String path) async {

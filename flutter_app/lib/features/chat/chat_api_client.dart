@@ -111,12 +111,18 @@ class ChatToolPlan {
     this.toolCalls = const [],
     this.inputTokens,
     this.outputTokens,
+    this.cacheHitTokens,
+    this.cacheMissTokens,
+    this.cacheCreationTokens,
   });
   final String content;
   final String reasoning;
   final List<Map<String, dynamic>> toolCalls;
   final int? inputTokens;
   final int? outputTokens;
+  final int? cacheHitTokens;
+  final int? cacheMissTokens;
+  final int? cacheCreationTokens;
 }
 
 class ChatApiClient {
@@ -304,6 +310,9 @@ class ChatApiClient {
           toolCalls: calls,
           inputTokens: (usage?['prompt_tokens'] as num?)?.toInt(),
           outputTokens: (usage?['completion_tokens'] as num?)?.toInt(),
+          cacheHitTokens: _cacheHitTokens(usage),
+          cacheMissTokens: _cacheMissTokens(usage),
+          cacheCreationTokens: _cacheCreationTokens(usage),
         );
       } on DioException catch (error) {
         lastError = error;

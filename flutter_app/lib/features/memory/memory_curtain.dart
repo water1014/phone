@@ -142,16 +142,17 @@ class _MemoryCurtainState extends State<MemoryCurtain>
     )..repeat();
   }
 
-  List<_CurtainDrop> _drops(double width) {
+  List<_CurtainDrop> _drops(double stageWidth) {
     final result = <_CurtainDrop>[];
+    final columnWidth = stageWidth / widget.strands.length;
     for (var strandIndex = 0; strandIndex < widget.strands.length; strandIndex++) {
       final strand = widget.strands[strandIndex];
-      final x = width * (0.1 + strandIndex * 0.2);
+      final x = columnWidth * (strandIndex + .5);
       for (var dropIndex = 0; dropIndex < strand.drops.length && dropIndex < 4; dropIndex++) {
         result.add(_CurtainDrop(
           item: strand.drops[dropIndex],
           x: x,
-          y: 82 + dropIndex * 52.0,
+          y: 84 + dropIndex * 45.0,
           strand: strandIndex,
         ));
       }
@@ -163,8 +164,10 @@ class _MemoryCurtainState extends State<MemoryCurtain>
   Widget build(BuildContext context) {
     return LayoutBuilder(builder: (context, constraints) {
       final width = constraints.maxWidth;
-      final stageHeight = (width * 0.82).clamp(292.0, 340.0).toDouble();
-      final drops = _drops(width);
+      final stageWidth = (width - 36).clamp(240.0, 720.0).toDouble();
+      final stageHeight = (stageWidth * .9).clamp(270.0, 340.0).toDouble();
+      final columnWidth = stageWidth / widget.strands.length;
+      final drops = _drops(stageWidth);
       return SingleChildScrollView(
         physics: const BouncingScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(18, 12, 18, 34),
@@ -209,7 +212,7 @@ class _MemoryCurtainState extends State<MemoryCurtain>
             const SizedBox(height: 22),
             Container(
               height: stageHeight,
-              width: double.infinity,
+              width: stageWidth,
               clipBehavior: Clip.antiAlias,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(25),
@@ -231,16 +234,18 @@ class _MemoryCurtainState extends State<MemoryCurtain>
                   for (var i = 0; i < widget.strands.length; i++)
                     Positioned(
                       top: 17,
-                      left: width * (0.1 + i * 0.2) - 33,
-                      width: 66,
+                      left: columnWidth * i,
+                      width: columnWidth,
                       child: Column(
                         children: [
                           Text(
                             widget.strands[i].zh,
                             maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
                             style: const TextStyle(
                               color: Color(0xFFD8E5E3),
-                              fontSize: 10,
+                              fontSize: 9,
                               letterSpacing: 1,
                               fontWeight: FontWeight.w500,
                             ),
@@ -249,9 +254,11 @@ class _MemoryCurtainState extends State<MemoryCurtain>
                           Text(
                             widget.strands[i].en,
                             maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
                             style: const TextStyle(
                               color: Color(0x718DA8AC),
-                              fontSize: 6,
+                              fontSize: 5.5,
                               letterSpacing: .8,
                             ),
                           ),
@@ -292,7 +299,7 @@ class _MemoryCurtainState extends State<MemoryCurtain>
                   for (var i = 0; i < widget.strands.length; i++)
                     if (widget.strands[i].awaitingRain && widget.strands[i].drops.isEmpty)
                       Positioned(
-                        left: width * (0.1 + i * 0.2) - 17,
+                        left: columnWidth * (i + .5) - 17,
                         top: stageHeight * .69,
                         width: 34,
                         height: 42,
