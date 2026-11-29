@@ -5,7 +5,6 @@ import {
   Palette, Puzzle, Settings2, Smile, Sparkles, Users, Wallet, WandSparkles, X
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import { getRuntimeInfo } from './native';
 
 type Page = 'home' | 'chat' | 'diary' | 'settings' | 'memory' | 'more';
 type Message = { text: string; time: string };
@@ -36,6 +35,8 @@ const groups: { title: string; items: NavItem[] }[] = [
 const read = (key:string, fallback:string) => localStorage.getItem(key) ?? fallback;
 const readList = <T,>(key:string, fallback:T[]):T[] => { try { const v=localStorage.getItem(key); return v?JSON.parse(v):fallback; } catch { return fallback; } };
 const defaultMessages:Message[] = [];
+function readHomeMessages():Message[]{return readList<any>('xw_home_messages',defaultMessages).map(m=>({text:String(m.text??m.content??''),time:String(m.time??m.date??'')})).slice(0,3);}
+function readLatestDiary():Diary|null{try{const raw=localStorage.getItem('xw_home_latest_diary');if(!raw)return null;const m=JSON.parse(raw);return {date:String(m.date??m.time??''),text:String(m.text??m.content??m.body??'')};}catch{return null;}}
 function HomeCard({children,className='',onClick}:{children:React.ReactNode;className?:string;onClick?:()=>void}) {
   return <section className={'home-card '+className} onClick={onClick}>{children}</section>;
 }
@@ -43,18 +44,17 @@ function App() {
   const [page,setPage]=useState<Page>('home');
   const [drawer,setDrawer]=useState(false);
   const [now,setNow]=useState(new Date());
-  const [runtime,setRuntime]=useState('网页预览模式');
   const [bio,setBio]=useState(read('xw_bio',''));
   const [quote,setQuote]=useState(read('xw_quote',''));
   const [since,setSince]=useState(read('xw_loveDate','2026-10-28'));
-  const [messages]=useState<Message[]>(readList('xw_home_messages',defaultMessages));
-  const [diary]=useState<Diary|null>(()=>{try{const v=localStorage.getItem('xw_home_latest_diary');return v?JSON.parse(v):null;}catch{return null;}});
+  const [messages]=useState<Message[]>(readHomeMessages);
+  const [diary]=useState<Diary|null>(readLatestDiary);
   const [memoryCount]=useState(Number(read('xw_home_memory_count','0')));
   const [diaryCount]=useState(Number(read('xw_home_diary_count','0')));
   const [photoCount]=useState(Number(read('xw_home_photo_count','0')));
   const [avatar]=useState(read('xw_ava_his',''));
   const [toast,setToast]=useState('');
-  useEffect(()=>{const timer=window.setInterval(()=>setNow(new Date()),20000);getRuntimeInfo().then(v=>setRuntime(v.available?'Android 原生模式':'网页预览模式'));return()=>window.clearInterval(timer);},[]);
+  useEffect(()=>{const timer=window.setInterval(()=>setNow(new Date()),20000);return()=>window.clearInterval(timer);},[]);
   const days=useMemo(()=>{const d=new Date(since+'T00:00:00');return Number.isNaN(d.getTime())?'—':Math.max(0,Math.floor((new Date().setHours(0,0,0,0)-d.getTime())/86400000));},[since,now]);
   const title=({home:'小窝',chat:'聊天',diary:'日记',settings:'设置',memory:'记忆',more:'全部功能'} as Record<Page,string>)[page];
   function toastMsg(s:string){setToast(s);window.setTimeout(()=>setToast(''),2100);}
@@ -82,7 +82,6 @@ function App() {
         <header className="home-topbar">
           <button className="square-button" aria-label="打开侧栏" onClick={()=>setDrawer(true)}><Menu size={19}/></button>
           {page==='home'?<div className="clock-block"><strong>{clock}</strong><span>{dateText}<br/>{weekday}</span></div>:<div className="inner-page-title"><button className="back-button" onClick={()=>setPage('home')}><ArrowLeft size={19}/></button>{title}</div>}
-          {page==='home'&&<span className="runtime-label">{runtime}</span>}
         </header>
         {page==='home'&&<div className="home-dashboard">
           <HomeCard className="profile-card">
