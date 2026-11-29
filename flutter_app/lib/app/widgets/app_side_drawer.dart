@@ -67,6 +67,8 @@ class AppSideDrawer extends StatelessWidget {
       context.push('/schedule');
     } else if (entry.id == 'mood') {
       context.push('/mood');
+    } else if (entry.id == 'ledger') {
+      context.push('/ledger');
     } else if (entry.id == 'home') {
       context.go('/');
     } else {
