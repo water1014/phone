@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:printing/printing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import '../../app/theme/app_theme.dart';
 import '../../app/widgets/app_side_drawer.dart';
@@ -22,6 +23,10 @@ class _WorkspacePageState extends State<WorkspacePage> {
   bool _loading = true;
   String _filter = '全部';
   String _query = '';
+  Map<String, String> _manualCategories = {};
+  List<String> _customCategories = [];
+  static const _categoryStorageKey = 'workspace.manual_categories.v1';
+  static const _customCategoryStorageKey = 'workspace.custom_categories.v1';
 
   @override
   void initState() {
@@ -32,6 +37,18 @@ class _WorkspacePageState extends State<WorkspacePage> {
   Future<void> _loadFiles() async {
     setState(() => _loading = true);
     try {
+      final prefs = await SharedPreferences.getInstance();
+      final storedCategories = prefs.getString(_categoryStorageKey);
+      final storedCustom = prefs.getStringList(_customCategoryStorageKey) ?? const <String>[];
+      if (storedCategories != null) {
+        try {
+          final decoded = Map<String, dynamic>.from(jsonDecode(storedCategories) as Map);
+          _manualCategories = decoded.map((key, value) => MapEntry(key, value.toString()));
+        } catch (_) {
+          _manualCategories = {};
+        }
+      }
+      _customCategories = storedCustom;
       final directory = await getApplicationDocumentsDirectory();
       final generated = Directory('${directory.path}/chat_generated');
       final found = <String, _WorkspaceFile>{};
@@ -70,7 +87,8 @@ class _WorkspacePageState extends State<WorkspacePage> {
         '文档' => const {'pdf', 'docx', 'pptx', 'xlsx', 'csv', 'txt', 'md', 'rtf'}.contains(file.extension),
         '网页' => const {'html', 'htm', 'css', 'js', 'svg'}.contains(file.extension),
         '图片' => const {'png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp'}.contains(file.extension),
-        _ => true,
+        '全部' => true,
+        _ => _categoryFor(file) == _filter,
       };
       return matchesQuery && matchesFilter;
     }).toList();
@@ -93,6 +111,8 @@ class _WorkspacePageState extends State<WorkspacePage> {
               SizedBox(height: 3),
               Text('宋祁为你制作的文件与作品都收在这里', style: TextStyle(fontSize: 10, color: AppColors.muted)),
             ])),
+            _HeaderButton(icon: Icons.create_new_folder_outlined, onTap: _createCategory),
+            const SizedBox(width: 7),
             _HeaderButton(icon: Icons.refresh_rounded, onTap: _loadFiles),
           ]),
         )),
@@ -117,7 +137,7 @@ class _WorkspacePageState extends State<WorkspacePage> {
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 16),
             children: [
-              for (final label in const ['全部', '文档', '网页', '图片'])
+              for (final label in ['全部', '文档', '网页', '图片', ..._customCategories])
                 Padding(
                   padding: const EdgeInsets.only(right: 8),
                   child: ChoiceChip(
@@ -192,7 +212,7 @@ class _WorkspacePageState extends State<WorkspacePage> {
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(file.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.ink)),
             const SizedBox(height: 5),
-            Text('${file.extension.toUpperCase()}  ·  ${_formatSize(file.size)}', style: const TextStyle(fontSize: 10, color: AppColors.muted)),
+            Text('${file.extension.toUpperCase()}  ·  ${_formatSize(file.size)}  ·  ${_categoryFor(file)}', style: const TextStyle(fontSize: 10, color: AppColors.muted)),
             const SizedBox(height: 3),
             Text(_formatDate(file.modified), style: const TextStyle(fontSize: 10, color: AppColors.muted)),
           ])),
@@ -201,11 +221,90 @@ class _WorkspacePageState extends State<WorkspacePage> {
             onPressed: () => _saveFile(file),
             icon: const Icon(Icons.download_outlined, size: 20, color: AppColors.secondary),
           ),
-          const Icon(Icons.chevron_right_rounded, size: 18, color: AppColors.muted),
+          PopupMenuButton<String>(
+            tooltip: '管理分类',
+            padding: EdgeInsets.zero,
+            icon: const Icon(Icons.more_vert_rounded, size: 19, color: AppColors.muted),
+            onSelected: (value) {
+              if (value == '__category__') _chooseCategory(file);
+              if (value == '__reset__') _setManualCategory(file, null);
+            },
+            itemBuilder: (_) => [
+              const PopupMenuItem(value: '__category__', child: Text('移动到分类')),
+              if (_manualCategories.containsKey(file.path)) const PopupMenuItem(value: '__reset__', child: Text('恢复自动分类')),
+            ],
+          ),
         ]),
       ),
     ),
   );
+
+  String _categoryFor(_WorkspaceFile file) {
+    final manual = _manualCategories[file.path];
+    if (manual != null && manual.isNotEmpty) return manual;
+    final ext = file.extension;
+    if (const {'pdf', 'docx', 'pptx', 'xlsx', 'csv', 'txt', 'md', 'rtf'}.contains(ext)) return '文档';
+    if (const {'html', 'htm', 'css', 'js', 'svg'}.contains(ext)) return '网页';
+    if (const {'png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp'}.contains(ext)) return '图片';
+    return '其他';
+  }
+
+  Future<void> _persistCategories() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_categoryStorageKey, jsonEncode(_manualCategories));
+    await prefs.setStringList(_customCategoryStorageKey, _customCategories);
+  }
+
+  Future<void> _createCategory() async {
+    final controller = TextEditingController();
+    final name = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('新建分类'),
+        content: TextField(controller: controller, autofocus: true, maxLength: 16, decoration: const InputDecoration(hintText: '例如：学习资料、宋祁写给我的')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('取消')),
+          TextButton(onPressed: () => Navigator.pop(dialogContext, controller.text.trim()), child: const Text('创建')),
+        ],
+      ),
+    );
+    controller.dispose();
+    final value = name?.trim() ?? '';
+    if (value.isEmpty || !mounted) return;
+    if (['全部', '文档', '网页', '图片', '其他'].contains(value) || _customCategories.contains(value)) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('这个分类名称已经被使用了')));
+      return;
+    }
+    setState(() => _customCategories = [..._customCategories, value]);
+    await _persistCategories();
+  }
+
+  Future<void> _chooseCategory(_WorkspaceFile file) async {
+    final choices = ['文档', '网页', '图片', '其他', ..._customCategories];
+    final selected = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        title: const Text('移动到分类'),
+        children: [
+          for (final category in choices)
+            SimpleDialogOption(onPressed: () => Navigator.pop(dialogContext, category), child: Row(children: [if (_categoryFor(file) == category) const Icon(Icons.check_rounded, size: 17) else const SizedBox(width: 17), const SizedBox(width: 9), Text(category)])),
+        ],
+      ),
+    );
+    if (selected == null || !mounted) return;
+    await _setManualCategory(file, selected);
+  }
+
+  Future<void> _setManualCategory(_WorkspaceFile file, String? category) async {
+    setState(() {
+      if (category == null) {
+        _manualCategories.remove(file.path);
+      } else {
+        _manualCategories[file.path] = category;
+      }
+    });
+    await _persistCategories();
+  }
 
   Future<void> _preview(_WorkspaceFile file) async {
     if (!await File(file.path).exists()) {
