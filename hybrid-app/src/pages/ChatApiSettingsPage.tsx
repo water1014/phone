@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ArrowLeft, Eye, EyeOff, LockKeyhole, Save } from 'lucide-react';
-import { readLegacyChatData, readSecureValue, writeSecureValue } from '../native';
+import { loadChatApiConfig } from './chatApi';
 import './chat-api-settings.css';
 
 type Provider = 'deepseek' | 'opencode' | 'openai';
@@ -23,22 +23,9 @@ export function ChatApiSettingsPage({onBack}:Props){
   useEffect(()=>{
     let live=true;
     void (async()=>{
-      let stored:Partial<Config>={};
-      try{stored=JSON.parse(localStorage.getItem(KEY)||'{}') as Partial<Config>}catch{}
-      const legacy=await readLegacyChatData();
-      const p=legacy.preferences||{};
-      const provider=(stored.provider||p['chat.api.provider']||'deepseek') as Provider;
-      const safeProvider=provider in defaults?provider:'deepseek';
-      const secret=await readSecureValue('chat.api.key');
-      const headers=await readSecureValue('chat.api.headers');
+      const stored=await loadChatApiConfig();
       if(!live)return;
-      setConfig({
-        provider:safeProvider,
-        baseUrl:stored.baseUrl||p['chat.api.url']||defaults[safeProvider].baseUrl,
-        model:stored.model||p['chat.api.model']||defaults[safeProvider].model,
-        apiKey:secret,
-        customHeaders:headers||p['chat.api.headers']||''
-      });
+      setConfig(stored);
       setLoading(false);
     })();
     return()=>{live=false};
