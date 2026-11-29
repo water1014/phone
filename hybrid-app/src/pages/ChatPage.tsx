@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { scopeChatCss } from './chatCss';
-import { readChatArchive, writeChatArchive, migrateFlutterChatMessages, writeFlutterConversationBackup, type StoredChatMessage } from './chatStore';
+import { readChatArchive, writeChatArchive, migrateFlutterChatMessages, writeFlutterConversationBackup, searchFlutterConversationArchive, type StoredChatMessage } from './chatStore';
 import { readLegacyChatData } from '../native';
 import { migrateFlutterChatPreferences } from './chatPreferencesMigration';
 import { captureChatMemory, migrateFlutterMemories, searchChatMemories } from './chatMemory';
@@ -213,6 +213,9 @@ export function ChatPage({ onOpenDrawer, onOpenSettings }: Props) {
       const recentIds=new Set(recentMessages.map(item=>item.id));
       const originalMatches=retrieveOriginalMessages(messages,text,recentIds);
       if(originalMatches.length)dynamicContext.push('[相关原始聊天记录]\n以下内容来自本地完整聊天档案，保持原文，不是摘要：\n'+originalMatches.map(item=>'['+(item.role==='user'?'用户':'宋祁')+'｜'+new Date(item.time).toLocaleString('zh-CN')+']\n'+item.text).join('\n\n'));
+      const excludedArchiveKeys=new Set(messages.map(item=>item.time+':'+item.role+':'+item.text));
+      const archivedMatches=await searchFlutterConversationArchive(text,excludedArchiveKeys,3);
+      if(archivedMatches.length)dynamicContext.push('[其他聊天窗口中的相关原始记录]\\n以下内容来自此前聊天窗口，保持原文，不是摘要：\\n'+archivedMatches.map(item=>'['+item.conversationTitle+'｜'+(item.role==='user'?'用户':'宋祁')+'｜'+new Date(item.time).toLocaleString('zh-CN')+']\\n'+item.text).join('\\n\\n'));
       const memoryMatches=searchChatMemories(text,4);
       if(memoryMatches.length)dynamicContext.push('[独立长期记忆]\n以下记忆仅作辅助背景，不得覆盖用户当前表达：\n'+memoryMatches.map(item=>'- ['+item.category+'] '+item.content).join('\n'));
       if(dynamicContext.length){
