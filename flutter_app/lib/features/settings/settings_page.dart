@@ -201,30 +201,37 @@ class _SettingsPageState extends State<SettingsPage> {
           ]),
   );
 
-  Widget _profileHeader() => Container(
-    margin: const EdgeInsets.only(bottom: 19),
-    padding: const EdgeInsets.all(16),
-    decoration: BoxDecoration(
-      color: Colors.white,
+  Widget _profileHeader() => Material(
+    color: Colors.transparent,
+    child: InkWell(
+      onTap: () => setState(() => _selectedTab = 1),
       borderRadius: BorderRadius.circular(15),
-      border: Border.all(color: _line),
-    ),
-    child: Row(children: [
-      Container(
-        width: 48, height: 48,
-        decoration: BoxDecoration(color: _soft, borderRadius: BorderRadius.circular(15)),
-        child: const Icon(Icons.tune_rounded, size: 23, color: _ink),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 19),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(15),
+          border: Border.all(color: _line),
+        ),
+        child: Row(children: [
+          Container(
+            width: 48, height: 48,
+            decoration: BoxDecoration(color: _soft, borderRadius: BorderRadius.circular(15)),
+            child: const Icon(Icons.tune_rounded, size: 23, color: _ink),
+          ),
+          const SizedBox(width: 12),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('${_myName.text.isEmpty ? '我' : _myName.text}  ·  ${_partnerName.text.isEmpty ? '宋祁' : _partnerName.text}',
+              maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: _ink)),
+            const SizedBox(height: 4),
+            const Text('小窝偏好、关系档案与应用管理', style: TextStyle(fontSize: 10, color: _muted)),
+          ])),
+          const Icon(Icons.chevron_right_rounded, color: Color(0xFFB7BAC0), size: 19),
+        ]),
       ),
-      const SizedBox(width: 12),
-      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('${_myName.text.isEmpty ? '我' : _myName.text}  ·  ${_partnerName.text.isEmpty ? '宋祁' : _partnerName.text}',
-          maxLines: 1, overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: _ink)),
-        const SizedBox(height: 4),
-        const Text('小窝偏好、关系档案与应用管理', style: TextStyle(fontSize: 10, color: _muted)),
-      ])),
-      const Icon(Icons.chevron_right_rounded, color: Color(0xFFB7BAC0), size: 19),
-    ]),
+    ),
   );
 
   Widget _sectionTabs() => Padding(
@@ -237,6 +244,7 @@ class _SettingsPageState extends State<SettingsPage> {
         border: Border.all(color: _line),
       ),
       child: SingleChildScrollView(
+        key: const PageStorageKey<String>('settings-section-tabs'),
         scrollDirection: Axis.horizontal,
         child: Row(children: [
           _tabItem('外观', 0, Icons.palette_outlined),
@@ -287,6 +295,7 @@ class _SettingsPageState extends State<SettingsPage> {
   };
 
   Widget _pageList(List<Widget> children) => ListView(
+    key: PageStorageKey<String>('settings-tab-$_selectedTab'),
     padding: const EdgeInsets.fromLTRB(16, 10, 16, 30),
     children: children,
   );
