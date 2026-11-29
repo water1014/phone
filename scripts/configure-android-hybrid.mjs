@@ -127,7 +127,9 @@ class XiaowoNativePlugin : Plugin() {
     fun cancelChatRequest(call: PluginCall) {
         val requestId = call.getString("requestId") ?: return call.reject("Missing request ID")
         activeChatRequests.remove(requestId)?.disconnect()
-        val result = JSObject()\n        result.put("success", true)\n        call.resolve(result)
+        val result = JSObject()
+        result.put("success", true)
+        call.resolve(result)
     }
 
     // Read only the non-secret Flutter SharedPreferences entries needed to
@@ -189,7 +191,9 @@ class XiaowoNativePlugin : Plugin() {
             val encrypted = cipher.doFinal(value.toByteArray(Charsets.UTF_8))
             val packed = cipher.iv + encrypted
             securePrefs().edit().putString(name, android.util.Base64.encodeToString(packed, android.util.Base64.NO_WRAP)).apply()
-            call.resolve(JSObject().put("success", true))
+            val result = JSObject()
+            result.put("success", true)
+            call.resolve(result)
         } catch (error: Exception) {
             call.reject("Unable to encrypt secure value", error)
         }
