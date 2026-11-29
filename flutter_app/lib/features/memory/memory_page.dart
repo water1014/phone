@@ -577,7 +577,7 @@ class _MemoryPageState extends State<MemoryPage> {
                   SizedBox(height: 250, child: _EmptyMemory(onAdd: () => _edit(), hasAny: _records.isNotEmpty))
                 else ...[
                   Row(children: [
-                    const Expanded(child: Text('记忆条目', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF6D6D72))),
+                    const Expanded(child: Text('记忆条目', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF6D6D72)))),
                     GestureDetector(
                       onTap: () => setState(() => _oldestFirst = !_oldestFirst),
                       behavior: HitTestBehavior.opaque,
@@ -1005,25 +1005,6 @@ class _MemoryDetailSheet extends StatelessWidget {
   }
 }
 
-class _MemoryPaperPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final dot = Paint()..color = const Color(0xFFEDEDED);
-    for (double y = 9; y < size.height; y += 14) {
-      for (double x = 9; x < size.width; x += 14) {
-        canvas.drawCircle(Offset(x, y), .55, dot);
-      }
-    }
-    final hole = Paint()..color = const Color(0xFFF1F1F1);
-    final edge = Paint()..color = const Color(0xFFE5E5E5)..style = PaintingStyle.stroke..strokeWidth = .8;
-    for (double y = 24; y < size.height; y += 54) {
-      canvas.drawCircle(Offset(1, y), 5, hole);
-      canvas.drawCircle(Offset(1, y), 5, edge);
-    }
-  }
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
 class _EmptyMemory extends StatelessWidget {
   const _EmptyMemory({required this.onAdd, required this.hasAny});
   final VoidCallback onAdd;

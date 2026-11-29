@@ -183,7 +183,7 @@ class _ContactsPageState extends State<ContactsPage> {
     final groups = _grouped();
     final prefs = ChatPreferenceStore.value.value;
     return Scaffold(
-      backgroundColor: const Color(0xFFFAFAFA),
+      backgroundColor: const Color(0xFFF2F2F7),
       drawer: const AppSideDrawer(active: 'contacts'),
       body: SafeArea(
         child: Stack(children: [
@@ -194,9 +194,9 @@ class _ContactsPageState extends State<ContactsPage> {
               Positioned(right: 12, child: IconButton(tooltip: '更多', onPressed: _showMore, icon: const Icon(Icons.more_horiz_rounded, color: _ink))),
             ])),
             Expanded(child: _loading ? const Center(child: CircularProgressIndicator(strokeWidth: 2)) :
-              ListView(controller: _listScroll, padding: const EdgeInsets.fromLTRB(0, 6, 25, 112), children: [
+              ListView(controller: _listScroll, padding: const EdgeInsets.fromLTRB(12, 6, 25, 112), children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(18, 5, 18, 16),
+                  padding: const EdgeInsets.fromLTRB(12, 5, 12, 16),
                   child: InkWell(
                     borderRadius: BorderRadius.circular(16),
                     onTap: () => _actionSheet([
@@ -217,7 +217,7 @@ class _ContactsPageState extends State<ContactsPage> {
                 ),
                 const Padding(padding: EdgeInsets.fromLTRB(18, 10, 18, 8), child: Text('联系人', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _muted))),
                 for (final entry in groups.entries) ...[
-                  Padding(key: _groupKeys.putIfAbsent(entry.key, () => GlobalKey()), padding: const EdgeInsets.fromLTRB(18, 19, 18, 7), child: Text(entry.key, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _muted))),
+                  Padding(key: _groupKeys.putIfAbsent(entry.key, () => GlobalKey()), padding: const EdgeInsets.fromLTRB(8, 19, 8, 7), child: Text(entry.key, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _muted))),
                   for (final contact in entry.value)
                     _ContactRow(contact: contact, active: contact.id == _activeId, onTap: () => _detail(contact), onLongPress: () => _contactActions(contact)),
                 ],
@@ -273,7 +273,7 @@ class ContactEditorSheet extends StatefulWidget {
 }
 
 class _ContactEditorSheetState extends State<ContactEditorSheet> {
-  late final TextEditingController _name, _handle, _bio, _prompt, _greeting, _group;
+  late final TextEditingController _name, _handle, _bio, _prompt, _appearance, _imagePrompt, _negativePrompt, _greeting, _group;
   late String _avatar, _kind;
 
   @override
@@ -284,6 +284,9 @@ class _ContactEditorSheetState extends State<ContactEditorSheet> {
     _handle = TextEditingController(text: c?.handle ?? '');
     _bio = TextEditingController(text: c?.bio ?? '');
     _prompt = TextEditingController(text: c?.prompt ?? '');
+    _appearance = TextEditingController(text: c?.appearancePrompt ?? '');
+    _imagePrompt = TextEditingController(text: c?.imagePrompt ?? '');
+    _negativePrompt = TextEditingController(text: c?.negativeImagePrompt ?? '');
     _greeting = TextEditingController(text: c?.greeting ?? '');
     _group = TextEditingController(text: c?.group ?? '');
     _avatar = c?.avatarPath ?? '';
@@ -292,7 +295,7 @@ class _ContactEditorSheetState extends State<ContactEditorSheet> {
 
   @override
   void dispose() {
-    _name.dispose(); _handle.dispose(); _bio.dispose(); _prompt.dispose(); _greeting.dispose(); _group.dispose();
+    _name.dispose(); _handle.dispose(); _bio.dispose(); _prompt.dispose(); _appearance.dispose(); _imagePrompt.dispose(); _negativePrompt.dispose(); _greeting.dispose(); _group.dispose();
     super.dispose();
   }
 
@@ -312,7 +315,9 @@ class _ContactEditorSheetState extends State<ContactEditorSheet> {
     Navigator.of(context).pop(ContactRecord(
       id: old?.id ?? 'contact_${DateTime.now().microsecondsSinceEpoch}',
       name: _name.text.trim(), handle: _handle.text.trim(), bio: _bio.text.trim(),
-      prompt: _prompt.text.trim(), greeting: _greeting.text.trim(), avatarPath: _avatar,
+      prompt: _prompt.text.trim(), appearancePrompt: _appearance.text.trim(),
+      imagePrompt: _imagePrompt.text.trim(), negativeImagePrompt: _negativePrompt.text.trim(),
+      greeting: _greeting.text.trim(), avatarPath: _avatar,
       group: _group.text.trim(), kind: _kind,
       boundContactId: old?.boundContactId ?? '', faceReferencePath: old?.faceReferencePath ?? '',
       createdAt: old?.createdAt ?? DateTime.now(),
@@ -355,9 +360,15 @@ class _ContactEditorSheetState extends State<ContactEditorSheet> {
             _FieldLabel(_kind == 'npc' ? '身份简介' : '简介', child: TextField(controller: _bio, maxLines: 2, decoration: const InputDecoration(hintText: '一句话介绍这个人'))),
             _FieldLabel('分组', child: TextField(controller: _group, decoration: const InputDecoration(hintText: '例如：朋友、家人、同事'))),
             _FieldLabel('开场白', child: TextField(controller: _greeting, maxLines: 3, decoration: const InputDecoration(hintText: '初次聊天时的开场内容'))),
-            _FieldLabel(_kind == 'npc' ? 'NPC 设定' : '角色人设', child: TextField(controller: _prompt, minLines: 5, maxLines: 10, decoration: const InputDecoration(hintText: '外貌、性格、经历、关系、说话方式……'))),
+            _FieldLabel(_kind == 'npc' ? '聊天人设提示词' : '聊天人设提示词', child: TextField(controller: _prompt, minLines: 4, maxLines: 8, decoration: const InputDecoration(hintText: '性格、经历、关系、说话方式、行为边界……'))),
+            const SizedBox(height: 5),
+            Container(width: double.infinity, padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: const Color(0xFFF2F2F7), borderRadius: BorderRadius.circular(12)), child: const Text('下面是专门给图片生成使用的设定，不会混进聊天人设。', style: TextStyle(fontSize: 11, color: _muted, height: 1.5))),
+            const SizedBox(height: 12),
+            _FieldLabel('外貌描述', child: TextField(controller: _appearance, minLines: 3, maxLines: 6, decoration: const InputDecoration(hintText: '固定发色、发型、眼睛、脸型、身高体态、辨识特征……'))),
+            _FieldLabel('生图正向提示词', child: TextField(controller: _imagePrompt, minLines: 3, maxLines: 7, decoration: const InputDecoration(hintText: '可写英文标签或完整提示词，用于生成角色形象……'))),
+            _FieldLabel('生图反向提示词', child: TextField(controller: _negativePrompt, minLines: 2, maxLines: 5, decoration: const InputDecoration(hintText: '不希望出现在图片里的内容，例如错误发色、畸形手指等'))),
             const SizedBox(height: 8),
-            const Text('角色人设只作为聊天背景提供给模型，不会显示在联系人主页。', style: TextStyle(fontSize: 11, color: _muted, height: 1.5)),
+            const Text('聊天人设只影响对话；外貌描述和生图提示词单独保存，供生图功能调用。', style: TextStyle(fontSize: 11, color: _muted, height: 1.5)),
           ])),
         ]),
       ),
@@ -380,7 +391,9 @@ class _ContactDetailSheet extends StatelessWidget {
       if (contact.handle.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text('@${contact.handle}', style: const TextStyle(fontSize: 12, color: _muted))),
       if (contact.bio.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 13), child: Text(contact.bio, textAlign: TextAlign.center, style: const TextStyle(fontSize: 13, color: Color(0xFF5F6670), height: 1.6))),
       const SizedBox(height: 20),
-      if (contact.prompt.isNotEmpty) _DetailBlock(title: '角色设定', value: contact.prompt),
+      if (contact.prompt.isNotEmpty) _DetailBlock(title: '聊天人设', value: contact.prompt),
+      if (contact.appearancePrompt.isNotEmpty) _DetailBlock(title: '外貌描述', value: contact.appearancePrompt),
+      if (contact.imagePrompt.isNotEmpty) _DetailBlock(title: '生图提示词', value: contact.imagePrompt),
       if (contact.greeting.isNotEmpty) _DetailBlock(title: '开场白', value: contact.greeting),
       const SizedBox(height: 14),
       Row(children: [

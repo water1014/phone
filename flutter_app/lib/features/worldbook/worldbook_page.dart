@@ -165,12 +165,12 @@ class _WorldbookPageState extends State<WorldbookPage> {
   Widget build(BuildContext context) {
     final prefs = ChatPreferenceStore.value.value;
     return Scaffold(
-      backgroundColor: const Color(0xFFFAFAFA),
+      backgroundColor: const Color(0xFFF2F2F7),
       drawer: const AppSideDrawer(active: 'worldbook'),
       body: SafeArea(child: Stack(children: [
         Column(children: [
           SizedBox(height: 80, child: Padding(padding: const EdgeInsets.fromLTRB(24, 8, 20, 5), child: Row(children: [
-            const Expanded(child: Text('WORLDBOOK', style: TextStyle(fontSize: 27, fontWeight: FontWeight.w800, letterSpacing: -1.5, color: _ink))),
+            const Expanded(child: Center(child: Text('世界书', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: _ink)))),
             IconButton(onPressed: _menu, icon: const Icon(Icons.more_horiz_rounded, size: 25, color: _ink)),
           ]))),
           if (_searching) Container(
@@ -183,12 +183,12 @@ class _WorldbookPageState extends State<WorldbookPage> {
             ]),
           ),
           Expanded(child: _loading ? const Center(child: CircularProgressIndicator(strokeWidth: 2)) :
-            ListView(padding: const EdgeInsets.fromLTRB(22, 18, 22, 130), children: [
+            ListView(padding: const EdgeInsets.fromLTRB(16, 10, 16, 130), children: [
               Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
                 const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text('YOUR LIBRARY', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 2.2, color: _muted)),
-                  SizedBox(height: 8), Text('世界书', style: TextStyle(fontSize: 32, fontWeight: FontWeight.w800, letterSpacing: -1, color: _ink)),
-                  SizedBox(height: 7), Text('收纳世界背景、人物关系与故事规则。', style: TextStyle(fontSize: 13, color: _muted)),
+                  SizedBox(height: 8), Text('设定资料库', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: _ink)),
+                  SizedBox(height: 5), Text('世界观、人物关系、地点与故事规则', style: TextStyle(fontSize: 11, color: _muted)),
                 ])),
                 Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
                   const Text('聊天注入', style: TextStyle(fontSize: 10, color: _muted)),

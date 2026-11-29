@@ -13,6 +13,9 @@ class ContactRecord {
     this.handle = '',
     this.bio = '',
     this.prompt = '',
+    this.appearancePrompt = '',
+    this.imagePrompt = '',
+    this.negativeImagePrompt = '',
     this.greeting = '',
     this.avatarPath = '',
     this.group = '',
@@ -27,6 +30,9 @@ class ContactRecord {
   final String handle;
   final String bio;
   final String prompt;
+  final String appearancePrompt;
+  final String imagePrompt;
+  final String negativeImagePrompt;
   final String greeting;
   final String avatarPath;
   final String group;
@@ -37,7 +43,8 @@ class ContactRecord {
 
   Map<String, dynamic> toJson() => {
     'id': id, 'name': name, 'handle': handle, 'bio': bio, 'prompt': prompt,
-    'greeting': greeting, 'avatarPath': avatarPath, 'group': group,
+    'appearancePrompt': appearancePrompt, 'imagePrompt': imagePrompt,
+    'negativeImagePrompt': negativeImagePrompt, 'greeting': greeting, 'avatarPath': avatarPath, 'group': group,
     'kind': kind, 'boundContactId': boundContactId,
     'faceReferencePath': faceReferencePath,
     'createdAt': createdAt?.toIso8601String(),
@@ -49,6 +56,9 @@ class ContactRecord {
     handle: (json['handle'] ?? '').toString(),
     bio: (json['bio'] ?? json['description'] ?? '').toString(),
     prompt: (json['prompt'] ?? json['persona'] ?? '').toString(),
+    appearancePrompt: (json['appearancePrompt'] ?? json['appearance'] ?? '').toString(),
+    imagePrompt: (json['imagePrompt'] ?? json['image_prompt'] ?? '').toString(),
+    negativeImagePrompt: (json['negativeImagePrompt'] ?? json['negative_prompt'] ?? '').toString(),
     greeting: (json['greeting'] ?? json['greet'] ?? '').toString(),
     avatarPath: (json['avatarPath'] ?? json['avatar'] ?? '').toString(),
     group: (json['group'] ?? '').toString(),
@@ -60,11 +70,15 @@ class ContactRecord {
 
   ContactRecord copyWith({
     String? name, String? handle, String? bio, String? prompt,
+    String? appearancePrompt, String? imagePrompt, String? negativeImagePrompt,
     String? greeting, String? avatarPath, String? group, String? kind,
     String? boundContactId, String? faceReferencePath,
   }) => ContactRecord(
     id: id, name: name ?? this.name, handle: handle ?? this.handle,
     bio: bio ?? this.bio, prompt: prompt ?? this.prompt,
+    appearancePrompt: appearancePrompt ?? this.appearancePrompt,
+    imagePrompt: imagePrompt ?? this.imagePrompt,
+    negativeImagePrompt: negativeImagePrompt ?? this.negativeImagePrompt,
     greeting: greeting ?? this.greeting, avatarPath: avatarPath ?? this.avatarPath,
     group: group ?? this.group, kind: kind ?? this.kind,
     boundContactId: boundContactId ?? this.boundContactId,
@@ -190,7 +204,9 @@ abstract final class ContactStore {
           : item.id;
       current.add(ContactRecord(
         id: id, name: item.name, handle: item.handle, bio: item.bio,
-        prompt: item.prompt, greeting: item.greeting, avatarPath: item.avatarPath,
+        prompt: item.prompt, appearancePrompt: item.appearancePrompt,
+        imagePrompt: item.imagePrompt, negativeImagePrompt: item.negativeImagePrompt,
+        greeting: item.greeting, avatarPath: item.avatarPath,
         group: item.group, kind: item.kind, boundContactId: item.boundContactId,
         faceReferencePath: item.faceReferencePath, createdAt: item.createdAt,
       ));

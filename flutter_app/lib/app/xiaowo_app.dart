@@ -12,6 +12,7 @@ import '../features/workspace/workspace_page.dart';
 import '../features/memory/memory_page.dart';
 import '../features/mcp/mcp_page.dart';
 import '../features/contacts/contacts_page.dart';
+import '../features/contacts/persona_settings_page.dart';
 import '../features/worldbook/worldbook_page.dart';
 import 'theme/app_theme.dart';
 
@@ -28,6 +29,7 @@ class XiaowoApp extends StatelessWidget {
       GoRoute(path: '/stickers', builder: (context, state) => const StickerPage()),
       GoRoute(path: '/mcp', builder: (context, state) => const McpPage()),
       GoRoute(path: '/contacts', builder: (context, state) => const ContactsPage()),
+      GoRoute(path: '/persona', builder: (context, state) => const PersonaSettingsPage()),
       GoRoute(path: '/worldbook', builder: (context, state) => const WorldbookPage()),
       GoRoute(
         path: '/chat',

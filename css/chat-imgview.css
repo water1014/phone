@@ -1,9 +1,0 @@
-/* chat-imgview.css */
-.imgview{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.92);display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity .25s}
-.imgview.show{opacity:1;pointer-events:auto}
-.imgview img{max-width:100%;max-height:100%;object-fit:contain}
-.imgview .close{position:absolute;top:var(--pad);right:var(--pad);width:2.2rem;height:2.2rem;border-radius:50%;background:rgba(255,255,255,.15);display:flex;align-items:center;justify-content:center;cursor:pointer;border:none;color:#fff;font-size:1rem}
-.imgview .nav{position:absolute;top:50%;transform:translateY(-50%);width:2.2rem;height:2.2rem;border-radius:50%;background:rgba(255,255,255,.15);display:flex;align-items:center;justify-content:center;cursor:pointer;border:none;color:#fff;font-size:1rem}
-.imgview .nav.prev{left:var(--pad)}
-.imgview .nav.next{right:var(--pad)}
-.imgview .counter{position:absolute;bottom:calc(var(--pad) + 2rem);left:50%;transform:translateX(-50%);color:rgba(255,255,255,.7);font-size:.58rem}

@@ -1,9 +1,0 @@
-/* home-grid.css */
-.home-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:.3rem;padding:var(--pad)}
-.home-grid-cell{display:flex;flex-direction:column;align-items:center;gap:.15rem;padding:.3rem .2rem;border-radius:var(--r-sm);cursor:pointer;transition:background .15s}
-.home-grid-cell:hover{background:rgba(0,0,0,.03)}
-.home-grid-cell:active{transform:scale(.92)}
-.home-grid-cell .ico{width:2.4rem;height:2.4rem;border-radius:var(--r-md);background:var(--fill);display:flex;align-items:center;justify-content:center;font-size:1rem;overflow:hidden}
-.home-grid-cell .ico img{width:100%;height:100%;object-fit:cover}
-.home-grid-cell .name{font-size:.46rem;color:var(--ink-2);text-align:center;max-width:2.8rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.home-grid-cell .badge{position:absolute;top:0;right:0;font-size:.36rem;padding:.05rem .2rem;border-radius:999px;background:var(--accent);color:#fff}

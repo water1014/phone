@@ -277,6 +277,21 @@ class ChatSettingsPage extends StatelessWidget {
                 ),
                 const SizedBox(height: 13),
                 _SettingsSection(
+                  icon: Icons.person_pin_circle_outlined,
+                  title: '角色设定',
+                  subtitle: '分别管理聊天人设和生图外貌提示词',
+                  children: [
+                    _SettingsAction(
+                      icon: Icons.tune_rounded,
+                      title: '编辑角色与生图设定',
+                      value: '人设 · 外貌 · 正向 / 反向提示词',
+                      onTap: () => context.push('/persona'),
+                    ),
+                    const SizedBox(height: 4),
+                  ],
+                ),
+                const SizedBox(height: 13),
+                _SettingsSection(
                   icon: Icons.record_voice_over_outlined,
                   title: '旁白与角色表达',
                   subtitle: '控制动作、神态和场景描写',

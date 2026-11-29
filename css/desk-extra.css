@@ -1,4 +1,0 @@
-/* desk-extra.css */
-.desk-extra{position:absolute;bottom:calc(var(--dock-h) + .5rem);left:50%;transform:translateX(-50%);display:flex;gap:.3rem;z-index:5}
-.desk-extra button{width:2.2rem;height:2.2rem;border-radius:50%;background:var(--glass);border:1px solid var(--glass-brd);display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--ink-2);font-size:.8rem;backdrop-filter:blur(12px)}
-.desk-extra button:active{transform:scale(.92)}
