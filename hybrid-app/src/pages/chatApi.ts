@@ -1,7 +1,8 @@
 import { readLegacyChatData, readSecureValue, readLegacySecureValue, writeSecureValue, getRuntimeInfo, nativeChatRequest } from '../native';
 
+export type ChatApiProvider = 'deepseek' | 'opencode' | 'openai';
 export type ChatApiConfig = {
-  provider:string;
+  provider:ChatApiProvider;
   baseUrl:string;
   model:string;
   apiKey:string;
@@ -9,7 +10,7 @@ export type ChatApiConfig = {
 };
 
 const CONFIG_KEY='xiaowo.chat.api.config.v1';
-const DEFAULTS:Record<string,{baseUrl:string;model:string}>={
+const DEFAULTS:Record<ChatApiProvider,{baseUrl:string;model:string}>={
   deepseek:{baseUrl:'https://api.deepseek.com',model:'deepseek-reasoner'},
   opencode:{baseUrl:'https://opencode.ai/inference/go',model:'deepseek-v4.1-flash'},
   openai:{baseUrl:'',model:''}
@@ -20,8 +21,9 @@ export async function loadChatApiConfig():Promise<ChatApiConfig>{
   try{saved=JSON.parse(localStorage.getItem(CONFIG_KEY)||'{}') as Partial<ChatApiConfig>}catch{}
   const legacy=await readLegacyChatData();
   const old=legacy.preferences||{};
-  const provider=saved.provider||old['chat.api.provider']||'deepseek';
-  const fallback=DEFAULTS[provider]||DEFAULTS.deepseek;
+  const rawProvider=saved.provider||old['chat.api.provider']||'deepseek';
+  const provider:ChatApiProvider=rawProvider in DEFAULTS?rawProvider as ChatApiProvider:'deepseek';
+  const fallback=DEFAULTS[provider];
   let [secureKey,secureHeaders]=await Promise.all([readSecureValue('chat.api.key'),readSecureValue('chat.api.headers')]);
   if(!secureKey){
     const legacyKey=await readLegacySecureValue('chat.api.key');
