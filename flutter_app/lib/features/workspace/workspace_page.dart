@@ -11,6 +11,7 @@ import '../../app/theme/app_theme.dart';
 import '../../app/widgets/app_side_drawer.dart';
 import '../chat/chat_message.dart';
 import '../chat/chat_message_store.dart';
+import '../chat/chat_conversation_store.dart';
 
 class WorkspacePage extends StatefulWidget {
   const WorkspacePage({super.key});
@@ -67,6 +68,16 @@ class _WorkspacePageState extends State<WorkspacePage> {
         final file = File(record.attachmentPath!);
         if (!await file.exists()) continue;
         found[file.path] = await _WorkspaceFile.fromFile(file, fallbackName: record.attachmentName);
+      }
+      final conversations = await ChatConversationStore.loadConversations();
+      for (final conversation in conversations) {
+        final conversationRecords = await ChatConversationStore.loadMessages(conversation.id);
+        for (final record in conversationRecords) {
+          if (record.mine || record.attachmentPath == null || record.attachmentPath!.isEmpty) continue;
+          final file = File(record.attachmentPath!);
+          if (!await file.exists()) continue;
+          found[file.path] = await _WorkspaceFile.fromFile(file, fallbackName: record.attachmentName);
+        }
       }
       final files = found.values.toList()
         ..sort((a, b) => b.modified.compareTo(a.modified));

@@ -149,6 +149,10 @@ class _MoodPageState extends State<MoodPage> {
     setState(() {
       final i = _entries.indexWhere((e) => e.id == result.id);
       if (i >= 0) _entries[i] = result;
+      if (result.day == _day(DateTime.now())) {
+        _selected = result.mood;
+        _note.text = result.note;
+      }
     });
     await _persist();
   }
@@ -163,7 +167,13 @@ class _MoodPageState extends State<MoodPage> {
       ],
     ));
     if (ok != true) return;
-    setState(() => _entries.removeWhere((e) => e.id == entry.id));
+    setState(() {
+      _entries.removeWhere((e) => e.id == entry.id);
+      if (entry.day == _day(DateTime.now())) {
+        _selected = null;
+        _note.clear();
+      }
+    });
     await _persist();
   }
 

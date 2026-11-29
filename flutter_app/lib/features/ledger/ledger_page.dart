@@ -213,14 +213,14 @@ class _LedgerPageState extends State<LedgerPage> {
                       GestureDetector(onTap: _changeOpeningBalance, child: const Row(children: [Icon(Icons.edit_outlined, size: 13, color: Colors.white70), SizedBox(width: 4), Text('期初设置', style: TextStyle(color: Colors.white70, fontSize: 11))])),
                     ]),
                     const SizedBox(height: 5),
-                    Text('¥ ${_money(_balance)}', style: const TextStyle(color: Colors.white, fontSize: 31, fontWeight: FontWeight.w700, letterSpacing: -.5)),
+                    Text('${_balance < 0 ? '- ' : ''}¥ ${_money(_balance)}', style: const TextStyle(color: Colors.white, fontSize: 31, fontWeight: FontWeight.w700, letterSpacing: -.5)),
                     const SizedBox(height: 17),
                     Row(children: [
-                      Expanded(child: _summaryValue('本月收入', _income, true)),
+                      Expanded(child: _summaryValue('本月收入', _income)),
                       Container(width: 1, height: 32, color: Colors.white24, margin: const EdgeInsets.symmetric(horizontal: 12)),
-                      Expanded(child: _summaryValue('本月支出', _expense, false)),
+                      Expanded(child: _summaryValue('本月支出', _expense)),
                       Container(width: 1, height: 32, color: Colors.white24, margin: const EdgeInsets.symmetric(horizontal: 12)),
-                      Expanded(child: _summaryValue('本月结余', _income - _expense, _income >= _expense)),
+                      Expanded(child: _summaryValue('本月结余', _income - _expense)),
                     ]),
                   ]),
                 ),
@@ -255,11 +255,18 @@ class _LedgerPageState extends State<LedgerPage> {
     ),
   ));
 
-  Widget _summaryValue(String label, double value, bool positive) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-    Text(label, style: const TextStyle(fontSize: 10, color: Colors.white60)),
-    const SizedBox(height: 5),
-    FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text('${positive && label != '本月结余' ? '+' : label == '本月支出' ? '-' : value > 0 ? '+' : ''}¥${_money(value)}', style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600))),
-  ]);
+  Widget _summaryValue(String label, double value) {
+    final sign = label == '本月支出' ? '-' : value > 0 ? '+' : value < 0 ? '-' : '';
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(label, style: const TextStyle(fontSize: 10, color: Colors.white60)),
+      const SizedBox(height: 5),
+      FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: Text('$sign¥${_money(value)}', style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600)),
+      ),
+    ]);
+  }
 
   Widget _overview() {
     final latest = _monthEntries.take(5).toList();

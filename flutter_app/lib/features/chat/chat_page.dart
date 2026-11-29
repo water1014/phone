@@ -384,9 +384,14 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _messagesScroll.addListener(_handleScroll);
-    unawaited(ChatPreferenceStore.load());
-    unawaited(_loadChat());
+    unawaited(_initializeChat());
     unawaited(_loadStickers());
+  }
+
+  Future<void> _initializeChat() async {
+    await ChatPreferenceStore.load();
+    if (!mounted) return;
+    await _loadChat();
   }
 
   String get _draftStorageKey => _activeConversationId.isEmpty
@@ -1078,11 +1083,14 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
         if (!await outputDir.exists()) {
           await outputDir.create(recursive: true);
         }
-        final safeName = '${DateTime.now().microsecondsSinceEpoch}_${artifact.fileName}';
+        final requestedName = artifact.fileName.replaceAll(String.fromCharCode(92), '/').split('/').last.trim();
+        final cleanedName = requestedName.replaceAll(RegExp(r'[<>:"|?*\\x00-\\x1F]'), '_');
+        final outputName = cleanedName.isEmpty || cleanedName == '.' || cleanedName == '..' ? '作品.txt' : cleanedName;
+        final safeName = '${DateTime.now().microsecondsSinceEpoch}_$outputName';
         final outputFile = File('${outputDir.path}/$safeName');
-        final extension = artifact.fileName.split('.').last.toLowerCase();
+        final extension = outputName.split('.').last.toLowerCase();
         if (const {'pdf', 'docx', 'pptx', 'xlsx'}.contains(extension)) {
-          final bytes = await ChatDocumentGenerator.generate(artifact.fileName, artifact.content);
+          final bytes = await ChatDocumentGenerator.generate(outputName, artifact.content);
           await outputFile.writeAsBytes(bytes, flush: true);
         } else {
           await outputFile.writeAsString(artifact.content, flush: true);
@@ -1098,7 +1106,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
             inputTokens: current.inputTokens,
             outputTokens: current.outputTokens,
             attachmentPath: outputFile.path,
-            attachmentName: artifact.fileName,
+            attachmentName: outputName,
             attachmentSize: outputSize,
             alternateReplies: current.alternateReplies,
             selectedAlternative: current.selectedAlternative,
