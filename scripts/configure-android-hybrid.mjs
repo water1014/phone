@@ -34,6 +34,35 @@ class XiaowoNativePlugin : Plugin() {
         result.put("sdkInt", Build.VERSION.SDK_INT)
         call.resolve(result)
     }
+
+    // Read only the non-secret Flutter SharedPreferences entries needed to
+    // migrate chat history and ordinary chat configuration into the Hybrid UI.
+    // API keys remain in FlutterSecureStorage and are deliberately excluded.
+    @PluginMethod
+    fun readLegacyChatData(call: PluginCall) {
+        val prefs = context.getSharedPreferences("FlutterSharedPreferences", android.content.Context.MODE_PRIVATE)
+        val result = JSObject()
+        val values = JSObject()
+        val allowedExact = setOf(
+            "chat.messages.v1",
+            "chat.conversations.v1",
+            "chat.activeConversation.v1",
+            "chat.api.provider",
+            "chat.api.url",
+            "chat.api.model",
+            "chat.api.headers",
+            "chat.opencode.session"
+        )
+        for ((storedKey, rawValue) in prefs.all) {
+            if (!storedKey.startsWith("flutter.")) continue
+            val key = storedKey.removePrefix("flutter.")
+            if (key !in allowedExact && !key.startsWith("chat.messages.v2.")) continue
+            if (rawValue is String) values.put(key, rawValue)
+        }
+        result.put("available", true)
+        result.put("preferences", values)
+        call.resolve(result)
+    }
 }
 `, 'utf8');
 
