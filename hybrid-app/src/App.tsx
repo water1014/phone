@@ -9,8 +9,11 @@ import {
 import type { LucideIcon } from 'lucide-react';
 import { getRuntimeInfo } from './native';
 
-type Page = 'home' | 'chat' | 'memory' | 'diary' | 'more';
+type Page = 'home' | 'chat' | 'chatSettings' | 'beautify' | 'memory' | 'diary' | 'more';
 type Message = { id: number; role: 'assistant' | 'user'; text: string; time: string };
+type ChatPrefs = { showAvatar:boolean; showName:boolean; showTime:boolean; compact:boolean; showReasoning:boolean; showBubbles:boolean; replyLayout:'whole'|'split'; partnerName:string; myName:string; customCss:string };
+const defaultChatPrefs: ChatPrefs = { showAvatar:false, showName:true, showTime:true, compact:true, showReasoning:true, showBubbles:true, replyLayout:'whole', partnerName:'宋祁', myName:'我', customCss:'' };
+function readChatPrefs(): ChatPrefs { try { return { ...defaultChatPrefs, ...JSON.parse(localStorage.getItem('xiaowo.chat.prefs.v1') || '{}') }; } catch { return defaultChatPrefs; } }
 type DrawerItem = { title: string; icon: LucideIcon; page?: Page; desc?: string };
 
 const drawerGroups: { title: string; items: DrawerItem[] }[] = [
@@ -54,6 +57,8 @@ function App() {
   const [drawer, setDrawer] = useState(false);
   const [messages, setMessages] = useState<Message[]>(readMessages);
   const [draft, setDraft] = useState('');
+  const [chatPrefs, setChatPrefs] = useState<ChatPrefs>(readChatPrefs);
+  const [cssDraft, setCssDraft] = useState(chatPrefs.customCss);
   const [runtime, setRuntime] = useState('正在连接 Android');
   const [toast, setToast] = useState('');
   const [bio, setBio] = useState(localStorage.getItem('xiaowo.bio') ?? '把平凡的日子，过成值得收藏的片段。');
@@ -61,7 +66,8 @@ function App() {
 
   useEffect(() => { getRuntimeInfo().then(info => setRuntime(info.available ? 'Android 原生模式' : '网页预览模式')); }, []);
   useEffect(() => { localStorage.setItem('xiaowo.hybrid.messages.v1', JSON.stringify(messages)); }, [messages]);
-  const pageTitle = useMemo(() => page === 'home' ? '小窝' : page === 'more' ? '全部功能' : ({chat:'聊天',memory:'记忆',diary:'日记'} as const)[page], [page]);
+  useEffect(() => { localStorage.setItem('xiaowo.chat.prefs.v1', JSON.stringify(chatPrefs)); }, [chatPrefs]);
+  const pageTitle = useMemo(() => ({home:'小窝',more:'全部功能',chat:'聊天',chatSettings:'聊天设置',beautify:'聊天美化',memory:'记忆',diary:'日记'} as const)[page], [page]);
 
   function notify(message: string) {
     setToast(message);
@@ -83,7 +89,7 @@ function App() {
 
   return <div className="app-frame">
     <header className="topbar">
-      <button className="icon-button" onClick={() => page === 'home' ? setDrawer(true) : setPage('home')} aria-label={page === 'home' ? '打开侧栏' : '返回'}>
+      <button className="icon-button" onClick={() => page === 'home' ? setDrawer(true) : setPage(page === 'beautify' ? 'chatSettings' : page === 'chatSettings' ? 'chat' : 'home')} aria-label={page === 'home' ? '打开侧栏' : '返回'}>
         {page === 'home' ? <Menu size={21}/> : <ArrowLeft size={22}/>}
       </button>
       <div className="topbar-title">{pageTitle}</div>
@@ -119,16 +125,35 @@ function App() {
       </section>}
 
       {page === 'chat' && <section className="chat-page">
-        <div className="chat-intro"><div className="avatar">祁</div><div><b>宋祁</b><p>我们的私人对话</p></div><button className="chat-more" onClick={() => notify('聊天设置正在迁移')}>设置</button></div>
+        <div className="chat-intro">{chatPrefs.showAvatar && <div className="avatar">祁</div>}<div><b>{chatPrefs.partnerName}</b><p>我们的私人对话</p></div><button className="chat-more" onClick={() => setPage('chatSettings')}>更多设置</button></div>
         <div className="message-list"><div className="date-chip">今天</div>
-          {messages.map(message => <div key={message.id} className={`message-row ${message.role}`}>
-            {message.role === 'assistant' && <div className="message-avatar">祁</div>}
-            <div className="message-body"><div className="bubble">{message.text}</div><time>{message.time}</time></div>
+          {messages.map(message => <div key={message.id} className={"message-row " + message.role + ((!chatPrefs.showBubbles && message.role === 'assistant') ? ' bubbleless' : '')}>
+            {message.role === 'assistant' && chatPrefs.showAvatar && <div className="message-avatar">祁</div>}
+            <div className="message-body">{message.role === 'assistant' && chatPrefs.showName && <span className="message-name">{chatPrefs.partnerName}</span>}<div className={chatPrefs.showBubbles || message.role === 'user' ? 'bubble' : 'plain-message'}>{chatPrefs.replyLayout === 'split' && message.role === 'assistant' ? message.text.split(/\n+/).filter(Boolean).map((part,i)=><p key={i}>{part}</p>) : message.text}</div>{chatPrefs.showTime && <time>{message.time}</time>}</div>
           </div>)}
         </div>
         <div className="composer"><button className="composer-plus" onClick={() => notify('附件与更多工具正在迁移')}><Plus size={21}/></button><input value={draft} onChange={event => setDraft(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') sendMessage(); }} placeholder="说点什么…" /><button className="send-button" onClick={sendMessage}><Send size={18}/></button></div>
       </section>}
 
+      {page === 'chatSettings' && <section className="chat-settings-page"><span className="section-en">CHAT PREFERENCES</span><h1>聊天设置</h1><p className="settings-lead">把聊天调整成舒服的样子</p>
+        <div className="settings-card"><div className="settings-card-title">消息外观</div>
+          <label className="setting-row"><span><b>显示头像</b><small>关闭后消息贴近左右边缘，不留头像空位</small></span><input type="checkbox" checked={chatPrefs.showAvatar} onChange={e=>setChatPrefs(p=>({...p,showAvatar:e.target.checked}))}/></label>
+          <label className="setting-row"><span><b>显示对方昵称</b><small>在对方消息上方显示昵称</small></span><input type="checkbox" checked={chatPrefs.showName} onChange={e=>setChatPrefs(p=>({...p,showName:e.target.checked}))}/></label>
+          <label className="setting-row"><span><b>显示聊天气泡</b><small>关闭后只隐藏对方气泡，自己的气泡保持不变</small></span><input type="checkbox" checked={chatPrefs.showBubbles} onChange={e=>setChatPrefs(p=>({...p,showBubbles:e.target.checked}))}/></label>
+          <label className="setting-row"><span><b>显示消息时间</b><small>在消息下方标记发送时间</small></span><input type="checkbox" checked={chatPrefs.showTime} onChange={e=>setChatPrefs(p=>({...p,showTime:e.target.checked}))}/></label>
+          <label className="setting-row"><span><b>连续消息紧凑排列</b><small>减少同一方连续发送消息的间距</small></span><input type="checkbox" checked={chatPrefs.compact} onChange={e=>setChatPrefs(p=>({...p,compact:e.target.checked}))}/></label>
+          <label className="setting-row"><span><b>显示思考过程</b><small>后续接入模型后以折叠方式呈现</small></span><input type="checkbox" checked={chatPrefs.showReasoning} onChange={e=>setChatPrefs(p=>({...p,showReasoning:e.target.checked}))}/></label>
+        </div>
+        <div className="settings-card"><div className="settings-card-title">聊天排版</div><div className="setting-choice"><button className={chatPrefs.replyLayout==='whole'?'selected':''} onClick={()=>setChatPrefs(p=>({...p,replyLayout:'whole'}))}>整段显示</button><button className={chatPrefs.replyLayout==='split'?'selected':''} onClick={()=>setChatPrefs(p=>({...p,replyLayout:'split'}))}>按段落拆分</button></div>
+          <label className="setting-row"><span><b>对方昵称</b><small>聊天顶部与消息标签使用</small></span><input className="setting-text" value={chatPrefs.partnerName} onChange={e=>setChatPrefs(p=>({...p,partnerName:e.target.value}))}/></label>
+          <label className="setting-row"><span><b>我的昵称</b></span><input className="setting-text" value={chatPrefs.myName} onChange={e=>setChatPrefs(p=>({...p,myName:e.target.value}))}/></label>
+        </div>
+        <button className="beautify-entry" onClick={()=>{setCssDraft(chatPrefs.customCss);setPage('beautify')}}><span><b>聊天美化工作台</b><small>导入糯米机 CSS 主题，实时应用到聊天界面</small></span><ChevronRight size={18}/></button>
+      </section>}
+      {page === 'beautify' && <section className="chat-settings-page"><span className="section-en">CHAT BEAUTIFY STUDIO</span><h1>聊天美化工作台</h1><p className="settings-lead">直接使用 CSS，不需要 JSON 配置。</p>
+        <div className="settings-card"><div className="settings-card-title">实时预览</div><div className="beautify-preview"><div className="preview-bubble partner">你好，今天过得怎么样？</div><div className="preview-bubble mine">还不错，想和你聊聊。</div></div></div>
+        <div className="settings-card"><div className="settings-card-title">自定义 CSS</div><textarea className="css-editor" value={cssDraft} onChange={e=>setCssDraft(e.target.value)} placeholder="/* 粘贴糯米机聊天美化 CSS */" spellCheck={false}/><button className="save-css" onClick={()=>{setChatPrefs(p=>({...p,customCss:cssDraft}));notify('CSS 主题已保存并应用');}}>保存并应用</button></div><p className="settings-note">主题保存在本机，不会覆盖聊天记录。</p>
+      </section>}
       {page === 'memory' && <section className="simple-page"><span className="section-en">OUR LITTLE ARCHIVE</span><h1>记忆</h1><p>重要的人、说过的话和共同经历，都会在这里被好好保存。</p><button className="outline-action" onClick={() => notify('记忆列表和编辑器正在迁移')}>添加记忆 <Plus size={16}/></button></section>}
       {page === 'diary' && <section className="simple-page"><span className="section-en">A PAGE FOR TODAY</span><h1>日记</h1><p>长日记、拍立得、留言板和句子收藏，沿用 Flutter 版的内容结构继续迁移。</p><button className="outline-action" onClick={() => notify('日记编辑器正在迁移')}>写一篇日记 <Plus size={16}/></button></section>}
       {page === 'more' && <section className="more-page"><span className="section-en">YOUR SPACE</span><h1>全部功能</h1>{drawerGroups.map(group=><div className="more-group" key={group.title}><h2>{group.title}</h2>{group.items.map(item=><button className="more-item" key={item.title} onClick={()=>openItem(item)}><item.icon size={19}/><span>{item.title}</span><ChevronRight size={17}/></button>)}</div>)}</section>}
@@ -140,6 +165,7 @@ function App() {
       {drawerGroups.map(group=><div className="drawer-group" key={group.title}><div className="drawer-group-title">{group.title}</div>{group.items.map(item=><button className="drawer-item" key={item.title} onClick={() => openItem(item)}><item.icon size={18}/><span>{item.title}</span><ChevronRight size={15}/></button>)}</div>)}
       <div className="drawer-status"><span className="status-dot"/>{runtime}</div>
     </aside></div>}
+    {chatPrefs.customCss && <style>{chatPrefs.customCss}</style>}
     {toast && <div className="toast">{toast}</div>}
   </div>;
 }
