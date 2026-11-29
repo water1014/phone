@@ -1,0 +1,4 @@
+/* cset-tabs.css */
+.cset-tabs{display:flex;gap:.1rem;padding:.2rem;background:var(--fill);border-radius:999px;margin-bottom:.5rem}
+.cset-tab{flex:1;padding:.35rem .2rem;border-radius:999px;border:none;background:transparent;font-size:.54rem;color:var(--ink-3);cursor:pointer;text-align:center}
+.cset-tab.on{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.06)}

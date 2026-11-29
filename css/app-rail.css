@@ -1,0 +1,7 @@
+/* app-rail.css · App 里从左边缘往右搓，把侧栏拉出来
+   不放任何可见按钮，界面保持干净 */
+
+html[data-app="1"] .rail { z-index: 70; }
+html[data-app="1"] .scrim { z-index: 65; }
+
+.app-rail-btn { display: none !important; }

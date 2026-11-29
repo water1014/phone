@@ -1,0 +1,6 @@
+/* chat-stream.css */
+.stream-msg{animation:streamIn .2s var(--mo-out)}
+@keyframes streamIn{from{opacity:0}to{opacity:1}}
+.stream-cursor{display:inline-block;width:2px;height:1em;background:var(--accent);animation:cursorBlink 1s step-end infinite;vertical-align:middle;margin-left:1px}
+@keyframes cursorBlink{0%,100%{opacity:1}50%{opacity:0}}
+.stream-done .stream-cursor{display:none}

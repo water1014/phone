@@ -1,0 +1,172 @@
+/* glass.css · 韩系黑白极简 — 已移除全部毛玻璃效果 */
+
+:root{
+  --glass: #FFFFFF;
+  --glass-strong: #FFFFFF;
+  --glass-brd: #EEEEEE;
+  --glass-hi: none;
+  --blur: none;
+
+  --bg: #FFFFFF;
+}
+
+html.dark{
+  --glass: #111111;
+  --glass-strong: #111111;
+  --glass-brd: #222222;
+  --glass-hi: none;
+  --bg: #000000;
+}
+
+/* ══ 移除模糊效果 ══ */
+.app,
+.app-head,
+.sheet,
+.dcard,
+.fold,
+.wdg,
+.dock,
+.app-ico i,
+.app-back,
+.field input,
+.field textarea,
+.field select,
+.composer input,
+.btn-glass,
+.quick-chip,
+.chat-event span,
+.bub,
+.think-body,
+.msg-tag,
+#cset,
+.cc-card,
+#app-body .ap-seg,
+#app-body .ap-add,
+.ap-selbar{
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+/* ══ 纯色替代半透明 ══ */
+.app{
+  background: #FFFFFF !important;
+}
+html.dark .app{
+  background: #000000 !important;
+}
+
+.app-head{
+  background: #FFFFFF !important;
+  border-bottom-color: #EEEEEE !important;
+}
+html.dark .app-head{
+  background: #111111 !important;
+  border-bottom-color: #222222 !important;
+}
+
+.sheet,
+.dcard,
+.fold,
+.wdg,
+.dock{
+  background: #FFFFFF !important;
+  border: 1px solid #EEEEEE !important;
+  box-shadow: none !important;
+}
+html.dark .sheet,
+html.dark .dcard,
+html.dark .fold,
+html.dark .wdg,
+html.dark .dock{
+  background: #111111 !important;
+  border-color: #222222 !important;
+}
+
+.app-ico i{
+  background: #FFFFFF !important;
+  border: 1px solid #EEEEEE !important;
+  box-shadow: none !important;
+}
+
+.app-back{
+  background: #FFFFFF !important;
+  border: 1px solid #EEEEEE !important;
+  box-shadow: none !important;
+}
+
+.field input,
+.field textarea,
+.field select,
+.composer input{
+  background: #FFFFFF !important;
+  border: 1px solid #EEEEEE !important;
+  box-shadow: none !important;
+}
+html.dark .field input,
+html.dark .field textarea,
+html.dark .field select,
+html.dark .composer input{
+  background: #111111 !important;
+  border-color: #222222 !important;
+}
+
+.btn-glass{
+  background: #FFFFFF !important;
+  border: 1px solid #EEEEEE !important;
+  box-shadow: none !important;
+}
+
+.quick-chip,
+.chat-event span,
+.msg-tag{
+  background: #FFFFFF !important;
+  border: 1px solid #EEEEEE !important;
+  box-shadow: none !important;
+}
+
+.bub{
+  background: #FFFFFF !important;
+  border: 1px solid #EEEEEE !important;
+  box-shadow: none !important;
+}
+.bub.me{
+  background: #000000 !important;
+  color: #FFFFFF !important;
+  border-color: #000000 !important;
+  box-shadow: none !important;
+}
+
+.think-body{
+  background: #FFFFFF !important;
+  border: 1px solid #EEEEEE !important;
+}
+
+/* ══ 浮层 ══ */
+#cset{
+  background: #FFFFFF !important;
+  box-shadow: none !important;
+}
+html.dark #cset{ background: #111111 !important; }
+
+.cc-card{
+  background: #FFFFFF !important;
+}
+
+.ap-selbar{
+  background: #FFFFFF !important;
+  box-shadow: none !important;
+}
+
+/* 相册里的分段控件与圆按钮 */
+#app-body .ap-seg{
+  background: #F5F5F5 !important;
+  box-shadow: none !important;
+}
+#app-body .ap-sg.on{
+  background: #FFFFFF !important;
+  box-shadow: none !important;
+}
+#app-body .ap-add{
+  background: #FFFFFF !important;
+  border: 1px solid #EEEEEE !important;
+}

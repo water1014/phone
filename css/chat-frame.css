@@ -1,0 +1,11 @@
+/* chat-frame.css */
+.cf-wrap{height:100%;display:flex;flex-direction:column}
+.cf-hd{padding:var(--pad);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:.5rem}
+.cf-hd .back{width:1.8rem;height:1.8rem;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--fill);border:none;cursor:pointer;color:var(--ink-2)}
+.cf-hd .info{flex:1}
+.cf-hd .info .name{font-size:.72rem;font-weight:600}
+.cf-hd .info .status{font-size:.46rem;color:var(--ink-3);margin-top:.05rem}
+.cf-hd .actions{display:flex;gap:.3rem}
+.cf-hd .actions button{width:1.8rem;height:1.8rem;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--fill);border:none;cursor:pointer;color:var(--ink-2);font-size:.7rem}
+.cf-bd{flex:1;overflow-y:auto;padding:var(--pad)}
+.cf-ft{padding:var(--pad);border-top:1px solid var(--line)}

@@ -1,0 +1,479 @@
+import 'dart:convert';
+
+import 'package:dio/dio.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+class XiaowoToolDefinition {
+  const XiaowoToolDefinition({
+    required this.name,
+    required this.title,
+    required this.description,
+    required this.inputSchema,
+    this.write = false,
+    this.defaultEnabled = true,
+  });
+
+  final String name;
+  final String title;
+  final String description;
+  final Map<String, dynamic> inputSchema;
+  final bool write;
+  final bool defaultEnabled;
+
+  Map<String, dynamic> toOpenAiTool() => {
+    'type': 'function',
+    'function': {
+      'name': name,
+      'description': description,
+      'parameters': inputSchema,
+    },
+  };
+}
+
+const xiaowoBuiltInTools = <XiaowoToolDefinition>[
+  XiaowoToolDefinition(
+    name: 'search_memories',
+    title: '搜索长期记忆',
+    description: '在小窝独立长期记忆库中搜索已确认的记忆。不会修改记忆。',
+    inputSchema: {
+      'type': 'object',
+      'properties': {'query': {'type': 'string', 'description': '要搜索的主题或关键词'}},
+      'required': ['query'],
+    },
+  ),
+  XiaowoToolDefinition(
+    name: 'search_chat_history',
+    title: '搜索原始聊天',
+    description: '在小窝完整聊天档案中检索原始消息。不会压缩、改写或修改聊天记录。',
+    inputSchema: {
+      'type': 'object',
+      'properties': {'query': {'type': 'string', 'description': '要查找的内容'}},
+      'required': ['query'],
+    },
+  ),
+  XiaowoToolDefinition(
+    name: 'list_diary_entries',
+    title: '查看日记',
+    description: '读取小窝日记中的近期记录，可按类型筛选。不会修改日记。',
+    inputSchema: {
+      'type': 'object',
+      'properties': {
+        'type': {'type': 'string', 'enum': ['all', 'long', 'note', 'polaroid']},
+        'limit': {'type': 'integer', 'description': '最多返回多少条，1 到 20'},
+      },
+    },
+  ),
+  XiaowoToolDefinition(
+    name: 'list_stickers',
+    title: '查看表情包',
+    description: '读取小窝已收藏的表情包分类和图片来源。',
+    inputSchema: {'type': 'object', 'properties': {}},
+  ),
+  XiaowoToolDefinition(
+    name: 'search_music',
+    title: '搜索歌曲',
+    description: '使用小窝的网易云音乐模块搜索歌曲，只返回匹配结果，不会播放。',
+    inputSchema: {
+      'type': 'object',
+      'properties': {
+        'query': {'type': 'string', 'description': '歌曲名、歌手或关键词'},
+        'limit': {'type': 'integer', 'description': '返回数量，1 到 10'},
+      },
+      'required': ['query'],
+    },
+  ),
+  XiaowoToolDefinition(
+    name: 'play_music',
+    title: '播放歌曲',
+    description: '在小窝音乐播放器中搜索并播放歌曲。播放会改变当前播放状态，执行前需要用户确认。',
+    write: true,
+    defaultEnabled: false,
+    inputSchema: {
+      'type': 'object',
+      'properties': {
+        'query': {'type': 'string', 'description': '歌曲名或歌手'},
+        'index': {'type': 'integer', 'description': '搜索结果序号，从 1 开始，默认播放第一首'},
+      },
+      'required': ['query'],
+    },
+  ),
+
+  XiaowoToolDefinition(
+    name: 'pause_music',
+    title: '暂停音乐',
+    description: '暂停小窝当前播放的音乐。执行前需要用户确认。',
+    write: true,
+    defaultEnabled: false,
+    inputSchema: {'type': 'object', 'properties': {}},
+  ),
+  XiaowoToolDefinition(
+    name: 'resume_music',
+    title: '继续播放音乐',
+    description: '继续播放小窝当前歌曲。执行前需要用户确认。',
+    write: true,
+    defaultEnabled: false,
+    inputSchema: {'type': 'object', 'properties': {}},
+  ),
+  XiaowoToolDefinition(
+    name: 'next_music',
+    title: '切换下一首',
+    description: '切换到小窝当前播放队列的下一首歌曲。执行前需要用户确认。',
+    write: true,
+    defaultEnabled: false,
+    inputSchema: {'type': 'object', 'properties': {}},
+  ),
+  XiaowoToolDefinition(
+    name: 'list_music_queue',
+    title: '查看播放队列',
+    description: '读取小窝音乐播放器当前歌曲和播放队列，不会改变播放状态。',
+    inputSchema: {'type': 'object', 'properties': {}},
+  ),
+  XiaowoToolDefinition(
+    name: 'search_workspace_files',
+    title: '搜索仓库文件',
+    description: '搜索小窝中由聊天生成并归档的文件名称、类型和大小，不会读取文件内容。',
+    inputSchema: {
+      'type': 'object',
+      'properties': {
+        'query': {'type': 'string', 'description': '文件名关键词，可为空以列出最近文件'},
+        'limit': {'type': 'integer', 'description': '最多返回多少条，1 到 30'},
+      },
+    },
+  ),
+  XiaowoToolDefinition(
+    name: 'read_workspace_text_file',
+    title: '读取仓库文本文件',
+    description: '读取小窝 chat_generated 目录内的文本类文件。仅允许 txt、md、csv、json、html、htm、css、js，最多读取 12000 字符。',
+    inputSchema: {
+      'type': 'object',
+      'properties': {
+        'filename': {'type': 'string', 'description': '仓库中显示的完整文件名，不包含路径'},
+      },
+      'required': ['filename'],
+    },
+  ),
+  XiaowoToolDefinition(
+    name: 'save_memory',
+    title: '保存长期记忆',
+    description: '将用户明确要求保存的内容写入小窝长期记忆。执行前需要用户确认。',
+    write: true,
+    defaultEnabled: false,
+    inputSchema: {
+      'type': 'object',
+      'properties': {
+        'content': {'type': 'string', 'description': '需要保存的记忆原文或整理后的内容'},
+        'category': {'type': 'string', 'enum': ['个人信息', '偏好习惯', '重要约定', '共同回忆', '重要记忆']},
+      },
+      'required': ['content'],
+    },
+  ),
+  XiaowoToolDefinition(
+    name: 'create_diary_entry',
+    title: '写入日记',
+    description: '在小窝日记中新增一条长日记或留言。执行前需要用户确认。',
+    write: true,
+    defaultEnabled: false,
+    inputSchema: {
+      'type': 'object',
+      'properties': {
+        'title': {'type': 'string'},
+        'content': {'type': 'string'},
+        'type': {'type': 'string', 'enum': ['long', 'note']},
+      },
+      'required': ['content'],
+    },
+  ),
+];
+
+class McpServerRecord {
+  const McpServerRecord({
+    required this.id,
+    required this.name,
+    required this.url,
+    this.enabled = true,
+    this.tools = const [],
+    this.lastConnectedAt,
+    this.lastError = '',
+  });
+
+  final String id;
+  final String name;
+  final String url;
+  final bool enabled;
+  final List<Map<String, dynamic>> tools;
+  final DateTime? lastConnectedAt;
+  final String lastError;
+
+  McpServerRecord copyWith({
+    String? name,
+    String? url,
+    bool? enabled,
+    List<Map<String, dynamic>>? tools,
+    DateTime? lastConnectedAt,
+    String? lastError,
+  }) => McpServerRecord(
+    id: id,
+    name: name ?? this.name,
+    url: url ?? this.url,
+    enabled: enabled ?? this.enabled,
+    tools: tools ?? this.tools,
+    lastConnectedAt: lastConnectedAt ?? this.lastConnectedAt,
+    lastError: lastError ?? this.lastError,
+  );
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'url': url,
+    'enabled': enabled,
+    'tools': tools,
+    'lastConnectedAt': lastConnectedAt?.toIso8601String(),
+    'lastError': lastError,
+  };
+
+  factory McpServerRecord.fromJson(Map<String, dynamic> json) => McpServerRecord(
+    id: json['id']?.toString() ?? '',
+    name: json['name']?.toString() ?? 'MCP 服务',
+    url: json['url']?.toString() ?? '',
+    enabled: json['enabled'] as bool? ?? true,
+    tools: (json['tools'] as List? ?? const [])
+        .whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
+        .toList(),
+    lastConnectedAt: DateTime.tryParse(json['lastConnectedAt']?.toString() ?? ''),
+    lastError: json['lastError']?.toString() ?? '',
+  );
+}
+
+class McpCallRecord {
+  const McpCallRecord({
+    required this.name,
+    required this.title,
+    required this.arguments,
+    required this.result,
+    required this.time,
+    required this.success,
+  });
+
+  final String name;
+  final String title;
+  final String arguments;
+  final String result;
+  final DateTime time;
+  final bool success;
+
+  Map<String, dynamic> toJson() => {
+    'name': name,
+    'title': title,
+    'arguments': arguments,
+    'result': result,
+    'time': time.toIso8601String(),
+    'success': success,
+  };
+
+  factory McpCallRecord.fromJson(Map<String, dynamic> json) => McpCallRecord(
+    name: json['name']?.toString() ?? '',
+    title: json['title']?.toString() ?? '',
+    arguments: json['arguments']?.toString() ?? '',
+    result: json['result']?.toString() ?? '',
+    time: DateTime.tryParse(json['time']?.toString() ?? '') ?? DateTime.now(),
+    success: json['success'] as bool? ?? false,
+  );
+}
+
+abstract final class McpStore {
+  static const _serversKey = 'xiaowo.mcp.servers.v1';
+  static const _toolsKey = 'xiaowo.mcp.tools.v1';
+  static const _approvalKey = 'xiaowo.mcp.confirmWrites.v1';
+  static const _callsKey = 'xiaowo.mcp.calls.v1';
+  static const _secure = FlutterSecureStorage();
+  static final Dio _dio = Dio(BaseOptions(
+    connectTimeout: const Duration(seconds: 12),
+    receiveTimeout: const Duration(seconds: 20),
+    sendTimeout: const Duration(seconds: 12),
+  ));
+
+  static Future<List<McpServerRecord>> loadServers() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_serversKey);
+    if (raw == null || raw.isEmpty) return [];
+    try {
+      return (jsonDecode(raw) as List)
+          .whereType<Map>()
+          .map((item) => McpServerRecord.fromJson(Map<String, dynamic>.from(item)))
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  static Future<void> saveServers(List<McpServerRecord> servers) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_serversKey, jsonEncode(servers.map((item) => item.toJson()).toList()));
+  }
+
+  static Future<Map<String, bool>> loadToolSettings() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_toolsKey);
+    try {
+      return raw == null ? {} : Map<String, bool>.from(jsonDecode(raw) as Map);
+    } catch (_) {
+      return {};
+    }
+  }
+
+  static Future<void> setToolEnabled(String name, bool enabled) async {
+    final prefs = await SharedPreferences.getInstance();
+    final values = await loadToolSettings();
+    values[name] = enabled;
+    await prefs.setString(_toolsKey, jsonEncode(values));
+  }
+
+  static Future<bool> isToolEnabled(String name) async {
+    final settings = await loadToolSettings();
+    final matches = xiaowoBuiltInTools.where((item) => item.name == name);
+    final fallback = matches.isEmpty ? false : matches.first.defaultEnabled;
+    return settings[name] ?? fallback;
+  }
+
+  static Future<bool> confirmWrites() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_approvalKey) ?? true;
+  }
+
+  static Future<void> setConfirmWrites(bool value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_approvalKey, value);
+  }
+
+  static Future<List<McpCallRecord>> loadCalls() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_callsKey);
+    if (raw == null || raw.isEmpty) return [];
+    try {
+      return (jsonDecode(raw) as List)
+          .whereType<Map>()
+          .map((item) => McpCallRecord.fromJson(Map<String, dynamic>.from(item)))
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  static Future<void> recordCall(McpCallRecord record) async {
+    final calls = await loadCalls();
+    calls.insert(0, record);
+    if (calls.length > 100) calls.removeRange(100, calls.length);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_callsKey, jsonEncode(calls.map((item) => item.toJson()).toList()));
+  }
+
+  static Future<void> clearCalls() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_callsKey);
+  }
+
+  static Future<void> saveServerSecret(String id, String secret) async {
+    if (secret.trim().isEmpty) return;
+    await _secure.write(key: 'xiaowo.mcp.server.$id.secret', value: secret.trim());
+  }
+
+  static Future<String> loadServerSecret(String id) async =>
+      await _secure.read(key: 'xiaowo.mcp.server.$id.secret') ?? '';
+
+  static Future<void> deleteServerSecret(String id) async {
+    await _secure.delete(key: 'xiaowo.mcp.server.$id.secret');
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('xiaowo.mcp.server.$id.session');
+  }
+
+  static Future<Map<String, dynamic>> _rpc(
+    McpServerRecord server,
+    String method, {
+    Map<String, dynamic>? params,
+    required int id,
+  }) async {
+    final headers = <String, dynamic>{
+      'Content-Type': 'application/json',
+      'Accept': 'application/json, text/event-stream',
+      'MCP-Protocol-Version': '2025-03-26',
+    };
+    final secret = await loadServerSecret(server.id);
+    if (secret.isNotEmpty) headers['Authorization'] = 'Bearer $secret';
+    final prefs = await SharedPreferences.getInstance();
+    final sessionId = prefs.getString('xiaowo.mcp.server.${server.id}.session');
+    if (sessionId != null && sessionId.isNotEmpty) headers['Mcp-Session-Id'] = sessionId;
+    final response = await _dio.post<dynamic>(
+      server.url,
+      data: {
+        'jsonrpc': '2.0',
+        if (id >= 0) 'id': id,
+        'method': method,
+        if (params != null) 'params': params,
+      },
+      options: Options(
+        headers: headers,
+        responseType: ResponseType.plain,
+        validateStatus: (status) => status != null && status >= 200 && status < 300,
+      ),
+    );
+    final returnedSession = response.headers.value('Mcp-Session-Id');
+    if (returnedSession != null && returnedSession.isNotEmpty) {
+      await prefs.setString('xiaowo.mcp.server.${server.id}.session', returnedSession);
+    }
+    final raw = response.data?.toString() ?? '';
+    if (raw.trim().isEmpty) return {};
+    if (raw.contains('data:')) {
+      for (final line in raw.split('\n')) {
+        if (!line.startsWith('data:')) continue;
+        final data = line.substring(5).trim();
+        if (data.isNotEmpty) {
+          final decoded = jsonDecode(data);
+          if (decoded is Map<String, dynamic>) return decoded;
+        }
+      }
+    }
+    final decoded = jsonDecode(raw);
+    if (decoded is! Map<String, dynamic>) throw const FormatException('MCP 服务返回了无法识别的数据');
+    if (decoded['error'] != null) throw Exception(decoded['error']['message'] ?? 'MCP 请求失败');
+    return decoded;
+  }
+
+  static Future<McpServerRecord> connect(McpServerRecord server) async {
+    final init = await _rpc(server, 'initialize', id: 1, params: {
+      'protocolVersion': '2025-03-26',
+      'capabilities': <String, dynamic>{},
+      'clientInfo': {'name': 'Xiaowo', 'version': '1.0.0'},
+    });
+    final initResult = init['result'];
+    if (initResult is! Map) throw Exception('MCP 初始化响应缺少 result');
+    await _rpc(server, 'notifications/initialized', id: -1, params: {});
+    final listed = await _rpc(server, 'tools/list', id: 3, params: {});
+    final result = listed['result'];
+    final tools = result is Map && result['tools'] is List
+        ? (result['tools'] as List).whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList()
+        : <Map<String, dynamic>>[];
+    return server.copyWith(tools: tools, lastConnectedAt: DateTime.now(), lastError: '');
+  }
+
+  static Future<String> callRemoteTool(
+    McpServerRecord server,
+    String toolName,
+    Map<String, dynamic> arguments,
+  ) async {
+    final response = await _rpc(server, 'tools/call', id: DateTime.now().microsecondsSinceEpoch % 1000000000, params: {
+      'name': toolName,
+      'arguments': arguments,
+    });
+    final result = response['result'];
+    if (result is Map) {
+      final content = result['content'];
+      if (content is List) {
+        return content.map((item) => item is Map ? (item['text'] ?? item['type'] ?? '').toString() : item.toString()).join('\n');
+      }
+      return jsonEncode(result);
+    }
+    return jsonEncode(response);
+  }
+}

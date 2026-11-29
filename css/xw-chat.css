@@ -1,0 +1,486 @@
+/* xw-chat.css · 聊天页 v14
+   已切到 design/UI-SPEC.md 的令牌（--c-* / --sp-* / --fs-* / --rd-* / --sh-*）。
+   本文件里不再出现裸色值。
+
+   过渡状态：旧的那批 chat-*.css 仍挂在 index 里，靠 !important 压着。
+   把旧文件从 index 摘掉之后，这些 !important 就可以全部去掉。 */
+
+/* ── 外壳：先铺氛围光，玻璃才有东西可糊 ── */
+body.xw-chat-on #app-body{
+  background-image:var(--c-aura) !important;
+  background-repeat:no-repeat !important;
+  background-size:cover !important;
+}
+body.xw-chat-on .app-head{display:none !important}
+body.xw-chat-on #app-body{padding-top:var(--sp-3) !important}
+body.xw-chat-on .chat-wrap{
+  padding-left:var(--pad-x-chat) !important;
+  padding-right:var(--pad-x-chat) !important;
+}
+body.xw-chat-on .chat-status,
+body.xw-chat-on .chat-top,
+body.xw-chat-on .usage-bar,
+body.xw-chat-on .chat-meter{display:none !important}
+
+body.xw-chat-on .cs-pair::before{display:none !important;content:none !important}
+body.xw-chat-on .cs-top::before,
+body.xw-chat-on .cs-top::after{display:none !important;content:none !important}
+
+/* ── 顶栏 ── */
+body.xw-chat-on .chat-wrap > .cs-top{
+  display:grid !important;
+  grid-template-columns:var(--tap-1) 1fr var(--tap-1) !important;
+  align-items:center !important;
+  margin:0 0 var(--sp-2) !important;
+  padding:var(--sp-1) var(--sp-2) !important;
+  border-radius:var(--rd-4) !important;
+  background:var(--glass-bg) !important;
+  -webkit-backdrop-filter:var(--glass-blur) !important;
+  backdrop-filter:var(--glass-blur) !important;
+  box-shadow:var(--sh-1), inset 0 0 0 1px var(--glass-brd) !important;
+  overflow:visible !important;
+}
+body.xw-chat-on .cs-top .cs-pair{
+  display:flex !important;align-items:center !important;justify-content:center !important;
+  gap:var(--sp-2) !important;min-width:0 !important;padding-top:0 !important;
+}
+body.xw-chat-on .cs-pair .cs-one{
+  flex-direction:row !important;align-items:center !important;
+  width:auto !important;max-width:44% !important;gap:var(--sp-1) !important;min-width:0 !important;
+}
+body.xw-chat-on .cs-one b{
+  font-size:var(--fs-4) !important;line-height:1 !important;min-width:0 !important;
+  letter-spacing:.02em !important;color:var(--c-ink1) !important;
+}
+body.xw-chat-on .cs-one .cs-ava{
+  width:var(--av-1) !important;height:var(--av-1) !important;
+  flex:0 0 auto !important;
+  background:var(--c-fill) !important;color:var(--c-ink3) !important;
+}
+body.xw-chat-on .cs-pair .cs-heart{
+  margin-top:0 !important;font-size:var(--fs-2) !important;line-height:1 !important;
+  flex:0 0 auto !important;color:var(--c-accent) !important;
+}
+body.xw-chat-on .cs-top .cs-back,
+body.xw-chat-on .cs-top .cs-more{
+  width:var(--tap-1) !important;height:var(--tap-1) !important;
+  font-size:var(--fs-6) !important;color:var(--c-ink2) !important;
+}
+
+/* ── 消息行 ── */
+body.xw-chat-on #chat-scroll{padding:var(--sp-2) var(--sp-4) var(--sp-1) !important}
+body.xw-chat-on #chat-scroll .msg-row{margin:0 0 var(--sp-4) !important}
+body.xw-chat-on #chat-scroll .msg-row:last-child{margin-bottom:var(--sp-5) !important}
+body.xw-chat-on #chat-scroll .msg-row.ta{
+  display:grid !important;
+  grid-template-columns:var(--av-2) minmax(0,1fr) !important;
+  column-gap:var(--sp-3) !important;align-items:start !important;
+}
+body.xw-chat-on #chat-scroll .msg-row.me{
+  display:grid !important;
+  grid-template-columns:minmax(0,1fr) var(--av-2) !important;
+  column-gap:var(--sp-3) !important;align-items:start !important;
+}
+body.xw-chat-on #chat-scroll .msg-row .msg-ava{
+  display:grid !important;place-items:center !important;
+  width:var(--av-2) !important;height:var(--av-2) !important;
+  margin-top:var(--sp-0,2px) !important;
+  border-radius:var(--rd-full) !important;overflow:hidden !important;
+  font-size:var(--fs-1) !important;font-family:inherit !important;
+  box-shadow:inset 0 0 0 1px var(--c-line) !important;
+}
+body.xw-chat-on #chat-scroll .msg-row.ta .msg-ava{background:var(--c-fill) !important;color:var(--c-ink3) !important}
+body.xw-chat-on #chat-scroll .msg-row.me .msg-ava{order:2 !important;background:var(--c-accent-soft) !important;color:var(--c-ink3) !important}
+body.xw-chat-on #chat-scroll .msg-ava img{display:block !important;width:100% !important;height:100% !important;object-fit:cover !important}
+body.xw-chat-on #chat-scroll .msg-ava.ghost{
+  background:transparent !important;box-shadow:none !important;color:transparent !important;
+}
+body.xw-chat-on #chat-scroll .msg-ava.ghost img{display:none !important}
+
+body.xw-chat-on #chat-scroll .msg-row .msg-main{
+  display:flex !important;flex-direction:column !important;min-width:0 !important;
+}
+body.xw-chat-on #chat-scroll .msg-row.ta .msg-main{order:1 !important;align-items:flex-start !important;text-align:left !important}
+body.xw-chat-on #chat-scroll .msg-row.me .msg-main{order:1 !important;align-items:flex-end !important;text-align:left !important}
+
+/* 顺序：时间 → 水滴 → 气泡 */
+body.xw-chat-on #chat-scroll .msg-main > .msg-name{display:block !important;order:-20 !important}
+body.xw-chat-on #chat-scroll .msg-main > .cc-time{order:-10 !important}
+body.xw-chat-on #chat-scroll .msg-main > .msg-tag{display:none !important;order:-9 !important}
+body.xw-chat-on #chat-scroll .msg-main > details.think{display:block !important;order:-8 !important}
+body.xw-chat-on #chat-scroll .msg-main > .cc-cloud{order:-9 !important}
+body.xw-chat-on #chat-scroll .msg-main > .qblock{order:-6 !important}
+body.xw-chat-on #chat-scroll .msg-main > .msg-img{order:-4 !important}
+body.xw-chat-on #chat-scroll .msg-main > .bub{order:0 !important}
+body.xw-chat-on #chat-scroll .msg-main > .narr{order:0 !important}
+
+/* ── 水滴：就站在原来缓存率的位置 ── */
+body.xw-chat-on #chat-scroll .msg-main > .cc-cloud{
+  align-self:flex-start !important;
+  display:inline-grid !important;
+  place-items:center !important;
+  width:var(--tap-0) !important;height:var(--tap-0) !important;
+  margin:0 0 var(--sp-2) !important;
+  padding:0 !important;
+  border:0 !important;
+  border-radius:var(--rd-full) !important;
+  background:var(--glass-bg) !important;
+  box-shadow:inset 0 0 0 1px var(--glass-brd) !important;
+  vertical-align:middle !important;
+  -webkit-tap-highlight-color:transparent;
+}
+body.xw-chat-on #chat-scroll .msg-main > .cc-cloud svg{
+  display:block !important;
+  width:13px !important;height:13px !important;
+  fill:none !important;
+  stroke:var(--c-ink3) !important;
+  stroke-width:1.35 !important;
+  stroke-linecap:round !important;
+  stroke-linejoin:round !important;
+}
+body.xw-chat-on #chat-scroll .msg-main > .cc-cloud:active svg{stroke:var(--c-accent) !important}
+body.xw-chat-on #chat-scroll .cc-time .cc-cloud{display:none !important}
+body.xw-chat-on #chat-scroll .msg-row.me .cc-cloud{display:none !important}
+
+/* ── 气泡 ── */
+body.xw-chat-on #chat-scroll .msg-row .bub{
+  display:inline-block !important;
+  max-width:var(--bub-max) !important;
+  padding:var(--sp-3) var(--sp-4) !important;
+  border:0 !important;
+  border-radius:var(--rd-4) !important;
+  background:var(--c-bub-him) !important;
+  box-shadow:var(--sh-1) !important;
+  -webkit-backdrop-filter:none !important;
+  backdrop-filter:none !important;
+  font-size:var(--fs-5) !important;
+  line-height:var(--lh-body) !important;
+  letter-spacing:.01em !important;
+  color:var(--c-ink1) !important;
+  text-align:left !important;
+  text-justify:auto !important;
+  text-align-last:left !important;
+  word-break:break-word !important;
+  white-space:pre-wrap !important;
+  overflow-wrap:anywhere !important;
+  border-top-left-radius:var(--rd-1) !important;
+  border-top-right-radius:var(--rd-4) !important;
+  border-bottom-right-radius:var(--rd-4) !important;
+  border-bottom-left-radius:var(--rd-4) !important;
+}
+body.xw-chat-on #chat-scroll .msg-row .bub.me{
+  background:var(--c-bub-me) !important;
+  color:var(--c-ink1) !important;
+  border-top-left-radius:var(--rd-4) !important;
+  border-top-right-radius:var(--rd-1) !important;
+  border-bottom-right-radius:var(--rd-4) !important;
+  border-bottom-left-radius:var(--rd-4) !important;
+}
+body.xw-chat-on #chat-scroll .msg-main > .bub + .bub{margin-top:var(--sp-1) !important}
+body.xw-chat-on #chat-scroll .msg-row.me .msg-main > .bub:last-of-type::after{
+  content:none !important;display:none !important;
+}
+
+/* ── 时间：隔得久才出现，居中 ── */
+body.xw-chat-on #chat-scroll .msg-row .cc-time{
+  display:flex !important;align-items:center !important;justify-content:center !important;
+  min-height:0 !important;
+  margin:var(--sp-1) 0 var(--sp-3) !important;
+  font-size:var(--fs-2) !important;letter-spacing:.1em !important;
+  color:var(--c-ink4) !important;
+}
+body.xw-chat-on #chat-scroll .msg-row.ta .cc-time{
+  margin-left:-37px !important;
+  width:calc(100% + 37px) !important;
+}
+body.xw-chat-on #chat-scroll .cc-dot{width:4px !important;height:4px !important;flex:0 0 auto !important;opacity:.5 !important}
+
+/* ── 跨天 / 提示 ── */
+body.xw-chat-on #chat-scroll .cf-day{
+  display:block !important;
+  margin:var(--sp-6) 0 var(--sp-4) !important;padding:0 !important;
+  text-align:center !important;
+  font-size:var(--fs-2) !important;font-weight:var(--fw-1) !important;
+  letter-spacing:.12em !important;
+  color:var(--c-ink4) !important;
+  background:none !important;border:0 !important;box-shadow:none !important;
+}
+body.xw-chat-on #chat-scroll .cf-greet{
+  position:static !important;display:block !important;
+  width:fit-content !important;margin:0 auto var(--sp-4) !important;
+  padding:var(--sp-1) var(--sp-4) !important;
+  border-radius:var(--rd-full) !important;
+  background:var(--glass-bg) !important;
+  -webkit-backdrop-filter:var(--glass-blur-sm) !important;
+  backdrop-filter:var(--glass-blur-sm) !important;
+  font-size:var(--fs-2) !important;color:var(--c-ink3) !important;
+  box-shadow:inset 0 0 0 1px var(--glass-brd) !important;
+}
+body.xw-chat-on #chat-scroll .cf-more{
+  display:block !important;margin:var(--sp-3) auto var(--sp-4) !important;
+  padding:var(--sp-2) var(--sp-5) !important;
+  border:0 !important;border-radius:var(--rd-full) !important;
+  background:var(--glass-bg) !important;
+  font-size:var(--fs-2) !important;color:var(--c-ink3) !important;
+  box-shadow:inset 0 0 0 1px var(--glass-brd) !important;
+}
+
+/* ── 旁白 ── */
+body.xw-chat-on #chat-scroll .msg-row .narr{
+  max-width:var(--bub-max) !important;
+  padding:0 0 0 var(--sp-3) !important;
+  border-left:2px solid var(--c-line) !important;border-right:0 !important;
+  font-size:var(--fs-3) !important;line-height:var(--lh-body) !important;
+  color:var(--c-ink3) !important;
+}
+body.xw-chat-on #chat-scroll .msg-row.me .narr{
+  border-left:0 !important;
+  border-right:2px solid var(--c-line) !important;
+  padding:0 var(--sp-3) 0 0 !important;
+}
+
+/* ── 系统事件 ── */
+body.xw-chat-on #chat-scroll .chat-event{text-align:center !important;margin:var(--sp-4) 0 !important}
+body.xw-chat-on #chat-scroll .chat-event span{
+  display:inline-block !important;
+  font-size:var(--fs-2) !important;color:var(--c-ink4) !important;
+  padding:var(--sp-1) var(--sp-4) !important;border-radius:var(--rd-2) !important;
+  background:var(--glass-bg) !important;
+}
+
+/* ── 快捷词 ── */
+body.xw-chat-on .chat-wrap > .quick{
+  padding:0 var(--sp-0,2px) var(--sp-3) !important;
+  display:flex !important;gap:var(--sp-2) !important;
+}
+body.xw-chat-on .quick-chip{
+  flex:0 0 auto !important;font-size:var(--fs-3) !important;
+  padding:var(--sp-1) var(--sp-4) !important;
+  border:0 !important;border-radius:var(--rd-full) !important;
+  background:var(--glass-bg) !important;
+  -webkit-backdrop-filter:var(--glass-blur-sm) !important;
+  backdrop-filter:var(--glass-blur-sm) !important;
+  color:var(--c-ink2) !important;
+  box-shadow:inset 0 0 0 1px var(--glass-brd) !important;
+}
+
+/* ── 输入条：玻璃三件套 + 氛围光在底下 ── */
+body.xw-chat-on .chat-wrap > .composer{
+  display:flex !important;flex-wrap:wrap !important;align-items:center !important;
+  gap:var(--sp-3) !important;margin:0 0 var(--sp-4) !important;
+  padding:var(--sp-4) var(--sp-4) var(--sp-3) !important;
+  min-height:0 !important;box-sizing:border-box !important;
+  border:0 !important;border-radius:var(--rd-hero) !important;
+  background:var(--glass-bg) !important;
+  -webkit-backdrop-filter:var(--glass-blur) !important;
+  backdrop-filter:var(--glass-blur) !important;
+  box-shadow:var(--sh-2), inset 0 0 0 1px var(--glass-brd) !important;
+}
+body.xw-chat-on .composer input,
+body.xw-chat-on .composer input:focus{
+  order:0 !important;flex:1 1 100% !important;
+  width:100% !important;min-width:0 !important;min-height:24px !important;
+  padding:var(--sp-1) var(--sp-2) var(--sp-4) !important;
+  border:0 !important;border-radius:0 !important;
+  background:transparent !important;box-shadow:none !important;
+  font-size:var(--fs-6) !important;line-height:1.5 !important;color:var(--c-ink1) !important;
+}
+body.xw-chat-on .composer input::placeholder{color:var(--c-ink3) !important}
+body.xw-chat-on .composer .plus-btn{
+  order:1 !important;flex:0 0 auto !important;
+  width:var(--tap-2) !important;height:var(--tap-2) !important;
+  padding:0 !important;border:0 !important;border-radius:var(--rd-full) !important;
+  background:var(--glass-bg) !important;color:var(--c-ink2) !important;
+  font-size:var(--fs-7) !important;line-height:1 !important;
+  display:grid !important;place-items:center !important;
+  box-shadow:inset 0 0 0 1px var(--glass-brd) !important;
+}
+body.xw-chat-on .composer .cs-heart-btn{
+  order:2 !important;flex:0 0 auto !important;
+  width:var(--tap-2) !important;height:var(--tap-2) !important;
+  padding:0 !important;border:0 !important;border-radius:var(--rd-full) !important;
+  display:grid !important;place-items:center !important;
+  font-size:var(--fs-6) !important;color:var(--c-accent) !important;
+  background:var(--glass-bg) !important;
+  box-shadow:inset 0 0 0 1px var(--glass-brd) !important;
+}
+body.xw-chat-on .composer .btn-solid{
+  order:3 !important;flex:0 0 auto !important;
+  width:var(--tap-2) !important;height:var(--tap-2) !important;
+  margin-left:auto !important;padding:0 !important;
+  border:0 !important;border-radius:var(--rd-full) !important;
+  display:grid !important;place-items:center !important;
+  font-size:0 !important;
+  background:var(--c-ink1) !important;color:var(--c-card) !important;
+  box-shadow:var(--sh-1) !important;
+}
+body.xw-chat-on .composer .btn-solid::after{
+  content:'\2191';font-size:17px;font-weight:var(--fw-1);line-height:1;color:var(--c-card);
+}
+body.xw-chat-on .composer #chat-file{display:none !important}
+
+/* ── 正在输入 ── */
+body.xw-chat-on #chat-scroll .bub.typing{
+  display:inline-block !important;
+  min-width:44px !important;
+  padding:var(--sp-4) var(--sp-4) !important;
+  background:var(--c-bub-him) !important;
+}
+
+
+/* Mobile chat ergonomics: keep the timeline scrollable above the composer. */
+body.xw-chat-on #app {
+  height:100vh !important; height:100dvh !important;
+  min-height:0 !important; overflow:hidden !important;
+  display:flex !important; flex-direction:column !important;
+}
+body.xw-chat-on #app-body {
+  display:flex !important; flex:1 1 auto !important;
+  flex-direction:column !important; min-height:0 !important;
+  overflow:hidden !important; padding-bottom:env(safe-area-inset-bottom, 0px) !important;
+}
+body.xw-chat-on .chat-wrap {
+  display:flex !important; flex:1 1 auto !important;
+  flex-direction:column !important; width:100% !important;
+  height:100% !important; min-height:0 !important;
+  overflow:hidden !important; box-sizing:border-box !important;
+}
+body.xw-chat-on #chat-scroll {
+  display:block !important; flex:1 1 auto !important;
+  min-height:0 !important; height:auto !important;
+  overflow-x:hidden !important; overflow-y:auto !important;
+  overscroll-behavior-y:contain; -webkit-overflow-scrolling:touch;
+  scroll-padding-bottom:18px; padding-bottom:18px !important;
+}
+body.xw-chat-on .chat-wrap > .quick {
+  flex:0 0 auto !important; min-height:0 !important;
+  overflow-x:auto !important; overflow-y:hidden !important;
+  scrollbar-width:none; -webkit-overflow-scrolling:touch;
+}
+body.xw-chat-on .chat-wrap > .quick::-webkit-scrollbar { display:none; }
+body.xw-chat-on .chat-wrap > .composer {
+  position:relative !important; flex:0 0 auto !important;
+  margin:0 !important; padding-bottom:calc(var(--sp-3) + env(safe-area-inset-bottom, 0px)) !important;
+  width:100% !important; box-sizing:border-box !important;
+}
+body.xw-chat-on .composer input#chat-input {
+  min-height:28px !important; font-size:16px !important;
+  line-height:1.45 !important; touch-action:manipulation;
+}
+body.xw-chat-on .composer button {
+  touch-action:manipulation; -webkit-tap-highlight-color:transparent;
+}
+body.xw-chat-on #chat-scroll .msg-img img {
+  display:block; max-width:100%; height:auto; border-radius:16px;
+}
+@media (max-width:380px) {
+  body.xw-chat-on #chat-scroll { padding-left:var(--sp-2) !important; padding-right:var(--sp-2) !important; }
+  body.xw-chat-on #chat-scroll .msg-row.ta { grid-template-columns:34px minmax(0,1fr) !important; }
+  body.xw-chat-on #chat-scroll .msg-row.me { grid-template-columns:minmax(0,1fr) 34px !important; }
+  body.xw-chat-on #chat-scroll .msg-row .msg-ava { width:34px !important; height:34px !important; }
+}
+@media (prefers-reduced-motion:reduce) {
+  body.xw-chat-on #chat-scroll .msg-row { animation:none !important; }
+}
+
+
+/* MioWatery visual tokens for the chat surface. Keep these scoped to chat only. */
+body.xw-chat-on #app-body {
+  --c-paper:#F5F4F1; --c-card:#FFFFFF; --c-line:#E7E3DC; --c-fill:#EFEAE3;
+  --c-ink1:#26221E; --c-ink2:#4A443D; --c-ink3:#9B948A; --c-ink4:#C9C3B9;
+  --c-accent:#9E6A71; --c-accent-deep:#7E5259; --c-accent-soft:#F0E2E3;
+  --c-bub-me:rgba(228,218,242,.92); --c-bub-him:#FFFFFF;
+  --c-aura:radial-gradient(ellipse at 12% 0%,rgba(211,231,231,.42),transparent 58%),radial-gradient(ellipse at 92% 18%,rgba(232,222,239,.32),transparent 52%),#F5F4F1;
+  --glass-bg:rgba(255,255,255,.66); --glass-brd:rgba(186,205,204,.42);
+  --glass-blur:blur(18px) saturate(145%); --glass-blur-sm:blur(12px) saturate(135%);
+  --rd-1:6px; --rd-2:9px; --rd-3:13px; --rd-4:16px; --rd-card:22px; --rd-hero:26px;
+  --sh-1:0 4px 16px rgba(89,111,111,.07); --sh-2:0 12px 34px rgba(89,111,111,.12);
+  --bub-max:86%;
+}
+html.dark body.xw-chat-on #app-body {
+  --c-paper:#182226; --c-card:#26343A; --c-line:rgba(190,211,213,.16); --c-fill:#304047;
+  --c-ink1:#E8F0EF; --c-ink2:#CAD8D7; --c-ink3:#9CB0B1; --c-ink4:#718889;
+  --c-accent:#D3AEB9; --c-accent-deep:#E0C0C9; --c-accent-soft:rgba(211,174,185,.14);
+  --c-bub-me:rgba(112,91,132,.48); --c-bub-him:rgba(48,65,71,.94);
+  --c-aura:radial-gradient(ellipse at 12% 0%,rgba(67,103,105,.26),transparent 58%),radial-gradient(ellipse at 92% 18%,rgba(91,75,111,.2),transparent 52%),#182226;
+  --glass-bg:rgba(39,55,61,.76); --glass-brd:rgba(183,211,216,.18);
+  --sh-1:0 4px 18px rgba(0,0,0,.12); --sh-2:0 12px 34px rgba(0,0,0,.2);
+}
+body.xw-chat-on .chat-wrap,
+body.xw-chat-on #chat-scroll { background:transparent !important; }
+body.xw-chat-on .chat-wrap > .composer {
+  border:1px solid var(--glass-brd) !important; border-radius:var(--rd-hero) !important;
+  background:var(--glass-bg) !important; -webkit-backdrop-filter:var(--glass-blur) !important;
+  backdrop-filter:var(--glass-blur) !important;
+  box-shadow:var(--sh-2),inset 0 0 0 1px rgba(255,255,255,.28) !important;
+}
+body.xw-chat-on #chat-scroll .msg-row .bub {
+  border:1px solid rgba(186,205,204,.24) !important;
+  box-shadow:0 3px 12px rgba(89,111,111,.055) !important;
+}
+body.xw-chat-on #chat-scroll .msg-row.me .bub { border-color:rgba(194,178,211,.34) !important; }
+html.dark body.xw-chat-on #chat-scroll .msg-row .bub {
+  border-color:rgba(183,211,216,.14) !important; box-shadow:0 3px 14px rgba(0,0,0,.12) !important;
+}
+
+
+/* Chat header repair: one compact contact bar, no oversized double-avatar card. */
+body.xw-chat-on .chat-wrap > .chat-toolbar{display:none!important}
+body.xw-chat-on .chat-wrap > .cs-top{
+  display:grid!important;
+  grid-template-columns:42px minmax(0,1fr) 82px!important;
+  align-items:center!important;
+  width:100%!important;
+  min-height:68px!important;
+  max-height:68px!important;
+  margin:0 0 8px!important;
+  padding:8px 10px!important;
+  border:1px solid rgba(159,190,199,.34)!important;
+  border-radius:20px!important;
+  background:rgba(255,255,255,.78)!important;
+  box-shadow:0 6px 20px rgba(89,128,139,.08),inset 0 1px 0 rgba(255,255,255,.8)!important;
+  -webkit-backdrop-filter:blur(16px) saturate(145%)!important;
+  backdrop-filter:blur(16px) saturate(145%)!important;
+  overflow:visible!important;
+}
+body.xw-chat-on .cs-top .cs-pair{
+  display:flex!important;align-items:center!important;justify-content:center!important;
+  min-width:0!important;gap:0!important;
+}
+body.xw-chat-on .cs-top .cs-one{
+  display:flex!important;flex-direction:row!important;align-items:center!important;
+  justify-content:center!important;width:auto!important;max-width:100%!important;
+  min-width:0!important;gap:10px!important;
+}
+body.xw-chat-on .cs-top .cs-one b{
+  display:block!important;max-width:180px!important;overflow:hidden!important;
+  text-overflow:ellipsis!important;white-space:nowrap!important;
+  font-size:15px!important;line-height:1.2!important;font-weight:650!important;
+  color:#35434a!important;
+}
+body.xw-chat-on .cs-top .cs-one .cs-ava{
+  display:block!important;position:relative!important;flex:0 0 42px!important;
+  width:42px!important;min-width:42px!important;max-width:42px!important;
+  height:42px!important;min-height:42px!important;max-height:42px!important;
+  aspect-ratio:1/1!important;overflow:hidden!important;border-radius:14px!important;
+  background:#eaf3f4!important;line-height:42px!important;font-size:15px!important;
+}
+body.xw-chat-on .cs-top .cs-one .cs-ava img{
+  display:block!important;width:100%!important;height:100%!important;
+  max-width:100%!important;max-height:100%!important;object-fit:cover!important;
+}
+body.xw-chat-on .cs-top .cs-back,
+body.xw-chat-on .cs-top .cs-more{
+  display:grid!important;place-items:center!important;
+  width:38px!important;height:38px!important;min-width:38px!important;
+  padding:0!important;border:1px solid rgba(159,190,199,.34)!important;
+  border-radius:13px!important;background:rgba(255,255,255,.72)!important;
+  color:#52636a!important;font-size:22px!important;line-height:1!important;
+}
+body.xw-chat-on .cs-top-right{display:flex!important;align-items:center!important;gap:5px!important}
+body.xw-chat-on .cs-top-right .cs-more{font-size:18px!important}
+body.xw-chat-on .chat-wrap > .cs-find{margin:0 0 8px!important}
+html.dark body.xw-chat-on .chat-wrap > .cs-top{background:rgba(39,57,61,.9)!important;border-color:rgba(139,174,180,.22)!important}
+html.dark body.xw-chat-on .cs-top .cs-one b{color:#e7f0f1!important}
+html.dark body.xw-chat-on .cs-top .cs-back,
+html.dark body.xw-chat-on .cs-top .cs-more{background:rgba(25,40,43,.9)!important;color:#e7f0f1!important}

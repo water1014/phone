@@ -1,0 +1,7 @@
+/* pager.css */
+.pager{display:flex;align-items:center;justify-content:center;gap:.3rem;padding:.5rem 0}
+.pager button{min-width:1.8rem;height:1.8rem;border-radius:var(--r-sm);border:1px solid var(--line);background:var(--card);font-size:.52rem;color:var(--ink-2);cursor:pointer;display:flex;align-items:center;justify-content:center}
+.pager button:hover{background:var(--fill)}
+.pager button.on{background:var(--dark);color:var(--on-dark);border-color:var(--dark)}
+.pager button:disabled{opacity:.4;cursor:not-allowed}
+.pager .gap{padding:0 .2rem;color:var(--ink-4)}

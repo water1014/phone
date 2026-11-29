@@ -1,0 +1,85 @@
+/* Mio original chat layout rules adapted to Phone's native chat renderer.
+   Source reference: mio/index.html (#v-chat, #msgs, #inp). */
+.chat-wrap.mio-chat-wrap{display:flex;flex-direction:column;min-height:0;height:100%;gap:0}
+.chat-wrap.mio-chat-wrap .mio-chat-bar{position:relative;display:flex;align-items:center;justify-content:flex-start;gap:8px;flex:none}
+.chat-wrap.mio-chat-wrap .mio-chat-bar #ctitle{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:max-content;max-width:48%;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+.chat-wrap.mio-chat-wrap .mio-chat-bar .bk{position:relative;z-index:1;flex:none}
+.chat-wrap.mio-chat-wrap .mio-chat-bar .ib2{position:relative;z-index:1;flex:none}
+.chat-wrap.mio-chat-wrap .mio-chat-bar #chat-search-toggle{margin-left:auto}
+.chat-wrap.mio-chat-wrap .chat-scroll{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:4px;padding:12px 14px}
+.chat-wrap.mio-chat-wrap .msg-row.r{display:flex;gap:8px;align-items:flex-start;margin:0}
+.chat-wrap.mio-chat-wrap .msg-row.r.first{margin-top:10px}
+.chat-wrap.mio-chat-wrap .msg-row.r.me{justify-content:flex-end}
+.chat-wrap.mio-chat-wrap .msg-row.r .msg-ava.av{width:40px;height:40px;flex:none;font-size:15px}
+.chat-wrap.mio-chat-wrap .msg-row.r:not(.first) .msg-ava.av{visibility:hidden}
+.chat-wrap.mio-chat-wrap .msg-row.r .msg-main.col{display:flex;flex-direction:column;gap:3px;max-width:78%;min-width:0}
+.chat-wrap.mio-chat-wrap .msg-row.r.me .msg-main.col{align-items:flex-end}
+.chat-wrap.mio-chat-wrap .msg-row.r .msg-name.nm{font-size:13px;font-weight:400;letter-spacing:0}
+.chat-wrap.mio-chat-wrap .msg-row.r .bw{display:flex;align-items:flex-end;gap:6px;max-width:100%}
+.chat-wrap.mio-chat-wrap .msg-row.r.me .bw{flex-direction:row-reverse}
+.chat-wrap.mio-chat-wrap .mio-message-content{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0;max-width:100%}
+.chat-wrap.mio-chat-wrap .msg-row.r.me .mio-message-content{align-items:flex-end}
+.chat-wrap.mio-chat-wrap .msg-row.r .bub.m{max-width:100%;padding:7px 11px;line-height:1.5;font-size:var(--chat-font-size,14px);white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;border-radius:16px;background:var(--ai)}
+.chat-wrap.mio-chat-wrap .msg-row.r.ai.first .bub.m{border-top-left-radius:4px}
+.chat-wrap.mio-chat-wrap .msg-row.r .bub.m.me{background:var(--me);color:var(--me-ink);border-radius:16px}
+.chat-wrap.mio-chat-wrap .msg-row.r.me.first .bub.m{border-top-right-radius:4px}
+.chat-wrap.mio-chat-wrap .msg-row.r .bub.m.typing{opacity:.7}
+.chat-wrap.mio-chat-wrap .msg-row.r.ta + .msg-row.r.ta,
+.chat-wrap.mio-chat-wrap .msg-row.r.me + .msg-row.r.me{margin-top:-.28rem}
+.chat-wrap.mio-chat-wrap .chat-day,
+.chat-wrap.mio-chat-wrap .chat-time{align-self:center;margin:12px 0 6px}
+.chat-wrap.mio-chat-wrap .chat-day span,
+.chat-wrap.mio-chat-wrap .chat-time .kicker{display:inline-block;padding:3px 9px;border:1px solid var(--glass-brd);border-radius:999px;background:var(--glass);font-size:11px;letter-spacing:.02em;color:var(--ink-3)}
+.chat-wrap.mio-chat-wrap .composer{flex:none;padding-top:6px;padding-bottom:calc(7px + env(safe-area-inset-bottom,0px))}
+.chat-wrap.mio-chat-wrap .composer .ib{align-items:center;padding:2px 3px}
+.chat-wrap.mio-chat-wrap .composer textarea#chat-input{padding:5px 10px;line-height:1.4;min-height:34px;max-height:100px;align-self:center}
+.chat-wrap.mio-chat-wrap .composer #chat-smile{align-self:center;margin:0;width:40px;height:40px}
+.chat-wrap.mio-chat-wrap .composer #chat-send{align-self:center;margin:0}
+.chat-wrap.mio-chat-wrap .chat-more-menu[hidden],
+.chat-wrap.mio-chat-wrap .mio-chat-search[hidden],
+.chat-wrap.mio-chat-wrap .chat-tool-panel[hidden],
+.chat-wrap.mio-chat-wrap .chat-emoji-panel[hidden]{display:none!important}
+
+
+/* Mio chat: original-size image viewer */
+.chat-wrap.mio-chat-wrap .msg-img{max-width:min(76vw,320px);margin:0;overflow:hidden;border-radius:14px;cursor:zoom-in}
+.chat-wrap.mio-chat-wrap .msg-img img{display:block;max-width:100%;max-height:360px;object-fit:contain;border-radius:inherit}
+.chat-image-viewer{position:fixed;inset:0;z-index:10020;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(12,14,18,.94);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);touch-action:pan-y}
+.chat-image-viewer>img{display:block;max-width:100%;max-height:100%;object-fit:contain;user-select:none;-webkit-user-drag:none}
+.chat-image-viewer .chat-image-close{position:absolute;top:calc(12px + env(safe-area-inset-top,0px));right:16px;width:42px;height:42px;border:1px solid rgba(255,255,255,.25);border-radius:50%;background:rgba(255,255,255,.12);color:#fff;font-size:28px;line-height:1;z-index:1}
+
+
+/* Message long-press action sheet */
+#msg-actions.msg-actions{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));z-index:10010;display:flex;align-items:center;gap:4px;width:max-content;max-width:calc(100vw - 28px);padding:7px;border:1px solid var(--glass-brd);border-radius:16px;background:var(--glass-bg);-webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur);box-shadow:0 12px 36px rgba(20,25,35,.18);transform:translateX(-50%)}
+#msg-actions.msg-actions button{min-width:56px;padding:9px 11px;border:0;border-radius:10px;background:transparent;color:var(--ink-1,var(--ink));font:inherit;font-size:13px;white-space:nowrap}
+#msg-actions.msg-actions button:active{background:var(--glass-brd)}
+
+
+/* Dedicated chat settings: isolated scroll area, safe-area aware, no overflow into app chrome. */
+.chat-settings-page{height:100%;min-height:0;display:flex;flex-direction:column;overflow:hidden;background:var(--bg,var(--paper))}
+.chat-settings-head{flex:none;display:flex;align-items:center;gap:12px;padding:calc(10px + env(safe-area-inset-top,0px)) 16px 12px;border-bottom:1px solid var(--glass-brd);background:var(--glass);-webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur)}
+.chat-settings-head>button{width:38px;height:38px;flex:none;border:1px solid var(--glass-brd);border-radius:13px;background:var(--glass-bg);color:var(--ink-1,var(--ink));font-size:27px;line-height:1}
+.chat-settings-head>div{display:flex;flex-direction:column;gap:2px;min-width:0}
+.chat-settings-head b{font-size:16px;font-weight:650;color:var(--ink-1,var(--ink))}
+.chat-settings-head small{font-size:11px;color:var(--ink-3)}
+.chat-settings-scroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:16px 14px calc(24px + env(safe-area-inset-bottom,0px));}
+.chat-settings-card{margin:0 0 14px;padding:15px 15px 8px;border:1px solid var(--glass-brd);border-radius:18px;background:var(--glass-bg,var(--card));box-shadow:0 5px 22px rgba(30,40,55,.045)}
+.chat-settings-card h3{margin:0 0 8px;font-size:13px;font-weight:650;color:var(--ink-2)}
+.chat-pref-row{position:relative;display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:58px;padding:9px 0;border-top:1px solid var(--glass-brd);cursor:pointer}
+.chat-pref-copy{display:flex;flex-direction:column;gap:4px;min-width:0}
+.chat-pref-copy b,.chat-pref-range b{font-size:13px;font-weight:550;color:var(--ink-1,var(--ink))}
+.chat-pref-copy small{font-size:11px;line-height:1.45;color:var(--ink-3)}
+.chat-pref-row input{position:absolute;width:1px;height:1px;opacity:0}
+.chat-pref-switch{position:relative;width:42px;height:25px;flex:none;border-radius:99px;background:var(--ink-4,#c5c8ce);transition:background .18s}
+.chat-pref-switch:after{content:'';position:absolute;left:3px;top:3px;width:19px;height:19px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.16);transition:transform .18s}
+.chat-pref-row input:checked+.chat-pref-switch{background:var(--accent,var(--ink))}
+.chat-pref-row input:checked+.chat-pref-switch:after{transform:translateX(17px)}
+.chat-pref-row input:focus-visible+.chat-pref-switch{outline:2px solid var(--accent);outline-offset:3px}
+.chat-pref-range{padding:13px 0 12px;border-top:1px solid var(--glass-brd)}
+.chat-pref-range>div{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
+.chat-pref-range output{font-size:12px;color:var(--ink-3);font-variant-numeric:tabular-nums}
+.chat-pref-range input{display:block;width:100%;margin:0;accent-color:var(--accent)}
+.chat-settings-note{padding:2px 4px 12px;color:var(--ink-3)}
+.chat-settings-note b{font-size:12px;font-weight:600}
+.chat-settings-note p{margin:5px 0 0;font-size:11px;line-height:1.6}
+.chat-wrap.mio-chat-wrap .bub.m{font-size:var(--chat-font-size,14px)}

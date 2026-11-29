@@ -1,0 +1,14 @@
+/* usage-card.css */
+.uc-wrap{padding:var(--pad)}
+.uc-card{padding:var(--pad);border-radius:var(--r-md);background:var(--card);border:1px solid var(--line);margin-bottom:.4rem}
+.uc-card h4{font-size:.62rem;font-weight:600;margin:0 0 .3rem}
+.uc-card .bar{height:6px;background:var(--fill);border-radius:999px;margin:.3rem 0;overflow:hidden}
+.uc-card .bar i{display:block;height:100%;border-radius:999px;background:var(--accent);transition:width .5s var(--mo-out)}
+.uc-card .meta{display:flex;justify-content:space-between;font-size:.46rem;color:var(--ink-3)}
+.uc-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:.3rem}
+.uc-mini{padding:.5rem;border-radius:var(--r-md);background:var(--card);border:1px solid var(--line)}
+.uc-mini .lab{font-size:.46rem;color:var(--ink-3);margin-bottom:.15rem}
+.uc-mini .num{font-size:.9rem;font-weight:600;font-family:var(--serif)}
+.uc-mini .delta{font-size:.44rem;margin-top:.05rem}
+.uc-mini .delta.up{color:var(--accent)}
+.uc-mini .delta.down{color:var(--ink-3)}

@@ -1,0 +1,11 @@
+/* app-shell.css */
+.app-shell{position:fixed;inset:0;z-index:9998;background:rgba(255,255,255,.80);display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity .2s}
+.app-shell.show{opacity:1;pointer-events:auto}
+.app-shell-box{background:var(--card);border-radius:var(--r-lg);padding:1.2rem;width:80%;max-width:300px;text-align:center;box-shadow:0 8px 28px rgba(0,0,0,.12)}
+.app-shell-box h3{font-size:.78rem;font-weight:600;margin:0 0 .4rem}
+.app-shell-box p{font-size:.58rem;color:var(--ink-3);line-height:1.7;margin:0 0 .8rem}
+.app-shell-box .actions{display:flex;gap:.4rem}
+.app-shell-box .actions button{flex:1;padding:.5rem;border-radius:var(--r-sm);font-size:.6rem;border:none;cursor:pointer}
+.app-shell-box .actions .cancel{background:var(--fill);color:var(--ink-2)}
+.app-shell-box .actions .confirm{background:var(--dark);color:var(--on-dark)}
+html.dark .app-shell{background:rgba(0,0,0,.86)}

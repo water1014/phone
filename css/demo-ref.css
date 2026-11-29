@@ -1,0 +1,9 @@
+/* demo-ref.css */
+.demo-ref{padding:var(--pad)}
+.demo-ref h3{font-size:.78rem;font-weight:600;margin:0 0 .4rem}
+.demo-ref .card{padding:.6rem;border-radius:var(--r-md);background:var(--card);border:1px solid var(--line);margin-bottom:.4rem;cursor:pointer;transition:transform .15s}
+.demo-ref .card:active{transform:scale(.98)}
+.demo-ref .card .thumb{height:5rem;border-radius:var(--r-sm);background:var(--fill);margin-bottom:.3rem;overflow:hidden}
+.demo-ref .card .thumb img{width:100%;height:100%;object-fit:cover}
+.demo-ref .card .name{font-size:.62rem;font-weight:500}
+.demo-ref .card .desc{font-size:.48rem;color:var(--ink-3);margin-top:.1rem;line-height:1.6}

@@ -1,0 +1,255 @@
+import 'dart:convert';
+import 'dart:io';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:path_provider/path_provider.dart';
+import 'mcp_store.dart';
+import '../chat/chat_memory_store.dart';
+import '../music/music_page.dart';
+
+typedef ToolApproval = Future<bool> Function(String title, String detail);
+
+class McpToolRuntime {
+  static Future<List<Map<String, dynamic>>> enabledToolSchemas() async {
+    final result = <Map<String, dynamic>>[];
+    for (final tool in xiaowoBuiltInTools) {
+      if (await McpStore.isToolEnabled(tool.name)) result.add(tool.toOpenAiTool());
+    }
+    final servers = await McpStore.loadServers();
+    final settings = await McpStore.loadToolSettings();
+    for (final server in servers.where((item) => item.enabled)) {
+      for (var index = 0; index < server.tools.length; index++) {
+        final tool = server.tools[index];
+        final remoteName = 'mcp_${server.id}__tool_$index';
+        if (settings['remote:${server.id}:${tool['name']}'] != true) continue;
+        final schema = tool['inputSchema'] is Map
+            ? Map<String, dynamic>.from(tool['inputSchema'] as Map)
+            : <String, dynamic>{'type': 'object', 'properties': <String, dynamic>{}};
+        result.add({
+          'type': 'function',
+          'function': {
+            'name': remoteName,
+            'description': '[${server.name}] ${tool['description'] ?? tool['name']}',
+            'parameters': schema,
+          },
+        });
+      }
+    }
+    return result;
+  }
+
+  static Future<String> titleForTool(String name) async {
+    final builtIn = xiaowoBuiltInTools.where((item) => item.name == name);
+    if (builtIn.isNotEmpty) return builtIn.first.title;
+    final servers = await McpStore.loadServers();
+    for (final server in servers) {
+      for (var index = 0; index < server.tools.length; index++) {
+        if (name != 'mcp_${server.id}__tool_$index') continue;
+        return '${server.name} · ${server.tools[index]['name'] ?? '远程工具'}';
+      }
+    }
+    return name;
+  }
+
+  static Future<String> execute({
+    required String name,
+    required Map<String, dynamic> arguments,
+    required String activeConversationId,
+    required Set<String> recentMessageKeys,
+    required ToolApproval approve,
+  }) async {
+    final definitionMatches = xiaowoBuiltInTools.where((item) => item.name == name);
+    if (definitionMatches.isEmpty) {
+      final servers = await McpStore.loadServers();
+      for (final server in servers.where((item) => item.enabled)) {
+        for (var index = 0; index < server.tools.length; index++) {
+          final tool = server.tools[index];
+          final functionName = 'mcp_${server.id}__tool_$index';
+          if (name != functionName) continue;
+          final remoteName = (tool['name'] ?? '').toString();
+          final enabled = await McpStore.loadToolSettings();
+          if (enabled['remote:${server.id}:$remoteName'] != true) {
+            throw Exception('这个远程工具尚未启用：$remoteName');
+          }
+          final ask = await McpStore.confirmWrites();
+          if (ask && !await approve('调用远程 MCP 工具', '「${server.name}」将执行工具 $remoteName。远程工具可能读取或修改服务端数据，请确认是否继续。')) {
+            return '用户取消了这次工具调用。';
+          }
+          return McpStore.callRemoteTool(server, remoteName, arguments);
+        }
+      }
+      throw Exception('工具不存在或已停用：$name');
+    }
+
+    final definition = definitionMatches.first;
+    if (!await McpStore.isToolEnabled(name)) throw Exception('这个小窝工具尚未启用：$name');
+    if (definition.write && await McpStore.confirmWrites()) {
+      final approved = await approve(definition.title, '宋祁希望使用「${definition.title}」。\n参数：${jsonEncode(arguments)}\n是否允许执行？');
+      if (!approved) return '用户取消了这次写入操作，没有修改任何数据。';
+    }
+
+    switch (name) {
+      case 'search_memories':
+        final query = (arguments['query'] ?? '').toString();
+        final matches = await ChatMemoryStore.searchMemories(query, limit: 8);
+        return jsonEncode(matches.map((item) => {
+          'content': item.content,
+          'category': item.category,
+          'locked': item.locked,
+          'sourceText': item.sourceText,
+          'sourceCreatedAt': item.sourceCreatedAt.toIso8601String(),
+        }).toList());
+      case 'search_chat_history':
+        final query = (arguments['query'] ?? '').toString();
+        final matches = await ChatMemoryStore.searchOriginalMessages(
+          query: query,
+          activeConversationId: activeConversationId,
+          recentMessageKeys: recentMessageKeys,
+          limit: 8,
+        );
+        return jsonEncode(matches.map((item) => {
+          'conversation': item.conversationTitle,
+          'time': item.createdAt.toIso8601String(),
+          'speaker': item.mine ? '用户' : '宋祁',
+          'text': item.text,
+          'score': item.score,
+        }).toList());
+      case 'list_diary_entries':
+        final prefs = await SharedPreferences.getInstance();
+        final raw = prefs.getString('flutter_diary_entries');
+        if (raw == null || raw.isEmpty) return '日记里还没有记录。';
+        final decoded = jsonDecode(raw);
+        if (decoded is! List) return '日记数据格式暂时无法读取。';
+        final type = (arguments['type'] ?? 'all').toString();
+        final limit = ((arguments['limit'] as num?)?.toInt() ?? 10).clamp(1, 20).toInt();
+        final entries = decoded.whereType<Map>().where((entry) =>
+          type == 'all' || (entry['type'] ?? 'long').toString() == type).toList();
+        entries.sort((a, b) => (b['time'] ?? '').toString().compareTo((a['time'] ?? '').toString()));
+        return jsonEncode(entries.take(limit).map((entry) => {
+          'type': entry['type'] ?? 'long',
+          'owner': entry['owner'] ?? 'me',
+          'title': entry['title'] ?? '',
+          'content': entry['body'] ?? entry['content'] ?? '',
+          'time': entry['time'] ?? entry['date'] ?? '',
+        }).toList());
+      case 'list_stickers':
+        final prefs = await SharedPreferences.getInstance();
+        final raw = prefs.getString('chat.stickers.v1');
+        if (raw == null || raw.isEmpty) return '还没有收藏表情包。';
+        final decoded = jsonDecode(raw);
+        if (decoded is! List) return '表情包数据格式暂时无法读取。';
+        return jsonEncode(decoded.whereType<Map>().map((item) => {
+          'category': item['category'] ?? '常用',
+          'type': item['type'] ?? 'url',
+          'source': item['source'] ?? '',
+        }).toList());
+
+      case 'search_music':
+        return MusicPage.searchSongsForTool(
+          (arguments['query'] ?? '').toString(),
+          limit: ((arguments['limit'] as num?)?.toInt() ?? 8).clamp(1, 10).toInt(),
+        );
+      case 'play_music':
+        return MusicPage.playSongForTool(
+          (arguments['query'] ?? '').toString(),
+          index: ((arguments['index'] as num?)?.toInt() ?? 1).clamp(1, 30).toInt(),
+        );
+      case 'list_music_queue':
+        return MusicPage.readQueueForTool();
+      case 'pause_music':
+        return MusicPage.pauseForTool();
+      case 'resume_music':
+        return MusicPage.resumeForTool();
+      case 'next_music':
+        return MusicPage.nextForTool();
+      case 'search_workspace_files':
+        final root = await getApplicationDocumentsDirectory();
+        final directory = Directory('${root.path}/chat_generated');
+        if (!await directory.exists()) return '仓库里还没有聊天生成的文件。';
+        final query = (arguments['query'] ?? '').toString().trim().toLowerCase();
+        final limit = ((arguments['limit'] as num?)?.toInt() ?? 15).clamp(1, 30).toInt();
+        final files = <Map<String, dynamic>>[];
+        await for (final entity in directory.list(followLinks: false)) {
+          if (entity is! File) continue;
+          final name = entity.uri.pathSegments.isEmpty ? '' : Uri.decodeComponent(entity.uri.pathSegments.last);
+          if (query.isNotEmpty && !name.toLowerCase().contains(query)) continue;
+          final stat = await entity.stat();
+          files.add({
+            'filename': name,
+            'extension': name.contains('.') ? name.split('.').last.toLowerCase() : '',
+            'sizeBytes': stat.size,
+            'modified': stat.modified.toIso8601String(),
+          });
+        }
+        files.sort((a, b) => (b['modified'] as String).compareTo(a['modified'] as String));
+        return jsonEncode(files.take(limit).toList());
+      case 'read_workspace_text_file':
+        final filename = (arguments['filename'] ?? '').toString().trim();
+        if (filename.isEmpty || filename == '.' || filename == '..' ||
+            filename.contains('/') || filename.contains(String.fromCharCode(92))) {
+          throw Exception('请提供不含路径的完整文件名');
+        }
+        final extension = filename.contains('.') ? filename.split('.').last.toLowerCase() : '';
+        const readableExtensions = {'txt', 'md', 'csv', 'json', 'html', 'htm', 'css', 'js'};
+        if (!readableExtensions.contains(extension)) {
+          throw Exception('出于安全考虑，目前只允许读取文本、网页和数据文件');
+        }
+        final root = await getApplicationDocumentsDirectory();
+        final directory = Directory('${root.path}/chat_generated');
+        final file = File('${directory.path}/$filename');
+        if (!await file.exists()) throw Exception('仓库中没有找到这个文件');
+        final fileType = await FileSystemEntity.type(file.path, followLinks: false);
+        if (fileType != FileSystemEntityType.file) {
+          throw Exception('出于安全考虑，只能读取仓库内的普通文件');
+        }
+        final stat = await file.stat();
+        if (stat.size > 2 * 1024 * 1024) throw Exception('文件超过 2 MB，暂不通过聊天工具读取');
+        final content = await file.readAsString();
+        final truncated = content.length > 12000;
+        return jsonEncode({
+          'filename': filename,
+          'content': truncated ? content.substring(0, 12000) : content,
+          'truncated': truncated,
+          'totalCharacters': content.length,
+        });
+      case 'save_memory':
+        final content = (arguments['content'] ?? '').toString().trim();
+        if (content.isEmpty) throw Exception('记忆内容不能为空');
+        await ChatMemoryStore.addManual(
+          content: content,
+          category: (arguments['category'] ?? '重要记忆').toString(),
+        );
+        return '已将内容保存到小窝长期记忆。原始聊天记录保持不变。';
+      case 'create_diary_entry':
+        final body = (arguments['content'] ?? '').toString().trim();
+        if (body.isEmpty) throw Exception('日记内容不能为空');
+        final now = DateTime.now();
+        final title = (arguments['title'] ?? '').toString().trim();
+        final type = (arguments['type'] ?? 'long').toString() == 'note' ? 'note' : 'long';
+        final prefs = await SharedPreferences.getInstance();
+        final raw = prefs.getString('flutter_diary_entries');
+        final entries = <dynamic>[];
+        if (raw != null && raw.isNotEmpty) {
+          final decoded = jsonDecode(raw);
+          if (decoded is List) entries.addAll(decoded);
+        }
+        entries.insert(0, {
+          'id': 'diary_${now.microsecondsSinceEpoch}',
+          'type': type,
+          'owner': 'ta',
+          'title': title,
+          'body': body,
+          'content': body,
+          'date': now.toIso8601String(),
+          'time': now.toIso8601String(),
+          'updatedAt': now.toIso8601String(),
+          'imagePath': '',
+          'image': '',
+          'comment': '',
+        });
+        await prefs.setString('flutter_diary_entries', jsonEncode(entries));
+        return '已写入日记，归属为宋祁的记录。';
+      default:
+        throw Exception('暂不支持这个小窝工具：$name');
+    }
+  }
+}

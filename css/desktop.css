@@ -1,0 +1,21 @@
+/* desktop.css */
+.desktop{position:relative;width:100%;height:100%;overflow:hidden;background:var(--bg)}
+.desktop-wall{position:absolute;inset:0;background-size:cover;background-position:center;transition:opacity .5s}
+.desktop-grid{position:absolute;inset:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(4rem,1fr));grid-auto-rows:minmax(4rem,auto);gap:.5rem;padding:calc(var(--bar-h) + .5rem) .5rem calc(var(--dock-h) + .5rem);overflow-y:auto;align-content:start}
+.desktop-cell{display:flex;flex-direction:column;align-items:center;gap:.2rem;padding:.3rem;border-radius:var(--r-sm);cursor:pointer;transition:background .15s;user-select:none}
+.desktop-cell:hover{background:rgba(0,0,0,.04)}
+.desktop-cell:active{transform:scale(.92)}
+.desktop-cell .ico{width:2.8rem;height:2.8rem;border-radius:var(--r-md);background:var(--fill);display:flex;align-items:center;justify-content:center;font-size:1.2rem;overflow:hidden}
+.desktop-cell .ico img{width:100%;height:100%;object-fit:cover}
+.desktop-cell .name{font-size:.46rem;color:var(--ink-2);text-align:center;max-width:3.5rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.desktop-folder{position:absolute;background:var(--card);border-radius:var(--r-lg);box-shadow:0 8px 28px rgba(0,0,0,.15);padding:var(--pad);display:none;flex-direction:column;min-width:12rem;min-height:10rem}
+.desktop-folder.show{display:flex}
+.desktop-folder-hd{display:flex;align-items:center;gap:.4rem;padding-bottom:.4rem;border-bottom:1px solid var(--line);margin-bottom:.4rem}
+.desktop-folder-hd .name{flex:1;font-size:.68rem;font-weight:600}
+.desktop-folder-hd .close{width:1.6rem;height:1.6rem;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--fill);border:none;cursor:pointer;color:var(--ink-2)}
+.desktop-folder-bd{flex:1;overflow-y:auto;display:grid;grid-template-columns:repeat(3,1fr);gap:.3rem}
+.desktop-context{position:absolute;z-index:100;background:var(--card);border-radius:var(--r-md);box-shadow:0 4px 16px rgba(0,0,0,.12);padding:.3rem;min-width:8rem;display:none}
+.desktop-context.show{display:block}
+.desktop-context-item{padding:.4rem .5rem;border-radius:var(--r-sm);font-size:.56rem;cursor:pointer;transition:background .1s}
+.desktop-context-item:hover{background:var(--fill)}
+.desktop-context-item.danger{color:var(--err)}

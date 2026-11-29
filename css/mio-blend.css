@@ -1,0 +1,437 @@
+/* mio-blend.css
+   MioWatery-inspired visual layer for phone.
+   Keeps phone DOM, navigation and application behavior intact.
+*/
+:root {
+  --mio-ink: #35434a;
+  --mio-muted: #82939a;
+  --mio-line: rgba(159, 190, 199, .34);
+  --mio-tint: #eaf5f6;
+  --mio-card: rgba(255, 255, 255, .76);
+  --mio-glass: saturate(145%) blur(18px);
+  --mio-shadow: 0 10px 30px rgba(89, 128, 139, .10);
+  --mio-radius: 22px;
+  --ink: var(--mio-ink);
+  --ink-2: #52636a;
+  --ink-3: var(--mio-muted);
+  --ink-4: #a9b8bc;
+  --line: var(--mio-line);
+  --fill: #f0f7f7;
+  --card: rgba(255,255,255,.82);
+  --glass: rgba(255,255,255,.72);
+  --glass-strong: rgba(255,255,255,.88);
+  --glass-brd: rgba(172, 201, 207, .38);
+  --glass-hi: inset 0 1px 0 rgba(255,255,255,.86);
+  --blur: blur(18px) saturate(145%);
+  --accent: #82aeb7;
+  --accent-deep: #628e98;
+  --bg: #f3f8f8;
+  --r-sm: 12px;
+  --r-md: 17px;
+  --r-lg: 23px;
+}
+html, body { background: #f3f8f8; color: var(--mio-ink); }
+body {
+  background-image:
+    radial-gradient(ellipse at 12% 4%, rgba(205,232,234,.52), transparent 42%),
+    radial-gradient(ellipse at 92% 18%, rgba(224,237,245,.56), transparent 38%);
+  background-attachment: fixed;
+}
+
+/* Phone's existing home layout, with a softer watery material. */
+#home.xd-home {
+  background: transparent !important;
+}
+#home .xd-card {
+  background: var(--mio-card) !important;
+  border: 1px solid var(--mio-line) !important;
+  border-radius: var(--mio-radius) !important;
+  box-shadow: var(--mio-shadow), inset 0 1px 0 rgba(255,255,255,.82) !important;
+  -webkit-backdrop-filter: var(--mio-glass) !important;
+  backdrop-filter: var(--mio-glass) !important;
+}
+#home .xd-clock, #home .xd-big, #home .xd-name,
+#home .xd-hero .xd-quote { color: var(--mio-ink) !important; }
+#home .xd-date, #home .xd-handle, #home .xd-sub,
+#home .xd-see, #home .xd-k { color: var(--mio-muted) !important; }
+#home .xd-burger {
+  background: rgba(255,255,255,.68) !important;
+  border: 1px solid var(--mio-line) !important;
+  border-radius: 13px !important;
+  box-shadow: 0 4px 14px rgba(89,128,139,.08) !important;
+}
+#home .xd-ava, #home .xd-thumbs i, #home .xd-li i {
+  border-color: var(--mio-line) !important;
+  background-color: #edf5f5 !important;
+}
+
+/* Existing dock and drawer become translucent, without changing their actions. */
+#xd-dock {
+  background: rgba(248,252,252,.78) !important;
+  border-top: 1px solid var(--mio-line) !important;
+  -webkit-backdrop-filter: var(--mio-glass) !important;
+  backdrop-filter: var(--mio-glass) !important;
+}
+#xd-dock button.on svg { stroke: var(--accent-deep) !important; }
+#xd-dock button.on span { color: var(--accent-deep) !important; }
+#xd-rail {
+  background: rgba(250,253,253,.88) !important;
+  border-right: 1px solid var(--mio-line) !important;
+  -webkit-backdrop-filter: var(--mio-glass) !important;
+  backdrop-filter: var(--mio-glass) !important;
+}
+.xd-rail-hd { border-bottom-color: var(--mio-line) !important; }
+.xd-rail-hd b, .xd-rail-list button svg { color: var(--mio-ink) !important; }
+.xd-rail-list button:active { background: rgba(214,235,237,.45) !important; }
+
+/* Shared app shell and existing app components. */
+#app {
+  background: rgba(246,250,250,.94) !important;
+  color: var(--mio-ink) !important;
+}
+#app .app-head {
+  background: rgba(248,252,252,.82) !important;
+  border-bottom: 1px solid var(--mio-line) !important;
+  -webkit-backdrop-filter: var(--mio-glass) !important;
+  backdrop-filter: var(--mio-glass) !important;
+}
+#app .sheet, #app .dcard, #app .fold, #app .wdg,
+#app .bf-card, #app .app-shell-box, #app .set-group {
+  border-color: var(--mio-line) !important;
+  border-radius: var(--mio-radius) !important;
+  box-shadow: var(--mio-shadow), inset 0 1px 0 rgba(255,255,255,.8) !important;
+}
+#app .sheet, #app .dcard, #app .fold, #app .wdg {
+  background: rgba(255,255,255,.78) !important;
+  -webkit-backdrop-filter: var(--mio-glass) !important;
+  backdrop-filter: var(--mio-glass) !important;
+}
+#app .app-back, #app .btn-glass, #app .quick-chip,
+#app .field input, #app .field textarea, #app .field select,
+#app .composer input {
+  background: rgba(255,255,255,.76) !important;
+  border-color: var(--mio-line) !important;
+  border-radius: 15px !important;
+  -webkit-backdrop-filter: var(--mio-glass) !important;
+  backdrop-filter: var(--mio-glass) !important;
+}
+#app .btn-solid, #app .composer .btn-solid {
+  background: #82aeb7 !important;
+  color: #fff !important;
+  border-color: transparent !important;
+  box-shadow: 0 5px 14px rgba(98,142,152,.20) !important;
+}
+#app .bub {
+  background: rgba(255,255,255,.82) !important;
+  border-color: var(--mio-line) !important;
+  border-radius: 18px 18px 18px 7px !important;
+}
+#app .bub.me {
+  background: #dceef0 !important;
+  color: #405b62 !important;
+  border-color: rgba(130,174,183,.30) !important;
+  border-radius: 18px 18px 7px 18px !important;
+}
+#app .think-body, #app .chat-event span {
+  background: rgba(255,255,255,.72) !important;
+  border-color: var(--mio-line) !important;
+}
+#app .hero-title, #app .sheet-title, #app .set-hd h2 { color: var(--mio-ink) !important; }
+
+/* Respect reduced-motion preferences and avoid changing scroll behavior. */
+@media (prefers-reduced-motion: reduce) {
+  #home .xd-card, #xd-dock, #xd-rail, #app * { transition-duration: .01ms !important; }
+}
+
+
+/* Extend the same material to legacy surfaces used by individual phone apps. */
+#app .app-ico i,
+#app .album-cell,
+#app .msg-ava,
+#app #cset,
+#app .cc-card,
+#app .ap-seg,
+#app .ap-add,
+#app .ap-selbar,
+#app .msg-tag,
+#app .chat-event span,
+#app .think-body {
+  border: 1px solid var(--mio-line) !important;
+  border-radius: 16px !important;
+  box-shadow: 0 6px 20px rgba(89,128,139,.07), inset 0 1px 0 rgba(255,255,255,.78) !important;
+  -webkit-backdrop-filter: var(--mio-glass) !important;
+  backdrop-filter: var(--mio-glass) !important;
+}
+#app .app-ico i,
+#app .album-cell,
+#app .ap-add,
+#app .ap-selbar,
+#app #cset,
+#app .cc-card {
+  background: rgba(255,255,255,.78) !important;
+}
+#app .ap-seg { background: rgba(231,242,243,.72) !important; }
+#app .ap-sg.on { background: rgba(255,255,255,.94) !important; }
+#app .msg-ava { color: var(--mio-ink) !important; }
+#app .album-cell, #app .app-ico i, #app .ap-add,
+#app .btn-glass, #app .quick-chip, #app .app-back {
+  transition: background-color .18s ease, border-color .18s ease,
+              box-shadow .18s ease, transform .18s ease !important;
+}
+#app .album-cell:active, #app .app-ico i:active,
+#app .ap-add:active, #app .btn-glass:active,
+#app .quick-chip:active, #app .app-back:active {
+  transform: scale(.975);
+}
+#app .field input:focus, #app .field textarea:focus,
+#app .field select:focus, #app .composer input:focus {
+  outline: none !important;
+  border-color: rgba(130,174,183,.72) !important;
+  box-shadow: 0 0 0 3px rgba(130,174,183,.13) !important;
+}
+
+/* Keep the watery palette readable when the existing dark theme is selected. */
+html.dark, html.dark body { background: #172326 !important; color: #e7f0f1 !important; }
+html.dark body {
+  background-image: radial-gradient(ellipse at 12% 4%, rgba(65,105,111,.22), transparent 42%),
+                    radial-gradient(ellipse at 92% 18%, rgba(58,78,99,.24), transparent 38%);
+}
+html.dark #app, html.dark #home.xd-home { background: rgba(23,35,38,.96) !important; color: #e7f0f1 !important; }
+html.dark #app .app-head, html.dark #xd-dock, html.dark #xd-rail {
+  background: rgba(27,42,45,.88) !important;
+  border-color: rgba(139,174,180,.20) !important;
+}
+html.dark #app .sheet, html.dark #app .dcard, html.dark #app .fold,
+html.dark #app .wdg, html.dark #app .bf-card, html.dark #app .app-shell-box,
+html.dark #app .set-group, html.dark #app .app-ico i,
+html.dark #app .album-cell, html.dark #app #cset, html.dark #app .cc-card {
+  background: rgba(39,57,61,.84) !important;
+  color: #e7f0f1 !important;
+  border-color: rgba(139,174,180,.22) !important;
+}
+html.dark #app .bub { background: rgba(39,57,61,.9) !important; color: #e7f0f1 !important; }
+html.dark #app .bub.me { background: #385e65 !important; color: #f5fbfb !important; }
+html.dark #app .field input, html.dark #app .field textarea,
+html.dark #app .field select, html.dark #app .composer input {
+  background: rgba(25,40,43,.9) !important; color: #e7f0f1 !important;
+  border-color: rgba(139,174,180,.25) !important;
+}
+
+
+/* Refine the phone desktop widgets while keeping their original order and content. */
+#home .xd-stats { border-bottom-color: var(--mio-line) !important; }
+#home .xd-stats b { color: var(--mio-ink) !important; }
+#home .xd-stats span, #home .xd-li em, #home .xd-rdate { color: var(--mio-muted) !important; }
+#home .xd-li { border-bottom-color: rgba(159,190,199,.22) !important; }
+#home .xd-li span, #home .xd-bio, #home .xd-rtext { color: #52636a !important; }
+#home .xd-add {
+  border-color: rgba(130,174,183,.55) !important; color: #628e98 !important;
+  background: rgba(255,255,255,.48) !important; border-radius: 999px !important;
+}
+#home .xd-thumbs i { border-radius: 13px !important; box-shadow: inset 0 1px 0 rgba(255,255,255,.55) !important; }
+#xd-mask { background: rgba(61,83,89,.20) !important; }
+#xd-rail { box-shadow: 16px 0 40px rgba(70,105,114,.12) !important; }
+#xd-rail .xd-rail-list button { border-radius: 0 16px 16px 0 !important; color: var(--mio-ink) !important; }
+#xd-rail .xd-rail-list button:active { background: rgba(214,235,237,.55) !important; }
+
+/* Settings and app subpages share the same material without altering controls. */
+#app-body .sh-row, #app-body .api-live, #app-body .api-field input,
+#app-body .api-field textarea, #app-body .api-seg, #app-body .api-btn,
+#app-body .api-chip, #app-body .set-group {
+  border-color: var(--mio-line) !important; border-radius: 17px !important;
+}
+#app-body .sh-row, #app-body .api-field input, #app-body .api-field textarea, #app-body .api-btn {
+  background: rgba(255,255,255,.76) !important; box-shadow: 0 5px 18px rgba(89,128,139,.06) !important;
+}
+#app-body .sh-ico { background: #eaf4f5 !important; }
+#app-body .sh-ico svg { stroke: #729ca5 !important; }
+#app-body .sh-txt b, #app-body .api-title, #app-body .sh-title { color: var(--mio-ink) !important; }
+#app-body .api-btn.solid { background: #82aeb7 !important; border-color: #82aeb7 !important; color: #fff !important; }
+#app-body .api-seg { background: rgba(222,239,241,.62) !important; }
+#app-body .api-seg-b.on { background: rgba(255,255,255,.9) !important; color: #557f88 !important; }
+
+/* Keep keyboard focus visible on touch and desktop. */
+#app :is(button, input, textarea, select):focus-visible,
+#app-body :is(button, input, textarea, select):focus-visible {
+  outline: 2px solid rgba(98,142,152,.48) !important; outline-offset: 2px !important;
+}
+
+
+/* Second-pass page finish: journal, memory, album and chat surfaces. */
+#app-body .hero { border-bottom-color: var(--mio-line) !important; }
+#app-body .hero .kicker, #app-body .hero .hero-sub { color: var(--mio-muted) !important; }
+#app-body .hero .hero-title { color: var(--mio-ink) !important; }
+#app-body .sheet, #app-body .dcard, #app-body .empty-state,
+#app-body .mcard, #app-body .xw-cloud, #app-body .ap-selbar {
+  background: rgba(255,255,255,.78) !important;
+  border: 1px solid var(--mio-line) !important;
+  border-radius: var(--mio-radius) !important;
+  box-shadow: var(--mio-shadow), inset 0 1px 0 rgba(255,255,255,.82) !important;
+  -webkit-backdrop-filter: var(--mio-glass) !important;
+  backdrop-filter: var(--mio-glass) !important;
+}
+#app-body .dcard-text, #app-body .mcard,
+#app-body .sheet-title, #app-body .ap-sec-t { color: #52636a !important; }
+#app-body #diary-input, #app-body .field textarea,
+#app-body .xw-mem-search input, #app-body .xw-cloud input {
+  color: var(--mio-ink) !important;
+  background: rgba(255,255,255,.72) !important;
+  border-color: var(--mio-line) !important;
+  border-radius: 14px !important;
+}
+#app-body .album-date-band { border-color: var(--mio-line) !important; color: var(--mio-muted) !important; }
+#app-body .album-grid img, #app-body .ap-cell img { border-radius: 13px !important; }
+#app-body .empty-state { color: var(--mio-muted) !important; border-style: dashed !important; }
+
+/* Chat page: keep the original message alignment and controls, soften only surfaces. */
+body.xw-chat-on #app-body { background-color: #f3f8f8 !important; background-image: radial-gradient(ellipse at 12% 4%, rgba(205,232,234,.42), transparent 42%), radial-gradient(ellipse at 92% 18%, rgba(224,237,245,.46), transparent 38%) !important; }
+body.xw-chat-on .chat-wrap > .cs-top,
+body.xw-chat-on #chat-scroll .msg-bub,
+body.xw-chat-on #chat-scroll .bubble,
+body.xw-chat-on #chat-scroll .msg-content,
+body.xw-chat-on .composer,
+body.xw-chat-on .composer-wrap {
+  border-color: var(--mio-line) !important;
+  box-shadow: 0 6px 20px rgba(89,128,139,.07), inset 0 1px 0 rgba(255,255,255,.78) !important;
+}
+body.xw-chat-on #chat-scroll .msg-row.ta .msg-bub,
+body.xw-chat-on #chat-scroll .msg-row.ta .bubble { background: rgba(255,255,255,.84) !important; border-radius: 18px 18px 18px 7px !important; }
+body.xw-chat-on #chat-scroll .msg-row.me .msg-bub,
+body.xw-chat-on #chat-scroll .msg-row.me .bubble { background: #dceef0 !important; border-radius: 18px 18px 7px 18px !important; }
+body.xw-chat-on .composer, body.xw-chat-on .composer-wrap { background: rgba(248,252,252,.86) !important; -webkit-backdrop-filter: var(--mio-glass) !important; backdrop-filter: var(--mio-glass) !important; }
+
+
+/* Live controls from the beautify center feed the shared MioWatery material. */
+:root { --mio-user-bg: #f3f8f8; --mio-user-blur: 18px; }
+body, #app { background-color: var(--mio-user-bg, #f3f8f8) !important; }
+#app { background-image: radial-gradient(ellipse at 12% 4%, rgba(205,232,234,.38), transparent 42%), radial-gradient(ellipse at 92% 18%, rgba(224,237,245,.42), transparent 38%) !important; }
+#home .xd-card, #app .sheet, #app .dcard, #app .fold, #app .wdg,
+#app-body .sheet, #app-body .dcard, #app-body .mcard,
+#app-body .empty-state, #app-body .xw-cloud {
+  border-radius: var(--mio-radius, 22px) !important;
+  -webkit-backdrop-filter: saturate(145%) blur(var(--mio-user-blur, 18px)) !important;
+  backdrop-filter: saturate(145%) blur(var(--mio-user-blur, 18px)) !important;
+}
+#app .app-head, #xd-dock, #xd-rail,
+body.xw-chat-on .chat-wrap > .cs-top,
+body.xw-chat-on .composer, body.xw-chat-on .composer-wrap {
+  -webkit-backdrop-filter: saturate(145%) blur(var(--mio-user-blur, 18px)) !important;
+  backdrop-filter: saturate(145%) blur(var(--mio-user-blur, 18px)) !important;
+}
+#app-body .bf-grid { gap: 12px !important; }
+#app-body .bf-card {
+  display: block; width: 100%; text-align: left; color: var(--mio-ink) !important;
+  padding: 14px !important; border: 1px solid var(--mio-line) !important;
+  border-radius: 20px !important; background: rgba(255,255,255,.78) !important;
+  box-shadow: 0 7px 22px rgba(89,128,139,.07) !important;
+}
+#app-body .bf-card .thumb { display:block; height:56px !important; border-radius:15px !important; border:1px solid rgba(159,190,199,.25); }
+#app-body .bf-card .name { display:block; margin-top:9px; font-size:13px !important; color:var(--mio-ink) !important; }
+#app-body .bf-card .desc { display:block; margin-top:3px; font-size:10px !important; color:var(--mio-muted) !important; letter-spacing:.08em; }
+#app-body .bf-card.on { border-color:rgba(130,174,183,.8) !important; box-shadow:0 0 0 2px rgba(130,174,183,.18), 0 8px 22px rgba(89,128,139,.08) !important; }
+#app-body .bf-detail { padding:18px 14px !important; border:1px solid var(--mio-line); border-radius:22px; background:rgba(255,255,255,.65); }
+#app-body .bf-detail h3 { color:var(--mio-ink); font-size:15px !important; }
+#app-body .bf-detail .preview { border:1px solid var(--mio-line); border-radius:19px !important; min-height:100px; }
+#app-body .bf-detail .preview .sample { padding:14px 22px; color:var(--mio-ink); box-shadow:0 8px 20px rgba(89,128,139,.10); }
+#app-body .bf-detail .row { border-bottom-color:var(--mio-line) !important; gap:12px; }
+#app-body .bf-detail .row .lab { color:var(--mio-muted) !important; font-size:12px !important; }
+#app-body .bf-detail input[type=range] { accent-color:#82aeb7; min-width:0; }
+#app-body .bf-wall-row { align-items:flex-start !important; }
+#app-body .bf-wall-row .swatches { display:flex; flex-wrap:wrap; gap:9px; flex:2; }
+#app-body .bf-wall-row .swatch { width:27px; height:27px; border:1px solid rgba(80,110,118,.2); border-radius:50%; padding:0; cursor:pointer; }
+#app-body .bf-wall-row .swatch.on { outline:2px solid #82aeb7; outline-offset:3px; }
+#app-body .bf-actions button { min-height:42px; border-radius:14px !important; }
+#app-body .bf-actions .reset { background:#edf4f4 !important; color:#60777e !important; }
+#app-body .bf-actions .save { background:#82aeb7 !important; color:#fff !important; }
+
+
+/* Night-water preset remains readable while preserving the same component layout. */
+html.dark, html.dark body { color:#e4eef0 !important; background-color:#202d32 !important; }
+html.dark #app { color:#e4eef0 !important; background:rgba(31,45,51,.96) !important; }
+html.dark #app .app-head, html.dark #xd-dock, html.dark #xd-rail { background:rgba(34,49,55,.92) !important; }
+html.dark #app .sheet, html.dark #app .dcard, html.dark #app .fold,
+html.dark #app .wdg, html.dark #app-body .sheet, html.dark #app-body .dcard,
+html.dark #app-body .mcard, html.dark #app-body .bf-detail {
+  color:#e4eef0 !important; background:rgba(48,66,73,.88) !important;
+  border-color:rgba(183,211,216,.18) !important;
+}
+html.dark #app-body .hero .hero-title, html.dark #app-body .sheet-title,
+html.dark #app-body .dcard-text, html.dark #app-body .mcard,
+html.dark #app-body .bf-detail h3 { color:#e4eef0 !important; }
+html.dark #app-body input, html.dark #app-body textarea,
+html.dark #app-body select { color:#e4eef0 !important; background:rgba(34,49,55,.9) !important; }
+html.dark #app-body .bf-card { color:#e4eef0 !important; background:rgba(48,66,73,.88) !important; }
+html.dark #app-body .bf-card .name { color:#e4eef0 !important; }
+
+/* Desktop wallpaper controls */
+#app-body .bf-wallpaper {
+  margin: 14px 0 4px;
+  padding: 14px;
+  border: 1px solid rgba(151,184,191,.24);
+  border-radius: 20px;
+  background: rgba(255,255,255,.62);
+}
+#app-body .bf-wallpaper-head { display:flex; flex-direction:column; gap:4px; margin-bottom:10px; }
+#app-body .bf-wallpaper-head b { color:var(--mio-ink); font-size:13px; font-weight:600; }
+#app-body .bf-wallpaper-head span,
+#app-body .bf-wallpaper-note { color:var(--mio-muted); font-size:10px; line-height:1.6; }
+#app-body .bf-wallpaper-preview {
+  min-height:104px; display:flex; align-items:center; justify-content:center;
+  padding:10px; overflow:hidden; border-radius:15px;
+  border:1px dashed rgba(130,174,183,.48);
+  background-color:#edf5f5; background-position:center; background-size:cover;
+  color:#78949a; font-size:11px; text-align:center;
+}
+#app-body .bf-wallpaper-actions { display:flex; gap:8px; margin-top:10px; }
+#app-body .bf-wallpaper-actions button {
+  flex:1; min-height:38px; border:1px solid rgba(130,174,183,.28);
+  border-radius:12px; background:rgba(255,255,255,.84); color:#62858d;
+  font:inherit; font-size:11px;
+}
+#app-body .bf-wallpaper-actions button:disabled { opacity:.38; }
+#app-body .bf-wallpaper-note { margin:8px 0 0; }
+html.dark #app-body .bf-wallpaper { background:rgba(48,66,73,.78); border-color:rgba(183,211,216,.18); }
+html.dark #app-body .bf-wallpaper-head b { color:#e4eef0; }
+html.dark #app-body .bf-wallpaper-preview { background-color:#29383e; color:#b5cbd0; }
+html.dark #app-body .bf-wallpaper-actions button { background:rgba(34,49,55,.9); color:#c2d9dd; border-color:rgba(183,211,216,.2); }
+
+/* Desktop layout controls: keep the original phone structure, expose only sizing. */
+#home.xd-home {
+  padding-left: var(--xd-side-gap, 18px) !important;
+  padding-right: var(--xd-side-gap, 18px) !important;
+}
+#home .xd-page { max-width: var(--xd-layout-width, 620px) !important; }
+#home .xd-card { margin-bottom: var(--xd-card-gap, 12px) !important; }
+#home .xd-2 { gap: var(--xd-card-gap, 12px) !important; margin-bottom: var(--xd-card-gap, 12px) !important; }
+#home .xd-stats { margin-bottom: calc(var(--xd-card-gap, 12px) + 8px) !important; }
+#app-body .bf-layout-title {
+  margin: 15px 0 2px; padding-top: 12px;
+  border-top: 1px solid var(--mio-line);
+  color: var(--mio-ink); font-size: 12px; font-weight: 600;
+}
+#app-body .bf-detail .row input[type=range] { width: 100%; min-width: 0; }
+#app-body .bf-detail .row .num { flex: 0 0 42px; }
+
+/* User-controlled wallpaper framing and desktop card finish. */
+#home.xd-home {
+  background-repeat: no-repeat !important;
+  background-size: var(--mio-wallpaper-fit, cover) !important;
+}
+#home .xd-card {
+  background-color: rgba(255,255,255,var(--mio-card-opacity,.76)) !important;
+  box-shadow: var(--mio-card-shadow, 0 10px 30px rgba(89,128,139,.01)), inset 0 1px 0 rgba(255,255,255,.82) !important;
+}
+html.dark #home .xd-card {
+  background-color: rgba(39,55,61,var(--mio-card-opacity,.76)) !important;
+  box-shadow: var(--mio-card-shadow, 0 10px 30px rgba(0,0,0,.01)), inset 0 1px 0 rgba(255,255,255,.06) !important;
+}
+#app-body .bf-select {
+  min-height: 36px; max-width: 150px; padding: 6px 10px;
+  border: 1px solid var(--mio-line); border-radius: 11px;
+  color: var(--mio-ink); background: rgba(255,255,255,.82);
+  font: inherit; font-size: 11px;
+}
+html.dark #app-body .bf-select {
+  color: #e4eef0; background: rgba(34,49,55,.9);
+  border-color: rgba(183,211,216,.2);
+}
