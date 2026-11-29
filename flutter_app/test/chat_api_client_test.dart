@@ -32,4 +32,9 @@ void main() {
     const config = ChatApiConfig(customHeaders: 'not-json');
     expect(ChatApiClient.hasAuthentication(config), isFalse);
   });
+
+  test('Cookie header can supply custom authentication', () {
+    const config = ChatApiConfig(customHeaders: '{"Cookie":"session=custom-token"}');
+    expect(ChatApiClient.hasAuthentication(config), isTrue);
+  });
 }

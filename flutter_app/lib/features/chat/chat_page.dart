@@ -1084,7 +1084,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
           await outputDir.create(recursive: true);
         }
         final requestedName = artifact.fileName.replaceAll(String.fromCharCode(92), '/').split('/').last.trim();
-        final cleanedName = requestedName.replaceAll(RegExp(r'[<>:"|?*\\x00-\\x1F]'), '_');
+        final cleanedName = requestedName.replaceAll(RegExp(r'[<>:"|?*]'), '_');
         final outputName = cleanedName.isEmpty || cleanedName == '.' || cleanedName == '..' ? '作品.txt' : cleanedName;
         final safeName = '${DateTime.now().microsecondsSinceEpoch}_$outputName';
         final outputFile = File('${outputDir.path}/$safeName');

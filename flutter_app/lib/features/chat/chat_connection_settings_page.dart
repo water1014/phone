@@ -159,7 +159,7 @@ class _ChatConnectionSettingsPageState extends State<ChatConnectionSettingsPage>
                     TextField(
                       controller: _key,
                       obscureText: _hideKey,
-                      decoration: _decoration('API Key').copyWith(
+                      decoration: _decoration('API Key（或用自定义认证请求头）').copyWith(
                         suffixIcon: IconButton(
                           onPressed: () => setState(() => _hideKey = !_hideKey),
                           icon: Icon(_hideKey ? Icons.visibility_outlined : Icons.visibility_off_outlined, size: 19),

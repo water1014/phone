@@ -145,6 +145,10 @@ class ChatApiClient {
         'apikey',
         'x-auth-token',
         'x-access-token',
+        'x-authentication-token',
+        'api_token',
+        'token',
+        'cookie',
         'anthropic-api-key',
         'x-goog-api-key',
       };
