@@ -7,8 +7,9 @@ import {
 import type { LucideIcon } from 'lucide-react';
 import { ChatPage } from './pages/ChatPage';
 import { ChatSettingsPage } from './pages/ChatSettingsPage';
+import { ChatBeautifyPage } from './pages/ChatBeautifyPage';
 
-type Page = 'home' | 'chat' | 'chatSettings' | 'diary' | 'settings' | 'memory' | 'more';
+type Page = 'home' | 'chat' | 'chatSettings' | 'chatBeauty' | 'diary' | 'settings' | 'memory' | 'more';
 type Message = { text: string; time: string };
 type Diary = { date: string; text: string };
 type NavItem = { title: string; id: Page | string; icon: LucideIcon };
@@ -60,7 +61,7 @@ function App() {
   const [editDraft,setEditDraft]=useState('');
   useEffect(()=>{const timer=window.setInterval(()=>setNow(new Date()),20000);return()=>window.clearInterval(timer);},[]);
   const days=useMemo(()=>{const d=new Date(since+'T00:00:00');return Number.isNaN(d.getTime())?'—':Math.max(0,Math.floor((new Date().setHours(0,0,0,0)-d.getTime())/86400000));},[since,now]);
-  const title=({home:'小窝',chat:'聊天',chatSettings:'聊天设置',diary:'日记',settings:'设置',memory:'记忆',more:'全部功能'} as Record<Page,string>)[page];
+  const title=({home:'小窝',chat:'聊天',chatSettings:'聊天设置',chatBeauty:'聊天美化',diary:'日记',settings:'设置',memory:'记忆',more:'全部功能'} as Record<Page,string>)[page];
   function toastMsg(s:string){setToast(s);window.setTimeout(()=>setToast(''),2100);}
   function edit(kind:'bio'|'quote'|'since'){
     setEditKind(kind);
@@ -86,7 +87,7 @@ function App() {
   const dateText=now.toLocaleDateString('zh-CN',{year:'numeric',month:'long',day:'numeric'});
   const weekday=['星期日','星期一','星期二','星期三','星期四','星期五','星期六'][now.getDay()];
   return <div className="app-shell">
-    {page==='chatSettings' ? <ChatSettingsPage onBack={()=>setPage('chat')} onOpenBeautify={()=>toastMsg('美化工作台正在独立重建，下一步接入')} onOpenContacts={()=>toastMsg('联系人页面正在按 Flutter 原版迁移')}/> : page==='chat' ? <ChatPage onOpenDrawer={()=>setDrawer(true)} onOpenSettings={()=>setPage('chatSettings')}/> : <main className="page-scroll">
+    {page==='chatSettings' ? <ChatSettingsPage onBack={()=>setPage('chat')} onOpenBeautify={()=>setPage('chatBeauty')} onOpenContacts={()=>toastMsg('联系人页面正在按 Flutter 原版迁移')}/> : page==='chatBeauty' ? <ChatBeautifyPage onBack={()=>setPage('chatSettings')}/> : page==='chat' ? <ChatPage onOpenDrawer={()=>setDrawer(true)} onOpenSettings={()=>setPage('chatSettings')}/> : <main className="page-scroll">
       <div className="page-inner">
         <header className="home-topbar">
           <button className="square-button" aria-label="打开侧栏" onClick={()=>setDrawer(true)}><Menu size={19}/></button>
