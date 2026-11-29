@@ -4,6 +4,7 @@ import { scopeChatCss } from './chatCss';
 import { readChatArchive, writeChatArchive, migrateFlutterChatMessages, type StoredChatMessage } from './chatStore';
 import { readLegacyChatData } from '../native';
 import { migrateFlutterChatPreferences } from './chatPreferencesMigration';
+import { captureChatMemory, migrateFlutterMemories, searchChatMemories } from './chatMemory';
 import { loadChatApiConfig, streamChatReply } from './chatApi';
 import {
   ArrowUp, Pause, CalendarDays, FilePlus2, ImagePlus, Menu, MoreHorizontal,
@@ -114,6 +115,7 @@ export function ChatPage({ onOpenDrawer, onOpenSettings }: Props) {
       const legacy=await readLegacyChatData();
       if(cancelled||!legacy.available)return;
       const prefs=legacy.preferences||{};
+      migrateFlutterMemories(prefs);
       for(const key of ['xiaowo.contacts.v1','xiaowo.contacts.active.v1','xiaowo.promptManager.items.v1']){
         if(!localStorage.getItem(key)&&prefs[key])localStorage.setItem(key,prefs[key]);
       }
@@ -164,6 +166,7 @@ export function ChatPage({ onOpenDrawer, onOpenSettings }: Props) {
     const assistantMessage:ChatMessage={id:assistantId,role:'assistant',text:'',time:new Date().toISOString()};
     const history=[...messages,userMessage];
     setMessages(old=>[...old,userMessage,assistantMessage]);
+    captureChatMemory(text,'hybrid-main',userMessage.time);
     setDraft('');
     setShowAttach(false);
     setReplyingTo(null);
