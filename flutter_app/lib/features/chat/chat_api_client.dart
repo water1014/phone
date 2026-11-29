@@ -184,16 +184,50 @@ class ChatApiClient {
       'cache_read_input_tokens',
       'cache_read_tokens',
       'cached_input_tokens',
+      'cached_prompt_tokens',
     ]);
     if (direct != null) return direct;
-    final details = usage?['prompt_tokens_details'];
-    if (details is Map) return _usageValue(details, const ['cached_tokens', 'cache_read_tokens']);
+
+    // Providers place the same metric under different OpenAI/Anthropic usage
+    // detail objects. Check both shapes rather than silently treating a
+    // supported cache metric as missing.
+    for (final key in const [
+      'prompt_tokens_details',
+      'input_tokens_details',
+      'prompt_token_details',
+      'cache_usage',
+      'prompt_cache',
+    ]) {
+      final details = usage?[key];
+      if (details is Map) {
+        final value = _usageValue(details, const [
+          'cached_tokens',
+          'cache_read_tokens',
+          'cache_read_input_tokens',
+          'hit_tokens',
+          'read_tokens',
+        ]);
+        if (value != null) return value;
+      }
+    }
     return null;
   }
 
   int? _cacheMissTokens(Map? usage) {
-    final direct = _usageValue(usage, const ['prompt_cache_miss_tokens', 'cache_miss_tokens', 'cache_miss_input_tokens', 'uncached_tokens']);
+    final direct = _usageValue(usage, const [
+      'prompt_cache_miss_tokens',
+      'cache_miss_tokens',
+      'cache_miss_input_tokens',
+      'uncached_tokens',
+    ]);
     if (direct != null) return direct;
+    for (final key in const ['prompt_tokens_details', 'input_tokens_details', 'cache_usage']) {
+      final details = usage?[key];
+      if (details is Map) {
+        final value = _usageValue(details, const ['uncached_tokens', 'miss_tokens', 'missed_tokens']);
+        if (value != null) return value;
+      }
+    }
     final prompt = _usageValue(usage, const ['prompt_tokens', 'input_tokens']);
     final cached = _cacheHitTokens(usage);
     if (prompt != null && cached != null) return (prompt - cached).clamp(0, prompt).toInt();
