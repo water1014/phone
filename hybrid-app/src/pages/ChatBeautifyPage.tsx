@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import type { CSSProperties } from 'react';
 import { ArrowLeft, Check, Download, FileCode2, RotateCcw, Upload, X } from 'lucide-react';
 import { scopeChatCss } from './chatCss';
 import './chat-beautify.css';
@@ -99,7 +100,7 @@ export function ChatBeautifyPage({ onBack }: Props) {
     <div className="beautify-scroll">
       <section className="beautify-preview-card">
         <div className="beautify-card-heading"><div><b>实时预览</b><small>主题应用在聊天页面，不只是预览卡片</small></div><span className={activeCss ? 'beautify-status active' : 'beautify-status'}>{activeCss ? '已载入 CSS' : '默认样式'}</span></div>
-        <div className="beautify-phone-preview chat-page" style={{"--chat-font-size":`${prefs.fontSize ?? 14}px`,"--chat-bubble-radius":`${prefs.bubbleRadius ?? 19}px`,"--chat-message-gap":`${prefs.chatSpacing ?? 13}px`} as React.CSSProperties}>
+        <div className="beautify-phone-preview chat-page" style={{"--chat-font-size":`${prefs.fontSize ?? 14}px`,"--chat-bubble-radius":`${prefs.bubbleRadius ?? 19}px`,"--chat-message-gap":`${prefs.chatSpacing ?? 13}px`} as CSSProperties}>
           <div className="bp-header chat-header"><span>‹</span><div><b>宋祁</b><small>在这里陪你</small></div><span>···</span></div>
           <div className="bp-messages">
             <div className="bp-message partner mes" data-is-user="false"><span>祁</span><p className="mes_block mes_text chat-bubble partner-bubble">今天想和你一起把聊天界面布置得漂亮一点。</p></div>
