@@ -24,7 +24,7 @@ class WorldbookPage extends StatefulWidget {
 class _WorldbookPageState extends State<WorldbookPage> {
   List<WorldbookEntry> _entries = [];
   List<String> _categories = [];
-  String _scope = 'global', _category = '', _query = '';
+  String _scope = 'global', _category = '', _bookName = '', _query = '';
   bool _searching = false, _loading = true;
   final _search = TextEditingController();
 
@@ -48,13 +48,14 @@ class _WorldbookPageState extends State<WorldbookPage> {
   List<WorldbookEntry> get _scoped => _entries.where((e) => e.scope == _scope).toList();
   List<WorldbookEntry> get _visible => _scoped.where((e) {
     final q = _query.trim().toLowerCase();
-    if (q.isNotEmpty) return [e.title, e.content, e.keys, e.secondaryKeys].any((v) => v.toLowerCase().contains(q));
+    if (_bookName.isNotEmpty) return e.bookName == _bookName;
+    if (q.isNotEmpty) return [e.title, e.content, e.keys, e.secondaryKeys, e.bookName].any((v) => v.toLowerCase().contains(q));
     if (_category.isNotEmpty) return e.category == _category;
-    return e.category.isEmpty;
+    return e.category.isEmpty && e.bookName.isEmpty;
   }).toList();
 
   Future<void> _setScope(String value) async {
-    setState(() { _scope = value; _category = ''; _categories = []; });
+    setState(() { _scope = value; _category = ''; _bookName = ''; _categories = []; });
     final cats = await WorldbookStore.loadCategories(value);
     if (mounted) setState(() => _categories = cats);
   }
@@ -201,20 +202,20 @@ class _WorldbookPageState extends State<WorldbookPage> {
                   _Folder(name: name, count: _scoped.where((e) => e.category == name).length,
                     onTap: () => setState(() => _category = name),
                     onLongPress: () { setState(() => _category = name); _categoryDialog(); }),
-                if (_scoped.any((e) => e.category.isEmpty)) ...[
+                if (_scoped.any((e) => e.category.isEmpty && e.bookName.isEmpty)) ...[
                   const Padding(padding: EdgeInsets.fromLTRB(2, 15, 0, 8), child: Text('未分类', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _muted))),
-                  for (final e in _scoped.where((e) => e.category.isEmpty)) _EntryTile(entry: e, onTap: () => _edit(e), onToggle: (v) => _save(e.copyWith(enabled: v)), onLongPress: () => _delete(e)),
+                  for (final e in _scoped.where((e) => e.category.isEmpty && e.bookName.isEmpty)) _EntryTile(entry: e, onTap: () => _edit(e), onToggle: (v) => _save(e.copyWith(enabled: v)), onLongPress: () => _delete(e)),
                 ],
               ] else ...[
-                if (_category.isNotEmpty) Row(children: [
-                  TextButton.icon(onPressed: () => setState(() => _category = ''), icon: const Icon(Icons.chevron_left_rounded), label: const Text('全部')),
-                  Expanded(child: Text(_category, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: _ink))),
-                  IconButton(onPressed: _categoryDialog, icon: const Icon(Icons.more_horiz_rounded, color: _muted)),
+                if (_bookName.isNotEmpty || _category.isNotEmpty) Row(children: [
+                  TextButton.icon(onPressed: () => setState(() { _category = ''; _bookName = ''; }), icon: const Icon(Icons.chevron_left_rounded), label: const Text('全部')),
+                  Expanded(child: Text(_bookName.isNotEmpty ? _bookName : _category, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: _ink))),
+                  if (_category.isNotEmpty) IconButton(onPressed: _categoryDialog, icon: const Icon(Icons.more_horiz_rounded, color: _muted)),
                 ]),
                 for (final e in _visible) _EntryTile(entry: e, onTap: () => _edit(e), onToggle: (v) => _save(e.copyWith(enabled: v)), onLongPress: () => _delete(e)),
                 if (_visible.isEmpty) const Padding(padding: EdgeInsets.only(top: 42), child: Text('这里还没有匹配的世界书', style: TextStyle(fontSize: 13, color: _muted))),
               ],
-              if (_query.isEmpty && _category.isEmpty && _scoped.isEmpty && _categories.isEmpty)
+              if (_query.isEmpty && _category.isEmpty && _bookName.isEmpty && _scoped.isEmpty && _categories.isEmpty)
                 const Padding(padding: EdgeInsets.only(top: 42), child: Text('这里还没有世界书，点击右上角 ··· 导入、新增或新建分类。', style: TextStyle(fontSize: 13, color: _muted))),
             ])),
         ]),
