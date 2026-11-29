@@ -427,16 +427,35 @@ abstract final class McpStore {
     return decodeRpcResponse(raw);
   }
 
-  /// Parses JSON and Streamable HTTP SSE JSON-RPC responses consistently.
+  /// Parses JSON and Streamable HTTP SSE JSON-RPC responses.
+  /// SSE notifications/progress events are ignored until the matching
+  /// request response (result or error) arrives.
   static Map<String, dynamic> decodeRpcResponse(String raw) {
     final candidates = <String>[];
     if (raw.contains('data:')) {
-      for (final line in raw.split(RegExp(r'\r?\n'))) {
-        final trimmed = line.trimLeft();
-        if (!trimmed.startsWith('data:')) continue;
-        final data = trimmed.substring(5).trim();
-        if (data.isNotEmpty && data != '[DONE]') candidates.add(data);
+      final eventData = <String>[];
+      void flushEvent() {
+        if (eventData.isNotEmpty) {
+          final payload = eventData.join('\\n').trim();
+          if (payload.isNotEmpty && payload != '[DONE]') candidates.add(payload);
+          eventData.clear();
+        }
       }
+
+      for (final line in raw.split(RegExp(r'\\r?\\n'))) {
+        if (line.isEmpty) {
+          flushEvent();
+          continue;
+        }
+        if (line.startsWith(':')) continue;
+        final colon = line.indexOf(':');
+        final field = colon < 0 ? line : line.substring(0, colon);
+        if (field != 'data') continue;
+        var value = colon < 0 ? '' : line.substring(colon + 1);
+        if (value.startsWith(' ')) value = value.substring(1);
+        eventData.add(value);
+      }
+      flushEvent();
     } else {
       candidates.add(raw.trim());
     }
@@ -457,9 +476,11 @@ abstract final class McpStore {
             : error.toString();
         throw Exception(message);
       }
-      return response;
+      // A progress notification has no result/error and is not the answer
+      // to the outstanding request.
+      if (response.containsKey('result')) return response;
     }
-    throw const FormatException('MCP 服务返回了无法识别的数据');
+    throw const FormatException('MCP 服务未返回有效的 JSON-RPC 响应');
   }
 
   static Future<McpServerRecord> connect(McpServerRecord server) async {
@@ -471,12 +492,32 @@ abstract final class McpStore {
     final initResult = init['result'];
     if (initResult is! Map) throw Exception('MCP 初始化响应缺少 result');
     await _rpc(server, 'notifications/initialized', id: -1, params: {});
-    final listed = await _rpc(server, 'tools/list', id: 3, params: {});
-    final result = listed['result'];
-    final tools = result is Map && result['tools'] is List
-        ? (result['tools'] as List).whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList()
-        : <Map<String, dynamic>>[];
-    return server.copyWith(tools: tools, lastConnectedAt: DateTime.now(), lastError: '');
+
+    final allTools = <Map<String, dynamic>>[];
+    final seenCursors = <String>{};
+    String? cursor;
+    for (var page = 0; page < 100; page++) {
+      final params = <String, dynamic>{};
+      if (cursor != null) params['cursor'] = cursor;
+      final listed = await _rpc(server, 'tools/list', id: 3 + page, params: params);
+      final result = listed['result'];
+      if (result is! Map || result['tools'] is! List) {
+        throw const FormatException('MCP 服务未返回有效工具列表');
+      }
+      allTools.addAll(
+        (result['tools'] as List)
+            .whereType<Map>()
+            .map((item) => Map<String, dynamic>.from(item)),
+      );
+      final next = result['nextCursor']?.toString();
+      if (next == null || next.isEmpty || !seenCursors.add(next)) break;
+      cursor = next;
+    }
+    return server.copyWith(
+      tools: allTools,
+      lastConnectedAt: DateTime.now(),
+      lastError: '',
+    );
   }
 
   static Future<String> callRemoteTool(
@@ -489,6 +530,9 @@ abstract final class McpStore {
       'arguments': arguments,
     });
     final result = response['result'];
+    if (result == null) {
+      throw const FormatException('MCP 工具响应缺少 result');
+    }
     if (result is Map) {
       final content = result['content'];
       final text = content is List

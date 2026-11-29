@@ -18,6 +18,31 @@ void main() {
       expect(response['result'], isA<Map>());
     });
 
+    test('skips SSE progress notifications and returns the actual response', () {
+      final response = McpStore.decodeRpcResponse(
+        'event: message\\ndata: {"jsonrpc":"2.0","method":"notifications/progress","params":{"progress":1}}\\n\\n'
+        'event: message\\ndata: {"jsonrpc":"2.0","id":4,"result":{"tools":[{"name":"one"}]}}\\n\\n',
+      );
+      expect(response['id'], 4);
+      expect((response['result'] as Map)['tools'], hasLength(1));
+    });
+
+    test('joins multiline SSE data fields into one JSON payload', () {
+      final response = McpStore.decodeRpcResponse(
+        'event: message\\ndata: {"jsonrpc":"2.0",\\ndata: "id":5,"result":{"ok":true}}\\n\\n',
+      );
+      expect(response['id'], 5);
+      expect((response['result'] as Map)['ok'], isTrue);
+    });
+
+    test('ignores malformed SSE events before a valid response', () {
+      final response = McpStore.decodeRpcResponse(
+        'event: message\\ndata: not-json\\n\\n'
+        'event: message\\ndata: {"jsonrpc":"2.0","id":6,"result":{}}\\n\\n',
+      );
+      expect(response['id'], 6);
+    });
+
     test('surfaces JSON-RPC errors from SSE', () {
       expect(
         () => McpStore.decodeRpcResponse(
