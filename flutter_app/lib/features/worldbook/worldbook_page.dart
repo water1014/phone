@@ -50,7 +50,7 @@ class _WorldbookPageState extends State<WorldbookPage> {
     final q = _query.trim().toLowerCase();
     if (_bookName.isNotEmpty) return e.bookName == _bookName;
     if (q.isNotEmpty) return [e.title, e.content, e.keys, e.secondaryKeys, e.bookName].any((v) => v.toLowerCase().contains(q));
-    if (_category.isNotEmpty) return e.category == _category;
+    if (_category.isNotEmpty) return e.category == _category && e.bookName.isEmpty;
     return e.category.isEmpty && e.bookName.isEmpty;
   }).toList();
 
@@ -199,7 +199,7 @@ class _WorldbookPageState extends State<WorldbookPage> {
               const SizedBox(height: 22),
               if (_query.isEmpty && _category.isEmpty) ...[
                 for (final name in _categories)
-                  _Folder(name: name, count: _scoped.where((e) => e.category == name).length,
+                  _Folder(name: name, count: _scoped.where((e) => e.category == name && e.bookName.isEmpty).length,
                     onTap: () => setState(() => _category = name),
                     onLongPress: () { setState(() => _category = name); _categoryDialog(); }),
                 if (_scoped.any((e) => e.category.isEmpty && e.bookName.isEmpty)) ...[
