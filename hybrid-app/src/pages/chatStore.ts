@@ -156,7 +156,8 @@ export async function searchFlutterConversationArchive(query:string,excludedKeys
     });
     db.close();
     if(!backup?.messagesByConversation)return [];
-    const titleById=new Map<string,string>((backup.conversations||[]).map((item:any)=>[String(item.id),String(item.title||'旧聊天')]));
+    const titleById=new Map<string,string>();
+    for(const item of backup.conversations||[])titleById.set(String(item.id),String(item.title||'旧聊天'));
     const matches:OriginalArchiveMatch[]=[];
     for(const [conversationId,items] of Object.entries(backup.messagesByConversation as Record<string,StoredChatMessage[]>)){
       for(const item of items||[]){
