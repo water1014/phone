@@ -364,6 +364,8 @@ class _LedgerPageState extends State<LedgerPage> {
     }
     final maxExpense = expenseGroups.values.fold(0.0, (a, b) => a > b ? a : b);
     final maxIncome = incomeGroups.values.fold(0.0, (a, b) => a > b ? a : b);
+    final sortedExpense = expenseGroups.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+    final sortedIncome = incomeGroups.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
     return ListView(padding: const EdgeInsets.fromLTRB(18, 14, 18, 90), children: [
       const Text('收支概况', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
       const SizedBox(height: 12),
@@ -375,15 +377,13 @@ class _LedgerPageState extends State<LedgerPage> {
       const SizedBox(height: 22),
       const Text('支出分类', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
       const SizedBox(height: 12),
-      if (expenseGroups.isEmpty) _empty('还没有支出', '记录几笔支出后，这里会出现分类统计')
-      else ...expenseGroups.entries.toList()..sort((a, b) => b.value.compareTo(a.value)),
-      if (expenseGroups.isNotEmpty) ...expenseGroups.entries.toList()..sort((a, b) => b.value.compareTo(a.value)).map((e) => _miniBar(e.key, e.value, maxExpense == 0 ? 0 : e.value / maxExpense, _red)),
+      if (sortedExpense.isEmpty) _empty('还没有支出', '记录几笔支出后，这里会出现分类统计'),
+      ...sortedExpense.map((e) => _miniBar(e.key, e.value, maxExpense == 0 ? 0 : e.value / maxExpense, _red)),
       const SizedBox(height: 20),
       const Text('收入分类', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
       const SizedBox(height: 12),
-      if (incomeGroups.isEmpty) _empty('还没有收入', '记录收入后，这里会展示来源占比')
-      else ...incomeGroups.entries.toList()..sort((a, b) => b.value.compareTo(a.value)),
-      if (incomeGroups.isNotEmpty) ...incomeGroups.entries.toList()..sort((a, b) => b.value.compareTo(a.value)).map((e) => _miniBar(e.key, e.value, maxIncome == 0 ? 0 : e.value / maxIncome, _green)),
+      if (sortedIncome.isEmpty) _empty('还没有收入', '记录收入后，这里会展示来源占比'),
+      ...sortedIncome.map((e) => _miniBar(e.key, e.value, maxIncome == 0 ? 0 : e.value / maxIncome, _green)),
     ]);
   }
 
