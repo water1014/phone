@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'memory_curtain.dart';
+
 import 'package:go_router/go_router.dart';
 import '../chat/chat_memory_store.dart';
 import '../chat/chat_conversation_store.dart';
@@ -172,10 +174,12 @@ class _MemoryPageState extends State<MemoryPage> {
     }
   }
 
-  Future<void> _edit([ChatMemoryRecord? record]) async {
+  Future<void> _editCategory(String category) => _edit(null, initialCategory: category);
+
+  Future<void> _edit([ChatMemoryRecord? record, {String initialCategory = '重要记忆'}]) async {
     final content = TextEditingController(text: record?.content ?? '');
     final categories = _categories.skip(1).toList();
-    var category = record?.category ?? '重要记忆';
+    var category = record?.category ?? initialCategory;
     final result = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
@@ -447,6 +451,16 @@ class _MemoryPageState extends State<MemoryPage> {
                   confirmed: confirmed,
                   pending: pending,
                   onRules: _editMemorySettings,
+                  onVisualize: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => MemoryCurtainPage(
+                      records: _records,
+                      onOpenMemory: (id) {
+                        final record = _records.where((item) => item.id == id).firstOrNull;
+                        if (record != null) _showDetail(record);
+                      },
+                      onAddPeople: () => _editCategory('个人信息'),
+                    ),
+                  )),
                 ),
                 const SizedBox(height: 10),
                 TextField(
@@ -613,11 +627,12 @@ class _MemoryPageState extends State<MemoryPage> {
 
 
 class _MemoryArchiveCover extends StatelessWidget {
-  const _MemoryArchiveCover({required this.total, required this.confirmed, required this.pending, required this.onRules});
+  const _MemoryArchiveCover({required this.total, required this.confirmed, required this.pending, required this.onRules, required this.onVisualize});
   final int total;
   final int confirmed;
   final int pending;
   final VoidCallback onRules;
+  final VoidCallback onVisualize;
   @override
   Widget build(BuildContext context) => Container(
     width: double.infinity,
@@ -632,6 +647,13 @@ class _MemoryArchiveCover extends StatelessWidget {
           icon: const Icon(Icons.tune_rounded, size: 19, color: Color(0xFF77777D))),
       ]),
       const SizedBox(height: 13),
+      SizedBox(width: double.infinity, child: OutlinedButton.icon(
+        onPressed: onVisualize,
+        icon: const Icon(Icons.water_drop_outlined, size: 16),
+        label: const Text('打开记忆水帘', style: TextStyle(fontSize: 11)),
+        style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFF514B40), side: const BorderSide(color: Color(0xFFE5E1D8)), visualDensity: VisualDensity.compact),
+      )),
+      const SizedBox(height: 3),
       const Divider(height: 1, color: Color(0xFFE5E5EA)),
       const SizedBox(height: 11),
       const Row(children: [
