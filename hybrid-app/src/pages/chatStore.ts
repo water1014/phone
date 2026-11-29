@@ -1,0 +1,127 @@
+export type StoredChatMessage = {
+  id: string;
+  role: 'assistant' | 'user';
+  text: string;
+  time: string;
+  reasoning?: string;
+  isSystem?: boolean;
+  inputTokens?: number;
+  outputTokens?: number;
+  cacheHitTokens?: number;
+  cacheMissTokens?: number;
+  cacheCreationTokens?: number;
+  imagePath?: string;
+  stickerUrl?: string;
+  audioPath?: string;
+  audioDurationMs?: number;
+  attachmentPath?: string;
+  attachmentName?: string;
+  attachmentSize?: number;
+  alternateReplies?: string[];
+  selectedAlternative?: number;
+  replyToText?: string;
+  replyToMine?: boolean;
+  replyLayoutOverride?: number;
+  toolCalls?: {name:string;summary?:string;status?:string}[];
+};
+
+const DB_NAME = 'xiaowo-chat-archive';
+const DB_VERSION = 1;
+const STORE_NAME = 'messages';
+const RECORD_KEY = 'all';
+const LEGACY_LOCAL_KEY = 'xiaowo.hybrid.chat.messages.v2';
+
+function openDb(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    if (!('indexedDB' in window)) { reject(new Error('IndexedDB unavailable')); return; }
+    const request = indexedDB.open(DB_NAME, DB_VERSION);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains(STORE_NAME)) db.createObjectStore(STORE_NAME);
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error || new Error('Unable to open chat archive'));
+  });
+}
+
+export async function readChatArchive(): Promise<StoredChatMessage[]> {
+  try {
+    const db = await openDb();
+    const value = await new Promise<StoredChatMessage[] | undefined>((resolve, reject) => {
+      const request = db.transaction(STORE_NAME, 'readonly').objectStore(STORE_NAME).get(RECORD_KEY);
+      request.onsuccess = () => resolve(request.result as StoredChatMessage[] | undefined);
+      request.onerror = () => reject(request.error);
+    });
+    db.close();
+    if (Array.isArray(value)) return value;
+  } catch { /* use the compatibility fallback below */ }
+  try {
+    const raw = localStorage.getItem(LEGACY_LOCAL_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch { return []; }
+}
+
+export async function writeChatArchive(messages: StoredChatMessage[]): Promise<void> {
+  try {
+    const db = await openDb();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      tx.objectStore(STORE_NAME).put(messages, RECORD_KEY);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error || new Error('Chat archive write aborted'));
+    });
+    db.close();
+    // Keep a lightweight compatibility marker, not a second full copy.
+    localStorage.setItem('xiaowo.hybrid.chat.archive.v1', 'indexeddb');
+  } catch {
+    // Older WebViews may lack IndexedDB. Retain the full local copy rather
+    // than dropping messages, while the modern Android WebView uses IDB.
+    localStorage.setItem(LEGACY_LOCAL_KEY, JSON.stringify(messages));
+  }
+}
+
+export function migrateFlutterChatMessages(preferences: Record<string,string>): StoredChatMessage[] {
+  const activeId = preferences['chat.activeConversation.v1'] || '';
+  const activeRaw = activeId ? preferences[`chat.messages.v2.${activeId}`] : undefined;
+  const legacyRaw = preferences['chat.messages.v1'];
+  const raw = activeRaw || legacyRaw;
+  if (!raw) return [];
+  try {
+    const decoded: unknown = JSON.parse(raw);
+    if (!Array.isArray(decoded)) return [];
+    return decoded.map((entry, index) => {
+      const item = (entry && typeof entry === 'object' ? entry : {}) as Record<string, unknown>;
+      const time = typeof item.createdAt === 'string' ? item.createdAt : new Date().toISOString();
+      const text = typeof item.text === 'string' ? item.text : '';
+      const role = item.mine === true ? 'user' : 'assistant';
+      return {
+        id: `flutter-${activeId || 'legacy'}-${index}-${time}`,
+        role,
+        text,
+        time,
+        ...(typeof item.reasoning === 'string' ? {reasoning:item.reasoning} : {}),
+        ...(item.isSystem === true ? {isSystem:true} : {}),
+        ...(typeof item.inputTokens === 'number' ? {inputTokens:item.inputTokens} : {}),
+        ...(typeof item.outputTokens === 'number' ? {outputTokens:item.outputTokens} : {}),
+        ...(typeof item.cacheHitTokens === 'number' ? {cacheHitTokens:item.cacheHitTokens} : {}),
+        ...(typeof item.cacheMissTokens === 'number' ? {cacheMissTokens:item.cacheMissTokens} : {}),
+        ...(typeof item.cacheCreationTokens === 'number' ? {cacheCreationTokens:item.cacheCreationTokens} : {}),
+        ...(typeof item.imagePath === 'string' ? {imagePath:item.imagePath} : {}),
+        ...(typeof item.stickerUrl === 'string' ? {stickerUrl:item.stickerUrl} : {}),
+        ...(typeof item.audioPath === 'string' ? {audioPath:item.audioPath} : {}),
+        ...(typeof item.audioDurationMs === 'number' ? {audioDurationMs:item.audioDurationMs} : {}),
+        ...(typeof item.attachmentPath === 'string' ? {attachmentPath:item.attachmentPath} : {}),
+        ...(typeof item.attachmentName === 'string' ? {attachmentName:item.attachmentName} : {}),
+        ...(typeof item.attachmentSize === 'number' ? {attachmentSize:item.attachmentSize} : {}),
+        ...(Array.isArray(item.alternateReplies) ? {alternateReplies:item.alternateReplies.filter((v):v is string=>typeof v==='string')} : {}),
+        ...(typeof item.selectedAlternative === 'number' ? {selectedAlternative:item.selectedAlternative} : {}),
+        ...(typeof item.replyToText === 'string' ? {replyToText:item.replyToText} : {}),
+        ...(typeof item.replyToMine === 'boolean' ? {replyToMine:item.replyToMine} : {}),
+        ...(typeof item.replyLayoutOverride === 'number' ? {replyLayoutOverride:item.replyLayoutOverride} : {}),
+      } satisfies StoredChatMessage;
+    });
+  } catch { return []; }
+}
