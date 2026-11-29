@@ -11,6 +11,10 @@ const _line = Color(0xFFE7E7E7);
 Color _beautyColor(String value, Color fallback) {
   final raw = value.trim().replaceAll('#', '');
   try {
+    if (raw.length == 3) {
+      final expanded = raw.split('').map((part) => '$part$part').join();
+      return Color(0xFF000000 | int.parse(expanded, radix: 16));
+    }
     if (raw.length == 6) return Color(0xFF000000 | int.parse(raw, radix: 16));
     if (raw.length == 8) return Color(int.parse(raw, radix: 16));
   } catch (_) {}
@@ -21,6 +25,16 @@ Color _beautyColor(String value, Color fallback) {
     final b = int.parse(rgba.group(3)!).clamp(0, 255).toInt();
     final a = ((double.tryParse(rgba.group(4) ?? '1') ?? 1).clamp(0, 1) * 255).round();
     return Color.fromARGB(a, r, g, b);
+  }
+  switch (value.trim().toLowerCase()) {
+    case 'white': return Colors.white;
+    case 'black': return Colors.black;
+    case 'red': return Colors.red;
+    case 'blue': return Colors.blue;
+    case 'green': return Colors.green;
+    case 'gray':
+    case 'grey': return Colors.grey;
+    case 'transparent': return Colors.transparent;
   }
   return fallback;
 }
@@ -123,19 +137,28 @@ ChatPreferences _applySupportedCss(ChatPreferences current, String css) {
     '.chat-input', '.message-input', 'textarea', '.input-box',
     '.send_textarea', '.send-textarea', '.composer textarea',
   ], variables);
-  final mine = _cssDeclarations(css, [
-    '.user-message', '.message.user', '.mes.user', '.mes[is_user="true"]',
-    '.mes[is_user="1"]', '.user .bubble', '.message--user', '.user-bubble',
-    '.bubble-user', '.my-message', '.message-user', '.mes_block.user',
-    '.mes_text.user', '.mes[is_user="true"] .mes_block', '.mes[is_user="true"] .mes_text',
-    '.mes',
+  final commonMessage = _cssDeclarations(css, [
+    '.mes .mes_block', '.mes_block', '.mes_text', '.mes',
+    '.message-bubble', '.chat-message',
   ], variables);
-  final partner = _cssDeclarations(css, [
-    '.assistant-message', '.message.assistant', '.mes:not', '.mes[is_user="false"]',
-    '.mes[is_user="0"]', '.assistant .bubble', '.message--assistant', '.ai-message',
-    '.assistant-bubble', '.bubble-assistant', '.char-message', '.bot-message',
-    '.message-ai', '.mes_block', '.mes_text', '.mes',
-  ], variables);
+  final mine = <String, String>{
+    ...commonMessage,
+    ..._cssDeclarations(css, [
+      '.user-message', '.message.user', '.mes.user', '.mes[is_user="true"]',
+      '.mes[is_user="1"]', '.user .bubble', '.message--user', '.user-bubble',
+      '.bubble-user', '.my-message', '.message-user', '.mes_block.user',
+      '.mes_text.user', '.mes[is_user="true"] .mes_block', '.mes[is_user="true"] .mes_text',
+    ], variables),
+  };
+  final partner = <String, String>{
+    ...commonMessage,
+    ..._cssDeclarations(css, [
+      '.assistant-message', '.message.assistant', '.mes:not', '.mes[is_user="false"]',
+      '.mes[is_user="0"]', '.assistant .bubble', '.message--assistant', '.ai-message',
+      '.assistant-bubble', '.bubble-assistant', '.char-message', '.bot-message',
+      '.message-ai', '.mes[is_user="false"] .mes_block', '.mes[is_user="false"] .mes_text',
+    ], variables),
+  };
   final pageColor = _cssColor(page, ['background-color', 'background']) ??
       _firstCssVariable(variables, ['--chat-bg', '--chat-background', '--chat-bg-color', '--background-color', '--page-bg']);
   final headerColor = _cssColor(header, ['background-color', 'background']) ??
@@ -268,22 +291,32 @@ class _ChatBeautifyPageState extends State<ChatBeautifyPage> {
                 const Text('目前会将常见的聊天背景、双方气泡、文字颜色、圆角、字号和间距映射到 Flutter 原生组件。复杂选择器、动画、伪元素、滤镜和外部资源暂不执行，导入后会保留 CSS 原文。', style: TextStyle(fontSize: 10, height: 1.55, color: _muted)),
               ]),
               const SizedBox(height: 13),
-              _section('糯米机装扮兼容', '直接读取 sullyos-chat-decoration v1 结构化装扮包', [
+              _section('糯米机 CSS 主题', '只使用 CSS 文件导入与导出，不再使用 JSON 装扮包', [
                 Row(children: [
                   Expanded(child: OutlinedButton.icon(
-                    onPressed: _busy ? null : _importDecoration,
-                    icon: const Icon(Icons.file_open_outlined, size: 17),
-                    label: const Text('导入糯米机 JSON'),
+                    onPressed: _busy ? null : _importCss,
+                    icon: const Icon(Icons.file_upload_outlined, size: 17),
+                    label: const Text('导入 CSS'),
                   )),
                   const SizedBox(width: 8),
                   Expanded(child: OutlinedButton.icon(
-                    onPressed: _busy ? null : () => _exportDecoration(prefs),
-                    icon: const Icon(Icons.ios_share_rounded, size: 17),
-                    label: const Text('导出兼容 JSON'),
+                    onPressed: _busy ? null : () => _exportCss(prefs),
+                    icon: const Icon(Icons.file_download_outlined, size: 17),
+                    label: const Text('导出 CSS'),
                   )),
                 ]),
-                const SizedBox(height: 7),
-                const Text('可自动适配布局、气泡颜色/文字/圆角/透明度、气泡图片与聊天背景。糯米机的原始 CSS、声音和 Flutter 尚未实现的高级效果不会被强行执行，避免导入后界面错乱。', style: TextStyle(fontSize: 10, height: 1.55, color: _muted)),
+                const SizedBox(height: 8),
+                Row(children: [
+                  Expanded(child: Text(prefs.customChatCss.isEmpty ? '尚未载入主题文件' : '已载入 \${prefs.customChatCss.length} 个字符', style: const TextStyle(fontSize: 10, color: _muted))),
+                  if (prefs.customChatCss.isNotEmpty)
+                    TextButton(onPressed: _busy ? null : _editCss, child: const Text('编辑')),
+                  if (prefs.customChatCss.isNotEmpty)
+                    TextButton(onPressed: () async {
+                      await _update(prefs.copyWith(customChatCss: ''));
+                      if (mounted) setState(() => _notice = '已清除 CSS 原文；当前已应用的颜色和排版保留。');
+                    }, child: const Text('清除')),
+                ]),
+                const Text('导入后会解析聊天背景、顶部栏、输入区、双方气泡、文字颜色、圆角、字号和间距，并立即应用到小窝聊天页面。动画、伪元素、滤镜和网页专属布局无法在 Flutter 中原样运行。', style: TextStyle(fontSize: 10, height: 1.55, color: _muted)),
                 if (_notice.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_notice, style: const TextStyle(fontSize: 10, height: 1.5, color: Color(0xFF557E72)))),
               ]),
             ],
@@ -439,36 +472,6 @@ class _ChatBeautifyPageState extends State<ChatBeautifyPage> {
     ]),
   );
 
-  Future<String?> _storeResource(String? value, String prefix) async {
-    if (value == null || value.isEmpty) return null;
-    if (!value.startsWith('data:image/')) return null;
-    final comma = value.indexOf(',');
-    if (comma < 0) return null;
-    final header = value.substring(0, comma);
-    final mime = RegExp(r'data:image/([\w.+-]+);base64', caseSensitive: false).firstMatch(header);
-    if (mime == null) return null;
-    final bytes = base64Decode(value.substring(comma + 1));
-    if (bytes.length > 18 * 1024 * 1024) throw Exception('图片素材超过 18 MB');
-    final dir = await getApplicationDocumentsDirectory();
-    final folder = Directory('${dir.path}/chat_beauty_assets');
-    if (!await folder.exists()) await folder.create(recursive: true);
-    final ext = mime.group(1)!.toLowerCase().replaceAll('jpeg', 'jpg');
-    final file = File('${folder.path}/${prefix}_${DateTime.now().microsecondsSinceEpoch}.$ext');
-    await file.writeAsBytes(bytes, flush: true);
-    return file.path;
-  }
-
-  Future<String?> _fileToDataUrl(String path) async {
-    if (path.isEmpty) return null;
-    final file = File(path);
-    if (!await file.exists()) return null;
-    final bytes = await file.readAsBytes();
-    final ext = path.split('.').last.toLowerCase();
-    final mime = ext == 'jpg' || ext == 'jpeg' ? 'image/jpeg' : ext == 'webp' ? 'image/webp' : 'image/png';
-    return 'data:$mime;base64,${base64Encode(bytes)}';
-  }
-
-
   Future<void> _importCss() async {
     if (_busy) return;
     setState(() => _busy = true);
@@ -522,137 +525,55 @@ class _ChatBeautifyPageState extends State<ChatBeautifyPage> {
     }
   }
 
-  Future<void> _importDecoration() async {
+  Future<void> _exportCss(ChatPreferences p) async {
     if (_busy) return;
     setState(() => _busy = true);
     try {
-      final picked = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: const ['json'], withData: true);
-      if (picked == null || picked.files.isEmpty) return;
-      final bytes = picked.files.single.bytes;
-      if (bytes == null) throw Exception('无法读取文件内容');
-      if (bytes.length > 40 * 1024 * 1024) throw Exception('装扮文件超过 40 MB');
-      final decoded = jsonDecode(utf8.decode(bytes));
-      if (decoded is! Map) throw Exception('这不是有效的糯米机装扮 JSON');
-      final root = Map<String, dynamic>.from(decoded);
-      Map<String, dynamic> parts;
-      if (root['format'] == 'sullyos-chat-decoration' && root['version'] == 1 && root['parts'] is Map) {
-        parts = Map<String, dynamic>.from(root['parts'] as Map);
-      } else if (root['user'] is Map && root['ai'] is Map) {
-        parts = {'bubbles': root};
-      } else {
-        throw Exception('暂不支持此文件格式，请选择糯米机导出的 sullyos-chat-decoration v1 JSON');
-      }
-      final current = ChatPreferenceStore.value.value;
-      var next = current.copyWith(chatThemeName: (root['name'] ?? picked.files.single.name).toString().replaceAll(RegExp(r'\.json$', caseSensitive: false), ''));
-      final layout = parts['layout'];
-      if (layout is Map) {
-        final visibility = layout['chatAvatarVisibility']?.toString();
-        if (visibility == 'both') next = next.copyWith(showAvatar: true);
-        if (visibility == 'hide_both') next = next.copyWith(showAvatar: false);
-        final spacing = layout['chatMessageSpacing']?.toString();
-        if (spacing == 'compact') next = next.copyWith(compact: true, chatSpacing: 4);
-        if (spacing == 'default') next = next.copyWith(compact: false, chatSpacing: 9);
-        if (spacing == 'spacious') next = next.copyWith(compact: false, chatSpacing: 16);
-        final timestamp = layout['chatShowTimestamp']?.toString();
-        if (timestamp == 'always') next = next.copyWith(showTime: true);
-        if (timestamp == 'never') next = next.copyWith(showTime: false);
-        final bubbleStyle = layout['chatBubbleStyle']?.toString();
-        if (bubbleStyle != null) next = next.copyWith(bubbleStyle: ['wechat','ios','flat'].contains(bubbleStyle) ? 1 : 0);
-        final fontSize = num.tryParse('${layout['chatBubbleFontSize'] ?? ''}');
-        if (fontSize != null && fontSize > 0) next = next.copyWith(fontSize: fontSize.toDouble().clamp(12, 20).toDouble());
-        final headerStyle = layout['chatHeaderStyle']?.toString();
-        if (headerStyle == 'minimal') next = next.copyWith(chatHeaderColor: next.chatPageColor);
-        if (layout['chatChromeStyle'] == 'flat') next = next.copyWith(chatComposerColor: next.chatPageColor);
-        final inputStyle = layout['chatInputStyle']?.toString();
-        if (inputStyle == 'flat') next = next.copyWith(chatInputRadius: 12);
-        if (inputStyle == 'wechat') next = next.copyWith(chatInputRadius: 16);
-        if (inputStyle == 'ios' || inputStyle == 'rounded' || inputStyle == 'telegram') next = next.copyWith(chatInputRadius: 24);
-      }
-      final bubbles = parts['bubbles'];
-      if (bubbles is Map) {
-        final user = bubbles['user'] is Map ? Map<String, dynamic>.from(bubbles['user']) : <String, dynamic>{};
-        final ai = bubbles['ai'] is Map ? Map<String, dynamic>.from(bubbles['ai']) : <String, dynamic>{};
-        if (user['backgroundColor'] is String) next = next.copyWith(myBubbleColor: _hex(_beautyColor(user['backgroundColor'], _beautyColor(next.myBubbleColor, const Color(0xFF333333)))));
-        if (ai['backgroundColor'] is String) next = next.copyWith(partnerBubbleColor: _hex(_beautyColor(ai['backgroundColor'], _beautyColor(next.partnerBubbleColor, Colors.white))));
-        if (user['textColor'] is String) next = next.copyWith(myTextColor: _hex(_beautyColor(user['textColor'], Colors.white)));
-        if (ai['textColor'] is String) next = next.copyWith(partnerTextColor: _hex(_beautyColor(ai['textColor'], _ink)));
-        final userOpacity = num.tryParse('${user['opacity'] ?? ''}');
-        final aiOpacity = num.tryParse('${ai['opacity'] ?? ''}');
-        if (userOpacity != null) next = next.copyWith(myBubbleOpacity: userOpacity.toDouble().clamp(0, 1).toDouble());
-        if (aiOpacity != null) next = next.copyWith(partnerBubbleOpacity: aiOpacity.toDouble().clamp(0, 1).toDouble());
-        final userRadius = num.tryParse('${user['borderRadius'] ?? ''}');
-        final aiRadius = num.tryParse('${ai['borderRadius'] ?? ''}');
-        final radii = [if (userRadius != null) userRadius.toDouble(), if (aiRadius != null) aiRadius.toDouble()];
-        if (radii.isNotEmpty) next = next.copyWith(bubbleRadius: (radii.reduce((a,b)=>a+b) / radii.length).clamp(8, 30).toDouble());
-        final userImage = await _storeResource(user['backgroundImage']?.toString(), 'my_bubble');
-        final aiImage = await _storeResource(ai['backgroundImage']?.toString(), 'partner_bubble');
-        if (userImage != null) next = next.copyWith(myBubbleImagePath: userImage);
-        if (aiImage != null) next = next.copyWith(partnerBubbleImagePath: aiImage);
-      }
-      final background = parts['background'];
-      if (background is Map) {
-        final image = await _storeResource(background['image']?.toString(), 'wallpaper');
-        if (image != null) next = next.copyWith(chatWallpaperPath: image, wallpaperScale: 1, wallpaperPositionX: 0, wallpaperPositionY: 0);
-      }
-      if (parts['css'] is String && (parts['css'] as String).trim().isNotEmpty) next = _applySupportedCss(next, parts['css'] as String);
-      await _update(next);
-      final unsupported = <String>[];
-      if (parts['css'] is String && (parts['css'] as String).trim().isNotEmpty) unsupported.add('复杂 CSS 效果（原文已保存，基础样式已映射）');
-      if (parts.containsKey('sound')) unsupported.add('消息提示音');
-      if (bubbles is Map && ((bubbles['user'] is Map && (bubbles['user']['decoration'] != null || bubbles['user']['avatarDecoration'] != null)) || (bubbles['ai'] is Map && (bubbles['ai']['decoration'] != null || bubbles['ai']['avatarDecoration'] != null)))) unsupported.add('气泡/头像装饰贴图');
-      if (mounted) setState(() => _notice = unsupported.isEmpty ? '导入完成，已应用可兼容的布局、背景与气泡样式。' : '已导入并应用可兼容部分；暂未适配：${unsupported.join("、")}。');
+      final css = p.customChatCss.trim().isNotEmpty ? p.customChatCss : '''
+:root {
+  --chat-bg: \${p.chatPageColor};
+  --chat-header-bg: \${p.chatHeaderColor};
+  --chat-composer-bg: \${p.chatComposerColor};
+  --chat-input-bg: \${p.chatInputColor};
+  --user-bubble-bg: \${p.myBubbleColor};
+  --assistant-bubble-bg: \${p.partnerBubbleColor};
+  --user-text-color: \${p.myTextColor};
+  --assistant-text-color: \${p.partnerTextColor};
+  --bubble-radius: \${p.bubbleRadius}px;
+  --chat-font-size: \${p.fontSize}px;
+  --chat-message-spacing: \${p.chatSpacing}px;
+}
+body, #chat, .chat-container {
+  background: var(--chat-bg);
+}
+.chat-header {
+  background: var(--chat-header-bg);
+}
+.chat-composer, .input-area {
+  background: var(--chat-composer-bg);
+}
+.chat-input, textarea {
+  background: var(--chat-input-bg);
+  border-radius: \${p.chatInputRadius}px;
+}
+.mes[is_user="true"] .mes_block, .user-message {
+  background: var(--user-bubble-bg);
+  color: var(--user-text-color);
+  border-radius: var(--bubble-radius);
+  font-size: var(--chat-font-size);
+}
+.mes[is_user="false"] .mes_block, .assistant-message {
+  background: var(--assistant-bubble-bg);
+  color: var(--assistant-text-color);
+  border-radius: var(--bubble-radius);
+  font-size: var(--chat-font-size);
+}
+''';
+      final bytes = Uint8List.fromList(utf8.encode(css));
+      await FilePicker.platform.saveFile(fileName: '\${p.chatThemeName}_chat-theme.css', bytes: bytes);
+      if (mounted) setState(() => _notice = 'CSS 主题文件已导出。');
     } catch (error) {
-      if (mounted) setState(() => _notice = '导入失败：$error');
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  Future<void> _exportDecoration(ChatPreferences p) async {
-    if (_busy) return;
-    setState(() => _busy = true);
-    try {
-      final userImage = await _fileToDataUrl(p.myBubbleImagePath);
-      final aiImage = await _fileToDataUrl(p.partnerBubbleImagePath);
-      final wallpaper = await _fileToDataUrl(p.chatWallpaperPath ?? '');
-      final data = {
-        'format': 'sullyos-chat-decoration',
-        'version': 1,
-        'name': p.chatThemeName,
-        'parts': {
-          'layout': {
-            'chatAvatarVisibility': p.showAvatar ? 'both' : 'hide_both',
-            'chatBubbleStyle': p.bubbleStyle == 1 ? 'wechat' : 'modern',
-            'chatMessageSpacing': p.compact ? 'compact' : 'spacious',
-            'chatShowTimestamp': p.showTime ? 'always' : 'never',
-            'chatBubbleFontSize': p.fontSize,
-          },
-          'bubbles': {
-            'name': p.chatThemeName,
-            'user': {
-              'backgroundColor': p.myBubbleColor,
-              'textColor': p.myTextColor,
-              'borderRadius': p.bubbleRadius,
-              'opacity': p.myBubbleOpacity,
-              if (userImage != null) 'backgroundImage': userImage,
-            },
-            'ai': {
-              'backgroundColor': p.partnerBubbleColor,
-              'textColor': p.partnerTextColor,
-              'borderRadius': p.bubbleRadius,
-              'opacity': p.partnerBubbleOpacity,
-              if (aiImage != null) 'backgroundImage': aiImage,
-            },
-          },
-          'background': {'image': wallpaper, 'style': 'plain'},
-          if (p.customChatCss.isNotEmpty) 'css': p.customChatCss,
-        },
-      };
-      final bytes = Uint8List.fromList(utf8.encode(const JsonEncoder.withIndent('  ').convert(data)));
-      await FilePicker.platform.saveFile(fileName: '${p.chatThemeName}_糯米机兼容装扮.json', bytes: bytes);
-      if (mounted) setState(() => _notice = '已生成糯米机兼容 JSON 文件。');
-    } catch (error) {
-      if (mounted) setState(() => _notice = '导出失败：$error');
+      if (mounted) setState(() => _notice = '导出 CSS 失败：$error');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
