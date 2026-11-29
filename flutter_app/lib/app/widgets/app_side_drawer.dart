@@ -27,7 +27,7 @@ class AppSideDrawer extends StatelessWidget {
       _DrawerEntry('相册', Icons.photo_library_outlined, 'album'),
       _DrawerEntry('表情包', Icons.emoji_emotions_outlined, 'stickers'),
       _DrawerEntry('一起听', Icons.music_note_rounded, 'music'),
-      _DrawerEntry('工作区', Icons.folder_open_rounded, 'workspace'),
+      _DrawerEntry('仓库', Icons.inventory_2_outlined, 'workspace'),
       _DrawerEntry('收藏', Icons.bookmark_border_rounded, 'favorite'),
       _DrawerEntry('游戏', Icons.sports_esports_outlined, 'game'),
       _DrawerEntry('生图室', Icons.image_outlined, 'imageStudio'),
