@@ -1,0 +1,30 @@
+.chat-api-page{height:100%;min-height:0;display:flex;flex-direction:column;background:#f8f8f8;color:#202020}
+.capi-header{height:70px;flex-shrink:0;display:flex;align-items:center;gap:12px;padding:0 17px;border-bottom:1px solid #eaeaea;background:#fff}
+.capi-header>button{width:38px;height:38px;display:grid;place-items:center;border:1px solid #ededed;border-radius:12px;color:#555}
+.capi-header h1{font-size:17px;font-weight:650;margin:0}
+.capi-header p{font-size:10px;color:#999;margin:4px 0 0}
+.capi-scroll{min-height:0;overflow:auto;padding:14px 14px 28px;display:flex;flex-direction:column;gap:12px}
+.capi-card{padding:16px;background:#fff;border:1px solid #e9e9e9;border-radius:18px}
+.capi-card h2{font-size:12px;font-weight:650;color:#555;margin:0 0 14px}
+.capi-provider-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-bottom:16px}
+.capi-provider-grid button,.capi-model-picks button{min-height:38px;padding:7px 5px;border:1px solid #e8e8e8;border-radius:10px;background:#fafafa;color:#666;font-size:10px}
+.capi-provider-grid button.active{border-color:#333;background:#292929;color:#fff}
+.capi-field{display:flex;flex-direction:column;gap:7px;margin-top:13px}
+.capi-field>span{font-size:11px;color:#666}
+.capi-field input,.capi-field textarea{width:100%;min-width:0;border:1px solid #e8e8e8;border-radius:12px;background:#f8f8f7;padding:12px;color:#222;font-size:12px;outline:none}
+.capi-field input:focus,.capi-field textarea:focus{border-color:#888;background:#fff}
+.capi-field textarea{resize:vertical;font-family:ui-monospace,SFMono-Regular,monospace;line-height:1.55}
+.capi-key{display:flex;align-items:center;border:1px solid #e8e8e8;border-radius:12px;background:#f8f8f7;padding-right:10px}
+.capi-key input{border:0;background:transparent}
+.capi-key button{width:30px;height:32px;display:grid;place-items:center;color:#888}
+.capi-model-picks{display:flex;flex-wrap:wrap;gap:7px;margin-top:9px}
+.capi-model-picks small{width:100%;font-size:10px;line-height:1.5;color:#999}
+.capi-card>p{font-size:11px;line-height:1.7;color:#666;margin:0}
+.capi-security{display:flex;align-items:flex-start;gap:7px;margin-top:12px;padding-top:11px;border-top:1px solid #eee;color:#999;font-size:10px;line-height:1.55}
+.capi-security svg{flex-shrink:0}
+.capi-error,.capi-notice{padding:10px 12px;border-radius:11px;font-size:11px;line-height:1.5}
+.capi-error{background:#fff4f3;color:#a94b44}
+.capi-notice{background:#f0f0f0;color:#555}
+.capi-save{height:48px;display:flex;align-items:center;justify-content:center;gap:8px;border-radius:14px;background:#222;color:#fff;font-size:12px;font-weight:600}
+.capi-save:disabled{opacity:.5}
+.capi-loading{margin:auto;color:#888;font-size:12px}
