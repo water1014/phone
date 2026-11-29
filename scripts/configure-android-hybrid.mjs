@@ -35,6 +35,44 @@ class XiaowoNativePlugin : Plugin() {
         call.resolve(result)
     }
 
+    @PluginMethod
+    fun chatRequest(call: PluginCall) {
+        val url = call.getString("url") ?: return call.reject("Missing URL")
+        val body = call.getString("body") ?: return call.reject("Missing request body")
+        val rawHeaders = call.getObject("headers") ?: JSObject()
+        val executor = java.util.concurrent.Executors.newSingleThreadExecutor()
+        executor.execute {
+            try {
+                val connection = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+                connection.requestMethod = "POST"
+                connection.connectTimeout = 20000
+                connection.readTimeout = 180000
+                connection.doOutput = true
+                connection.setRequestProperty("Content-Type", "application/json")
+                val iterator = rawHeaders.keys()
+                while (iterator.hasNext()) {
+                    val key = iterator.next()
+                    val value = rawHeaders.optString(key, "")
+                    if (value.isNotEmpty()) connection.setRequestProperty(key, value)
+                }
+                connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+                val status = connection.responseCode
+                val stream = if (status >= 400) connection.errorStream else connection.inputStream
+                val responseBody = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
+                val result = JSObject()
+                result.put("status", status)
+                result.put("contentType", connection.contentType ?: "")
+                result.put("body", responseBody)
+                connection.disconnect()
+                call.resolve(result)
+            } catch (error: Exception) {
+                call.reject("Chat request failed: ${error.message}", error)
+            } finally {
+                executor.shutdown()
+            }
+        }
+    }
+
     // Read only the non-secret Flutter SharedPreferences entries needed to
     // migrate chat history and ordinary chat configuration into the Hybrid UI.
     // API keys remain in FlutterSecureStorage and are deliberately excluded.
