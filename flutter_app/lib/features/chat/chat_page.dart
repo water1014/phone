@@ -26,8 +26,13 @@ import 'chat_memory_store.dart';
 import 'chat_document_generator.dart';
 import '../mcp/mcp_tool_runtime.dart';
 import '../mcp/mcp_store.dart';
+import '../contacts/contact_store.dart';
 
-String _resolveWorldbookContext(String raw, String conversationContext) {
+Map<String, String> _resolveWorldbookContexts(
+  String raw,
+  String conversationContext,
+  String activeContactId,
+) {
   try {
     final decoded = jsonDecode(raw);
     dynamic entries;
@@ -52,26 +57,40 @@ String _resolveWorldbookContext(String raw, String conversationContext) {
             ? entries.whereType<Map>().toList()
             : <Map>[];
     final context = conversationContext.toLowerCase();
-    final selected = <String>[];
+    final before = <String>[];
+    final after = <String>[];
     for (final entry in values) {
       if (entry['enabled'] == false || entry['disable'] == true) continue;
+      if ((entry['scope'] ?? 'global').toString() == 'contact') {
+        final rawContacts = entry['contacts'];
+        final allowed = rawContacts is List ? rawContacts.map((item) => item.toString()).toList() : <String>[];
+        if (activeContactId.isEmpty || !allowed.contains(activeContactId)) continue;
+      }
       final content = (entry['content'] ?? '').toString().trim();
       if (content.isEmpty) continue;
       final primary = _worldbookKeywords(entry['key'] ?? entry['keys']);
       final secondary = _worldbookKeywords(entry['keysecondary'] ?? entry['secondary_keys']);
-      final constant = entry['constant'] == true || entry['always_active'] == true;
+      final trigger = (entry['trigger'] ?? '').toString();
+      final constant = trigger == 'always' || entry['constant'] == true ||
+          entry['always_active'] == true || (trigger.isEmpty && primary.isEmpty);
       final primaryMatch = primary.isNotEmpty && primary.any((word) => context.contains(word.toLowerCase()));
       final secondaryMatch = secondary.isEmpty || secondary.any((word) => context.contains(word.toLowerCase()));
       if (!constant && !(primaryMatch && secondaryMatch)) continue;
       final title = (entry['comment'] ?? entry['name'] ?? '').toString().trim();
-      selected.add('[${title.isEmpty ? '世界书设定' : title}]\n$content');
-      if (selected.join('\n\n').length >= 10000) break;
+      final block = '[' + (title.isEmpty ? '世界书设定' : title) + ']\n' + content;
+      if ((entry['position'] ?? 'after').toString() == 'before') {
+        before.add(block);
+      } else {
+        after.add(block);
+      }
     }
-    if (selected.isEmpty) return '';
-    final combined = selected.join('\n\n');
-    return combined.length > 10000 ? combined.substring(0, 10000) : combined;
+    String cap(List<String> items) {
+      final joined = items.join('\n\n');
+      return joined.length > 10000 ? joined.substring(0, 10000) : joined;
+    }
+    return {'before': cap(before), 'after': cap(after)};
   } catch (_) {
-    return '';
+    return const {'before': '', 'after': ''};
   }
 }
 
@@ -80,7 +99,7 @@ List<String> _worldbookKeywords(dynamic value) {
     return value.map((item) => item.toString().trim()).where((item) => item.isNotEmpty).toList();
   }
   if (value is String) {
-    return value.split(RegExp(r'[,，;；\\n]')).map((item) => item.trim()).where((item) => item.isNotEmpty).toList();
+    return value.split(RegExp(r'[,，;；\n]')).map((item) => item.trim()).where((item) => item.isNotEmpty).toList();
   }
   return const [];
 }
@@ -683,12 +702,18 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
           ? '回复时采用即时聊天分句模式：像微信连续发消息一样，把每个自然完整的短句或短意群分开，句与句之间留一个空行；一条消息尽量控制在一到两句，不要把几句话连成一个大段，也不要把每个词拆成碎片。长回复应自然分成多条独立消息。代码、表格、列表和文件内容必须保持原样，不要拆坏。'
           : '回复时采用完整长段模式：允许根据情境写连贯、完整的长段落，不要为了短而刻意拆成多条消息。';
       final systemPrompt = '你在「小窝」这个私人空间里。你就是你自己，不是客服。说话自然、有体温，偶尔走神、偶尔说重一点。$narratorInstruction $replyLayoutInstruction 如果检索到的记忆或原始聊天记录没有明确答案，不要假装记得，也不要编造共同经历。不要列条目。用户要求制作文件时，必须把完整成品放进一个带明确文件名的代码围栏，围栏外只写简短交付说明，不要把源码散落在聊天气泡。格式要求：HTML/CSS/JS/TXT/Markdown/CSV/JSON/XML/SVG/代码等文本文件使用对应语言围栏并写 filename="作品.扩展名"；DOCX 使用 ```docx filename="作品.docx"，正文用 Markdown 标题、段落和表格；XLSX 使用 ```xlsx filename="作品.xlsx"，正文优先输出 CSV，每行一条记录，字段用逗号分隔，含逗号的字段用双引号包裹，或输出 Markdown 表格；PPTX 使用 ```pptx filename="作品.pptx"，每页以单独的 Markdown 标题开头，页面之间用单独一行 --- 分隔，正文使用短段落和项目符号；PDF 使用 ```pdf filename="作品.pdf"，正文使用 Markdown 标题和段落。DOCX/PPTX/XLSX/PDF 会由客户端生成真实二进制文件，不要输出 Base64，也不要只给伪代码。';
-      final worldbookContext = chatPrefs.worldbookEnabled
-          ? _resolveWorldbookContext(
+      final activeContact = await ContactStore.active();
+      final contactPersonaContext = [
+        if ((activeContact?.bio ?? '').trim().isNotEmpty) '简介：' + activeContact!.bio.trim(),
+        if ((activeContact?.prompt ?? '').trim().isNotEmpty) '角色设定：' + activeContact!.prompt.trim(),
+      ].join('\n\n');
+      final worldbookContexts = chatPrefs.worldbookEnabled
+          ? _resolveWorldbookContexts(
               chatPrefs.worldbookJson,
-              historyMessages.where((message) => message.mine).map((message) => message.text).join('\n'),
+              historyMessages.where((message) => message.mine).map((message) => message.text).join('\n') + '\n' + value,
+              activeContact?.id ?? '',
             )
-          : '';
+          : const {'before': '', 'after': ''};
 
       try {
         await ChatMemoryStore.backfillFromArchive();
@@ -721,7 +746,11 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       }).join('\n\n');
 
       final requestMessages = <Map<String, dynamic>>[
+        if ((worldbookContexts['before'] ?? '').isNotEmpty)
+          {'role': 'system', 'content': '以下世界书设定应放在角色设定之前理解：\n' + (worldbookContexts['before'] ?? '')},
         {'role': 'system', 'content': systemPrompt},
+        if (contactPersonaContext.isNotEmpty)
+          {'role': 'system', 'content': '当前聊天联系人的资料与角色设定：\n' + contactPersonaContext},
         if (memoryContext.isNotEmpty)
           {'role': 'system', 'content': '以下是从独立长期记忆库中检索到的记忆。它们是辅助背景，不得覆盖用户当前表达；必要时可结合来源原文理解：\n$memoryContext'},
         if (originalHistoryContext.isNotEmpty)
@@ -730,8 +759,8 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
           {'role': 'system', 'content': '用户刚刚表达了一条可能值得长期记住的信息，已放入独立记忆库的“待确认”队列，尚未正式收录。候选内容：${pendingMemorySuggestion.content}。请结合当前对话自然地询问用户是否希望将它作为长期记忆保存，不要重复追问，不要声称已经正式记住；用户确认后由应用收录。'},
         if (chatPrefs.additionalSystemPrompt.trim().isNotEmpty)
           {'role': 'system', 'content': chatPrefs.additionalSystemPrompt.trim()},
-        if (worldbookContext.isNotEmpty)
-          {'role': 'system', 'content': '以下是本轮匹配到的世界书设定。请将其作为背景资料使用，不要逐字复述，也不要覆盖更高优先级的系统规则：\\n$worldbookContext'},
+        if ((worldbookContexts['after'] ?? '').isNotEmpty)
+          {'role': 'system', 'content': '以下是本轮匹配到的世界书设定。请将其作为背景资料使用，不要逐字复述，也不要覆盖更高优先级的系统规则：\n' + (worldbookContexts['after'] ?? '')},
         ...history,
       ];
 
