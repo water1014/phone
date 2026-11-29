@@ -102,7 +102,7 @@ abstract final class WorldbookStore {
   static Future<void> saveEntries(List<WorldbookEntry> entries) async {
     final current = ChatPreferenceStore.value.value;
     final raw = jsonEncode({'entries': entries.map((item) => item.toJson()).toList()});
-    await ChatPreferenceStore.update(current.copyWith(worldbookJson: raw, worldbookEnabled: true));
+    await ChatPreferenceStore.update(current.copyWith(worldbookJson: raw));
   }
 
   static Future<List<String>> loadCategories(String scope) async {
@@ -153,6 +153,16 @@ abstract final class WorldbookStore {
   }
 
   static Future<void> importJson(String raw) async {
+    final decoded = jsonDecode(raw);
+    if (decoded is Map && decoded['categories'] is Map) {
+      final categories = decoded['categories'] as Map;
+      for (final scope in ['global', 'contact']) {
+        final value = categories[scope];
+        if (value is List) {
+          await saveCategories(scope, value.map((item) => item.toString()).toList());
+        }
+      }
+    }
     final imported = _extractEntries(raw);
     if (imported.isEmpty) throw Exception('没有找到可用的世界书条目');
     final current = await loadEntries();
