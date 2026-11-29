@@ -26,7 +26,7 @@ abstract final class AppSettingsStore {
   }
 
   static Future<void> update(AppSettings settings) async {
-    final safe = settings.copyWith(fontScale: settings.fontScale.clamp(.85, 1.2));
+    final safe = settings.copyWith(fontScale: settings.fontScale.clamp(.85, 1.2).toDouble());
     value.value = safe;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('app.themeMode', safe.themeMode);
