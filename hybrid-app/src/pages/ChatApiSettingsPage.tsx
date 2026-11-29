@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ArrowLeft, Eye, EyeOff, LockKeyhole, Save } from 'lucide-react';
 import { loadChatApiConfig, type ChatApiConfig, type ChatApiProvider } from './chatApi';
+import { writeSecureValue } from '../native';
 import './chat-api-settings.css';
 
 type Provider = ChatApiProvider;
