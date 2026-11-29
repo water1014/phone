@@ -18,7 +18,8 @@ export function scopeChatCss(source: string): string {
         const styleRule = rule as CSSStyleRule;
         const selectors = splitSelectors(styleRule.selectorText).map(selector => {
           selector = selector.replace(/\[is_user=/g, '[data-is-user=');
-          if (selector === ':root' || selector === 'html' || selector === 'body') return '.chat-page';
+          if ([':root','html','body','#chat'].includes(selector)) return '.chat-page';
+          selector = selector.replace(/#top-bar/g, '.chat-header').replace(/#send_form/g, '.chat-composer').replace(/#send_textarea/g, '.chat-input-shell textarea').replace(/#send_but/g, '.chat-send-button');
           if (selector.startsWith('.chat-page')) return selector;
           return '.chat-page ' + selector.replace(/^(html|body)\s+/, '');
         });
