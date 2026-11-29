@@ -200,6 +200,68 @@ class XiaowoNativePlugin : Plugin() {
     }
 
     @PluginMethod
+    fun readLegacySecureValue(call: PluginCall) {
+        val name = call.getString("key") ?: return call.reject("Missing key")
+        try {
+            val dataPrefs = context.getSharedPreferences("FlutterSecureStorage", android.content.Context.MODE_PRIVATE)
+            val prefix = "VGhpcyBpcyB0aGUgcHJlZml4IGZvciBhIHNlY3VyZSBzdG9yYWdlCg"
+            val encodedValue = dataPrefs.getString(prefix + "_" + name, null)
+            if (encodedValue == null) {
+                val empty = JSObject()
+                empty.put("value", "")
+                call.resolve(empty)
+                return
+            }
+            val keyAlgorithm = dataPrefs.getString("FlutterSecureSAlgorithmKey", "RSA_ECB_PKCS1Padding") ?: "RSA_ECB_PKCS1Padding"
+            val storageAlgorithm = dataPrefs.getString("FlutterSecureSAlgorithmStorage", "AES_CBC_PKCS7Padding") ?: "AES_CBC_PKCS7Padding"
+            val keyPrefs = context.getSharedPreferences("FlutterSecureKeyStorage", android.content.Context.MODE_PRIVATE)
+            val aesPrefKey = if (storageAlgorithm == "AES_GCM_NoPadding")
+                "VGhpcyBpcyB0aGUga2V5IGZvcihBIHNlY3XyZZBzdG9yYWdlIEFFUyBLZXkK"
+            else
+                "VGhpcyBpcyB0aGUga2V5IGZvciBhIHNlY3VyZSBzdG9yYWdlIEFFUyBLZXkK"
+            val wrappedKeyText = keyPrefs.getString(aesPrefKey, null) ?: throw Exception("Legacy secure key not found")
+            val wrappedKey = android.util.Base64.decode(wrappedKeyText, android.util.Base64.DEFAULT)
+            val alias = context.packageName + if (keyAlgorithm == "RSA_ECB_OAEPwithSHA_256andMGF1Padding")
+                ".FlutterSecureStoragePluginKeyOAEP" else ".FlutterSecureStoragePluginKey"
+            val keyStore = java.security.KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+            val privateKey = keyStore.getKey(alias, null) as? java.security.PrivateKey
+                ?: throw Exception("Legacy Android Keystore key not found")
+            val rsa = if (keyAlgorithm == "RSA_ECB_OAEPwithSHA_256andMGF1Padding") {
+                javax.crypto.Cipher.getInstance("RSA/ECB/OAEPPadding", "AndroidKeyStoreBCWorkaround").apply {
+                    init(javax.crypto.Cipher.UNWRAP_MODE, privateKey, javax.crypto.spec.OAEPParameterSpec(
+                        "SHA-256", "MGF1", java.security.spec.MGF1ParameterSpec.SHA1,
+                        javax.crypto.spec.PSource.PSpecified.DEFAULT
+                    ))
+                }
+            } else {
+                javax.crypto.Cipher.getInstance("RSA/ECB/PKCS1Padding", "AndroidKeyStoreBCWorkaround").apply {
+                    init(javax.crypto.Cipher.UNWRAP_MODE, privateKey)
+                }
+            }
+            val aesKey = rsa.unwrap(wrappedKey, "AES", javax.crypto.Cipher.SECRET_KEY)
+            val encrypted = android.util.Base64.decode(encodedValue, android.util.Base64.DEFAULT)
+            val ivSize = if (storageAlgorithm == "AES_GCM_NoPadding") 12 else 16
+            val iv = encrypted.copyOfRange(0, ivSize)
+            val payload = encrypted.copyOfRange(ivSize, encrypted.size)
+            val aes = if (storageAlgorithm == "AES_GCM_NoPadding") {
+                javax.crypto.Cipher.getInstance("AES/GCM/NoPadding").apply {
+                    init(javax.crypto.Cipher.DECRYPT_MODE, aesKey, javax.crypto.spec.GCMParameterSpec(128, iv))
+                }
+            } else {
+                javax.crypto.Cipher.getInstance("AES/CBC/PKCS7Padding").apply {
+                    init(javax.crypto.Cipher.DECRYPT_MODE, aesKey, javax.crypto.spec.IvParameterSpec(iv))
+                }
+            }
+            val value = String(aes.doFinal(payload), Charsets.UTF_8)
+            val result = JSObject()
+            result.put("value", value)
+            call.resolve(result)
+        } catch (error: Exception) {
+            call.reject("Unable to migrate legacy secure value", error)
+        }
+    }
+
+    @PluginMethod
     fun readLegacyChatData(call: PluginCall) {
         val prefs = context.getSharedPreferences("FlutterSharedPreferences", android.content.Context.MODE_PRIVATE)
         val result = JSObject()
