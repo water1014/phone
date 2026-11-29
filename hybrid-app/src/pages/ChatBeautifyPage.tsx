@@ -112,7 +112,7 @@ export function ChatBeautifyPage({ onBack }: Props) {
             </div>
           </div>
           <div className="bp-input chat-composer">
-            <div className="chat-input-shell"><span>＋</span><textarea rows={1} readOnly value="说点什么吧…"/><span>☺</span><b>↑</b></div>
+            <div className="chat-input-shell"><span className="chat-add-button">＋</span><textarea rows={1} readOnly value="说点什么吧…"/><span className="chat-emoji-button">☺</span><b className="chat-send-button">↑</b></div>
           </div>
         </div>
       </section>
