@@ -2026,6 +2026,9 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
 
   Widget _messageRow(_ChatMessage message, ChatPreferences prefs, bool compact) {
     final mine = message.mine;
+    // The no-bubble preference applies to assistant replies only. User messages
+    // keep their own bubble so the two sides remain visually distinct.
+    final showBubbleForMessage = mine || prefs.showBubbles;
     final myLabel = prefs.myName.trim().isEmpty ? '我' : prefs.myName.trim();
     final partnerLabel = prefs.partnerName.trim().isEmpty ? '宋祁' : prefs.partnerName.trim();
     final avatarLabel = mine ? myLabel.substring(0, 1) : partnerLabel.substring(0, 1);
@@ -2080,7 +2083,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
 
     final content = Flexible(
       child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * (prefs.showBubbles ? .78 : .92)),
+        constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * (showBubbleForMessage ? .78 : .92)),
         child: Column(
           crossAxisAlignment: mine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
           children: [
@@ -2187,18 +2190,18 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                   children: [
                     if (message.isTyping && message.text.isEmpty)
                       Container(
-                        padding: prefs.showBubbles ? const EdgeInsets.symmetric(horizontal: 15, vertical: 11) : EdgeInsets.zero,
-                        decoration: prefs.showBubbles ? BoxDecoration(color: mine ? mineBubble : partnerBubble, image: mine ? myBubbleImage : partnerBubbleImage, borderRadius: bubbleRadius) : null,
+                        padding: showBubbleForMessage ? const EdgeInsets.symmetric(horizontal: 15, vertical: 11) : EdgeInsets.zero,
+                        decoration: showBubbleForMessage ? BoxDecoration(color: mine ? mineBubble : partnerBubble, image: mine ? myBubbleImage : partnerBubbleImage, borderRadius: bubbleRadius) : null,
                         child: const SizedBox(width: 34, height: 17, child: Center(child: Text('···', style: TextStyle(fontSize: 20, letterSpacing: 2, color: Color(0xFF777777)))),),
                       )
                     else
                       ...replyParts.asMap().entries.map((entry) {
                         final isFirst = entry.key == 0;
-                        final textColor = _chatColor(mine ? prefs.myTextColor : prefs.partnerTextColor, prefs.showBubbles && mine ? Colors.white : const Color(0xFF222222));
+                        final textColor = _chatColor(mine ? prefs.myTextColor : prefs.partnerTextColor, showBubbleForMessage && mine ? Colors.white : const Color(0xFF222222));
                         return Container(
                           margin: EdgeInsets.only(bottom: entry.key == replyParts.length - 1 ? 0 : 5),
-                          padding: prefs.showBubbles ? const EdgeInsets.symmetric(horizontal: 15, vertical: 11) : EdgeInsets.zero,
-                          decoration: prefs.showBubbles ? BoxDecoration(
+                          padding: showBubbleForMessage ? const EdgeInsets.symmetric(horizontal: 15, vertical: 11) : EdgeInsets.zero,
+                          decoration: showBubbleForMessage ? BoxDecoration(
                             color: mine ? mineBubble : partnerBubble,
                             image: mine ? myBubbleImage : partnerBubbleImage,
                             borderRadius: bubbleRadius,
@@ -2215,11 +2218,11 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                                   margin: const EdgeInsets.only(bottom: 7),
                                   padding: const EdgeInsets.fromLTRB(9, 6, 9, 6),
                                   decoration: BoxDecoration(
-                                    color: prefs.showBubbles ? (mine ? Colors.white.withValues(alpha: .16) : const Color(0xFFEAEAEA)) : Colors.transparent,
+                                    color: showBubbleForMessage ? (mine ? Colors.white.withValues(alpha: .16) : const Color(0xFFEAEAEA)) : Colors.transparent,
                                     borderRadius: BorderRadius.circular(8),
-                                    border: Border(left: BorderSide(color: mine && prefs.showBubbles ? Colors.white70 : const Color(0xFF999999), width: 2)),
+                                    border: Border(left: BorderSide(color: mine && showBubbleForMessage ? Colors.white70 : const Color(0xFF999999), width: 2)),
                                   ),
-                                  child: Text('${message.replyToMine == true ? '我' : '宋祁'}：${message.replyToText}', maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, height: 1.35, color: prefs.showBubbles && mine ? Colors.white70 : const Color(0xFF777777))),
+                                  child: Text('${message.replyToMine == true ? '我' : '宋祁'}：${message.replyToText}', maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, height: 1.35, color: showBubbleForMessage && mine ? Colors.white70 : const Color(0xFF777777))),
                                 ),
                               Text(entry.value, style: TextStyle(fontSize: prefs.fontSize, height: 1.5, color: textColor)),
                             ],
