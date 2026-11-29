@@ -127,7 +127,7 @@ class XiaowoNativePlugin : Plugin() {
     fun cancelChatRequest(call: PluginCall) {
         val requestId = call.getString("requestId") ?: return call.reject("Missing request ID")
         activeChatRequests.remove(requestId)?.disconnect()
-        call.resolve(JSObject().put("success", true))
+        val result = JSObject()\n        result.put("success", true)\n        call.resolve(result)
     }
 
     // Read only the non-secret Flutter SharedPreferences entries needed to
@@ -157,7 +157,13 @@ class XiaowoNativePlugin : Plugin() {
     @PluginMethod
     fun readSecureValue(call: PluginCall) {
         val name = call.getString("key") ?: return call.reject("Missing key")
-        val encoded = securePrefs().getString(name, null) ?: return call.resolve(JSObject().put("value", ""))
+        val encoded = securePrefs().getString(name, null)
+        if (encoded == null) {
+            val empty = JSObject()
+            empty.put("value", "")
+            call.resolve(empty)
+            return
+        }
         try {
             val packed = android.util.Base64.decode(encoded, android.util.Base64.NO_WRAP)
             val iv = packed.copyOfRange(0, 12)
@@ -165,7 +171,9 @@ class XiaowoNativePlugin : Plugin() {
             val cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
             cipher.init(javax.crypto.Cipher.DECRYPT_MODE, encryptionKey(), javax.crypto.spec.GCMParameterSpec(128, iv))
             val value = String(cipher.doFinal(encrypted), Charsets.UTF_8)
-            call.resolve(JSObject().put("value", value))
+            val result = JSObject()
+            result.put("value", value)
+            call.resolve(result)
         } catch (error: Exception) {
             call.reject("Unable to decrypt secure value", error)
         }
