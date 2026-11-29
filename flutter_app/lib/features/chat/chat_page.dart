@@ -1193,6 +1193,9 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
             reasoning: current.reasoning,
             inputTokens: current.inputTokens,
             outputTokens: current.outputTokens,
+            cacheHitTokens: current.cacheHitTokens,
+            cacheMissTokens: current.cacheMissTokens,
+            cacheCreationTokens: current.cacheCreationTokens,
             attachmentPath: outputFile.path,
             attachmentName: outputName,
             attachmentSize: outputSize,
@@ -1364,6 +1367,9 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
           reasoning: current.reasoning,
           inputTokens: current.inputTokens,
           outputTokens: current.outputTokens,
+          cacheHitTokens: current.cacheHitTokens,
+          cacheMissTokens: current.cacheMissTokens,
+          cacheCreationTokens: current.cacheCreationTokens,
           alternateReplies: [...oldReply.alternateReplies, oldReply.text],
         );
       });
@@ -1395,6 +1401,49 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     final misses = message.cacheMissTokens;
     if (hits == null || misses == null || hits + misses <= 0) return '—';
     return '${(hits * 100 / (hits + misses)).toStringAsFixed(1)}%';
+  }
+
+  Future<void> _showTokenUsageDetails(_ChatMessage message) async {
+    if (!mounted) return;
+    Widget usageRow(String label, String value) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 9),
+      child: Row(
+        children: [
+          Expanded(child: Text(label, style: const TextStyle(fontSize: 13, color: Color(0xFF666666)))),
+          Text(value, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF333333))),
+        ],
+      ),
+    );
+    final cacheRate = _cacheHitRateLabel(message);
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.white,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('本次回复用量', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Color(0xFF333333))),
+              const SizedBox(height: 5),
+              const Text('仅显示接口实际返回的统计数据', style: TextStyle(fontSize: 11, color: Color(0xFF999999))),
+              const SizedBox(height: 12),
+              usageRow('输入 Token', message.inputTokens == null ? '暂未提供' : _formatTokenCount(message.inputTokens)),
+              const Divider(height: 1, color: Color(0xFFEEEEEE)),
+              usageRow('输出 Token', message.outputTokens == null ? '暂未提供' : _formatTokenCount(message.outputTokens)),
+              const Divider(height: 1, color: Color(0xFFEEEEEE)),
+              usageRow('缓存命中率', cacheRate == '—' ? '暂未提供' : cacheRate),
+              const Divider(height: 1, color: Color(0xFFEEEEEE)),
+              usageRow('缓存命中 Token', message.cacheHitTokens == null ? '暂未提供' : _formatTokenCount(message.cacheHitTokens)),
+              const Divider(height: 1, color: Color(0xFFEEEEEE)),
+              usageRow('缓存写入 Token', message.cacheCreationTokens == null ? '暂未提供' : _formatTokenCount(message.cacheCreationTokens)),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   int _estimatePromptTokens(List<Map<String, dynamic>> messages) {
@@ -2183,22 +2232,38 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
             if (!mine && !message.isTyping && !message.isSystem)
               Padding(
                 padding: const EdgeInsets.only(top: 3, left: 1),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
+                child: Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 5,
+                  runSpacing: 2,
                   children: [
-                    Flexible(
-                      child: Text(
-                        '输入 ${_formatTokenCount(message.inputTokens)}  ·  输出 ${_formatTokenCount(message.outputTokens)}  ·  缓存 ${_cacheHitRateLabel(message)}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 9, color: Color(0xFF999999)),
+                    Material(
+                      color: const Color(0xFFF4F4F4),
+                      borderRadius: BorderRadius.circular(11),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(11),
+                        onTap: () => _showTokenUsageDetails(message),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.query_stats_rounded, size: 12, color: Color(0xFF888888)),
+                              const SizedBox(width: 5),
+                              Text(
+                                '入 ${_formatTokenCount(message.inputTokens)}  ·  出 ${_formatTokenCount(message.outputTokens)}  ·  缓存 ${_cacheHitRateLabel(message)}',
+                                style: const TextStyle(fontSize: 10, color: Color(0xFF777777)),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
                     ),
                     InkWell(
                       borderRadius: BorderRadius.circular(12),
                       onTap: () => _rerollReply(message),
                       child: const Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 5, vertical: 4),
+                        padding: EdgeInsets.symmetric(horizontal: 5, vertical: 5),
                         child: Row(mainAxisSize: MainAxisSize.min, children: [
                           Icon(Icons.refresh_rounded, size: 13, color: Color(0xFF888888)),
                           SizedBox(width: 3),
@@ -2211,7 +2276,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                         borderRadius: BorderRadius.circular(12),
                         onTap: () => _showReplyVersions(message),
                         child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
+                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 5),
                           child: Text('版本 ${message.alternateReplies.length + 1}', style: const TextStyle(fontSize: 10, color: Color(0xFF888888))),
                         ),
                       ),
