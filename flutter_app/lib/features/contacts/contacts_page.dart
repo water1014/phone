@@ -416,7 +416,7 @@ class _ContactRow extends StatelessWidget {
     child: SizedBox(height: 61, child: Padding(padding: const EdgeInsets.fromLTRB(18, 0, 13, 0), child: Row(children: [
       _Avatar(path: contact.avatarPath, name: contact.name, size: 41), const SizedBox(width: 11),
       Expanded(child: Text(contact.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, color: _ink))),
-      if (contact.handle.isNotEmpty) Padding(padding: const EdgeInsets.only(right: 8), child: Text('${contact.handle}', style: const TextStyle(fontSize: 11, color: _muted))),
+      if (contact.handle.isNotEmpty) Padding(padding: const EdgeInsets.only(right: 8), child: Text(contact.handle, style: const TextStyle(fontSize: 11, color: _muted))),
       if (active) const Icon(Icons.check_circle_rounded, size: 17, color: _blue) else const Icon(Icons.chevron_right_rounded, size: 20, color: Color(0xFFB8BDC4)),
     ]))),
   );
