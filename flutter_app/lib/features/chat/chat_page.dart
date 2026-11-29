@@ -1186,7 +1186,6 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
             }
           }
         }
-        var reusePreviousFile = false;
         File outputFile;
         if (previousArtifact != null &&
             previousArtifact.attachmentName!.split('.').last.toLowerCase() == requestedExtension &&
@@ -1196,7 +1195,6 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
           // confusing duplicate copies with timestamped names.
           outputName = previousArtifact.attachmentName!;
           outputFile = File(previousArtifact.attachmentPath!);
-          reusePreviousFile = true;
         } else {
           final safeName = '${DateTime.now().microsecondsSinceEpoch}_$outputName';
           outputFile = File('${outputDir.path}/$safeName');
