@@ -5,6 +5,7 @@ import './chat-api-settings.css';
 
 type Provider = ChatApiProvider;
 type Config = ChatApiConfig;
+const KEY='xiaowo.chat.api.config.v1';
 const defaults:Record<Provider,{baseUrl:string;model:string}>={
   deepseek:{baseUrl:'https://api.deepseek.com',model:'deepseek-reasoner'},
   opencode:{baseUrl:'https://opencode.ai/inference/go',model:'deepseek-v4.1-flash'},
