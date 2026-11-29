@@ -176,7 +176,7 @@ class _MemoryPageState extends State<MemoryPage> {
 
   Future<void> _editCategory(String category) => _edit(null, initialCategory: category);
 
-  Future<void> _edit([ChatMemoryRecord? record, {String initialCategory = '重要记忆'}]) async {
+  Future<void> _edit(ChatMemoryRecord? record, {String initialCategory = '重要记忆'}) async {
     final content = TextEditingController(text: record?.content ?? '');
     final categories = _categories.skip(1).toList();
     var category = record?.category ?? initialCategory;
@@ -435,7 +435,7 @@ class _MemoryPageState extends State<MemoryPage> {
         backgroundColor: const Color(0xFF171717),
         foregroundColor: Colors.white,
         elevation: 2,
-        onPressed: () => _edit(),
+        onPressed: () => _edit(null),
         child: const Icon(Icons.add_rounded, size: 25),
       ),
       body: SafeArea(
@@ -455,8 +455,9 @@ class _MemoryPageState extends State<MemoryPage> {
                     builder: (_) => MemoryCurtainPage(
                       records: _records,
                       onOpenMemory: (id) {
-                        final record = _records.where((item) => item.id == id).firstOrNull;
-                        if (record != null) _showDetail(record);
+                        for (final record in _records) {
+                          if (record.id == id) { _showDetail(record); break; }
+                        }
                       },
                       onAddPeople: () => _editCategory('个人信息'),
                     ),
@@ -588,7 +589,7 @@ class _MemoryPageState extends State<MemoryPage> {
                   const SizedBox(height: 14),
                 ],
                 if (visible.isEmpty)
-                  SizedBox(height: 250, child: _EmptyMemory(onAdd: () => _edit(), hasAny: _records.isNotEmpty))
+                  SizedBox(height: 250, child: _EmptyMemory(onAdd: () => _edit(null), hasAny: _records.isNotEmpty))
                 else ...[
                   Row(children: [
                     const Expanded(child: Text('记忆条目', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF6D6D72)))),

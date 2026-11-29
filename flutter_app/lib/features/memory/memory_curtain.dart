@@ -78,8 +78,6 @@ class MemoryCurtain extends StatefulWidget {
 
 class _MemoryCurtainState extends State<MemoryCurtain> with SingleTickerProviderStateMixin {
   late final AnimationController _animation;
-  int? _selectedStrand;
-  int? _selectedDrop;
 
   @override
   void initState() {
