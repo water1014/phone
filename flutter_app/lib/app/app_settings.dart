@@ -21,7 +21,7 @@ abstract final class AppSettingsStore {
     final prefs = await SharedPreferences.getInstance();
     value.value = AppSettings(
       themeMode: prefs.getString('app.themeMode') ?? 'system',
-      fontScale: (prefs.getDouble('app.fontScale') ?? 1.0).clamp(.85, 1.2),
+      fontScale: (prefs.getDouble('app.fontScale') ?? 1.0).clamp(.85, 1.2).toDouble(),
     );
   }
 
