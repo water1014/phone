@@ -138,7 +138,7 @@ abstract final class ContactStore {
     final current = ChatPreferenceStore.value.value;
     await ChatPreferenceStore.update(current.copyWith(
       partnerName: selected.name.isEmpty ? '未命名联系人' : selected.name,
-      partnerAvatarPath: selected.avatarPath.isEmpty ? null : selected.avatarPath,
+      partnerAvatarPath: selected.avatarPath,
     ));
   }
 
