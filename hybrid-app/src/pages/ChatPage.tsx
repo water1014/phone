@@ -13,7 +13,7 @@ import {
 import './chat.css';
 
 type ChatMessage = StoredChatMessage;
-type Props = { onOpenDrawer: () => void; onOpenSettings: () => void; onOpenArchive: () => void; onOpenConversation: (id:string) => void; conversationId:string; onCreateConversation:()=>void };
+type Props = { onOpenDrawer: () => void; onOpenSettings: () => void; onOpenArchive: () => void; conversationId:string; onCreateConversation:()=>void };
 type ChatPrefs = {showAvatar:boolean;showName:boolean;showTime:boolean;compact:boolean;enterSend:boolean;showBubbles:boolean;showReasoning:boolean;replyLayout:number;narratorEnabled?:boolean;worldbookEnabled?:boolean;worldbookJson?:string;additionalSystemPrompt?:string;myName?:string;fontSize:number;bubbleRadius:number;chatSpacing?:number;chatPageColor?:string;chatHeaderColor?:string;chatComposerColor?:string;chatInputColor?:string;chatBorderColor?:string;myBubbleColor?:string;partnerBubbleColor?:string;myTextColor?:string;partnerTextColor?:string;myBubbleOpacity?:number;partnerBubbleOpacity?:number;chatInputRadius?:number;customChatCss?:string;partnerName:string;quickReplies:string[]};
 const DEFAULT_PREFS:ChatPrefs={showAvatar:false,showName:true,showTime:true,compact:true,enterSend:true,showBubbles:true,showReasoning:true,replyLayout:0,narratorEnabled:true,worldbookEnabled:false,worldbookJson:'',additionalSystemPrompt:'',myName:'我',fontSize:14,bubbleRadius:19,chatPageColor:'#FAFAFA',chatHeaderColor:'#FAFAFA',chatComposerColor:'#FAFAFA',chatInputColor:'#FFFFFF',chatBorderColor:'#E7E7E7',myBubbleColor:'#333333',partnerBubbleColor:'#F1F1F1',myTextColor:'#FFFFFF',partnerTextColor:'#222222',myBubbleOpacity:1,partnerBubbleOpacity:1,chatInputRadius:23,partnerName:'宋祁',quickReplies:['在吗','抱抱','晚安']};
 function loadPrefs():ChatPrefs{try{return {...DEFAULT_PREFS,...JSON.parse(localStorage.getItem('xiaowo.chat.preferences.v1')||'{}')};}catch{return DEFAULT_PREFS;}}
@@ -63,7 +63,7 @@ function replySegments(text:string, mode:number):string[] {
   });
 }
 
-export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, onOpenConversation, conversationId, onCreateConversation }: Props) {
+export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversationId, onCreateConversation }: Props) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [archiveLoaded, setArchiveLoaded] = useState(false);
   const [sending,setSending]=useState(false);
