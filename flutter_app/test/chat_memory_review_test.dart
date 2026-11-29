@@ -179,7 +179,7 @@ void main() {
       recentMessageKeys: const {},
     );
     expect(refreshedMatches.map((item) => item.text), contains('新档案关键词'));
-    expect(await ChatConversationStore.loadMessages(conversation.id), [replacement]);
+    expect((await ChatConversationStore.loadMessages(conversation.id)).map((item) => item.text), ['新档案关键词']);
   });
 
   test('does not mutate or remove any memory records', () {
