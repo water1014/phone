@@ -412,15 +412,20 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     );
   }
 
-  Future<void> _saveDraft(String value) async {
+  Future<void> _saveDraft(String value, {String? storageKey}) async {
+    // Capture the destination before awaiting SharedPreferences. If the active
+    // conversation changes while storage is opening, the draft must not jump
+    // into the newly selected conversation.
+    final key = storageKey ?? _draftStorageKey;
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_draftStorageKey, value);
+    await prefs.setString(key, value);
   }
 
   void _scheduleDraftSave(String value) {
     _draftSaveTimer?.cancel();
+    final storageKey = _draftStorageKey;
     _draftSaveTimer = Timer(const Duration(milliseconds: 350), () {
-      unawaited(_saveDraft(value));
+      unawaited(_saveDraft(value, storageKey: storageKey));
     });
   }
 
