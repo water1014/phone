@@ -7,8 +7,8 @@ import './chat.css';
 
 type ChatMessage = { id: string; role: 'assistant' | 'user'; text: string; time: string };
 type Props = { onOpenDrawer: () => void; onOpenSettings: () => void };
-type ChatPrefs = {showAvatar:boolean;showName:boolean;showTime:boolean;compact:boolean;enterSend:boolean;showBubbles:boolean;fontSize:number;bubbleRadius:number;quickReplies:string[]};
-const DEFAULT_PREFS:ChatPrefs={showAvatar:false,showName:true,showTime:true,compact:true,enterSend:true,showBubbles:true,fontSize:14,bubbleRadius:19,quickReplies:['在吗','抱抱','晚安']};
+type ChatPrefs = {showAvatar:boolean;showName:boolean;showTime:boolean;compact:boolean;enterSend:boolean;showBubbles:boolean;fontSize:number;bubbleRadius:number;partnerName:string;quickReplies:string[]};
+const DEFAULT_PREFS:ChatPrefs={showAvatar:false,showName:true,showTime:true,compact:true,enterSend:true,showBubbles:true,fontSize:14,bubbleRadius:19,partnerName:'宋祁',quickReplies:['在吗','抱抱','晚安']};
 function loadPrefs():ChatPrefs{try{return {...DEFAULT_PREFS,...JSON.parse(localStorage.getItem('xiaowo.chat.preferences.v1')||'{}')};}catch{return DEFAULT_PREFS;}}
 const STORAGE_KEY = 'xiaowo.hybrid.chat.messages.v2';
 
