@@ -30,6 +30,21 @@ const DB_VERSION = 1;
 const STORE_NAME = 'messages';
 const RECORD_KEY = 'all';
 const FLUTTER_BACKUP_KEY = 'flutter-all-conversations';
+const WINDOW_INDEX_KEY='xiaowo.chat.windows.v1';
+export type ChatWindowInfo={id:string;title:string;createdAt:string;updatedAt:string;contactId?:string;messageCount?:number;lastMessage?:string};
+export function loadChatWindowIndex():ChatWindowInfo[]{
+  try{const parsed=JSON.parse(localStorage.getItem(WINDOW_INDEX_KEY)||'[]');return Array.isArray(parsed)?parsed.filter(item=>item&&typeof item.id==='string'):[]}catch{return []}
+}
+export function upsertChatWindow(record:Partial<ChatWindowInfo>&{id:string}):void{
+  const records=loadChatWindowIndex();
+  const index=records.findIndex(item=>item.id===record.id);
+  const now=new Date().toISOString();
+  const next={id:record.id,title:record.title||records[index]?.title||'新聊天',createdAt:record.createdAt||records[index]?.createdAt||now,updatedAt:record.updatedAt||now,...records[index],...record};
+  if(index>=0)records[index]=next;else records.unshift(next);
+  records.sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt)));
+  localStorage.setItem(WINDOW_INDEX_KEY,JSON.stringify(records));
+}
+
 const LEGACY_LOCAL_KEY = 'xiaowo.hybrid.chat.messages.v2';
 
 function openDb(): Promise<IDBDatabase> {
