@@ -325,8 +325,8 @@ class _MemoryCurtainState extends State<MemoryCurtain>
               ),
             ),
             const SizedBox(height: 25),
-            Row(
-              children: const [
+            const Row(
+              children: [
                 Text(
                   '水滴收藏',
                   style: TextStyle(color: _ink, fontSize: 16, fontWeight: FontWeight.w500),
@@ -481,8 +481,8 @@ class _WaterCurtainPainter extends CustomPainter {
     canvas.drawRect(
       rect,
       Paint()
-        ..shader = RadialGradient(
-          center: const Alignment(.48, .24),
+        ..shader = const RadialGradient(
+          center: Alignment(.48, .24),
           radius: .9,
           colors: [
             const Color(0x334D8D91),
@@ -493,9 +493,9 @@ class _WaterCurtainPainter extends CustomPainter {
     );
 
     final topGlow = Paint()
-      ..shader = RadialGradient(
+      ..shader = const RadialGradient(
         colors: [
-          const Color(0x5577B9B7),
+          Color(0x5577B9B7),
           const Color(0x1177B9B7),
           const Color(0x0077B9B7),
         ],
@@ -508,7 +508,7 @@ class _WaterCurtainPainter extends CustomPainter {
       topGlow,
     );
     canvas.drawLine(
-      Offset(0, 39),
+      const Offset(0, 39),
       Offset(size.width, 39),
       Paint()
         ..color = const Color(0x557DB4B4)
