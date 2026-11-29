@@ -45,42 +45,60 @@ function openDb(): Promise<IDBDatabase> {
   });
 }
 
-export async function readChatArchive(): Promise<StoredChatMessage[]> {
+export async function readChatArchive(conversationId='hybrid-main'): Promise<StoredChatMessage[]> {
   try {
     const db = await openDb();
-    const value = await new Promise<StoredChatMessage[] | undefined>((resolve, reject) => {
-      const request = db.transaction(STORE_NAME, 'readonly').objectStore(STORE_NAME).get(RECORD_KEY);
-      request.onsuccess = () => resolve(request.result as StoredChatMessage[] | undefined);
-      request.onerror = () => reject(request.error);
+    const store=db.transaction(STORE_NAME,'readonly').objectStore(STORE_NAME);
+    const specific = await new Promise<StoredChatMessage[] | undefined>((resolve,reject)=>{
+      const request=store.get(`conversation:${conversationId}`);
+      request.onsuccess=()=>resolve(request.result as StoredChatMessage[]|undefined);
+      request.onerror=()=>reject(request.error);
+    });
+    if(Array.isArray(specific)){db.close();return specific;}
+    if(conversationId!=='hybrid-main'){
+      const backup=await new Promise<FlutterConversationBackup|null>((resolve,reject)=>{
+        const request=db.transaction(STORE_NAME,'readonly').objectStore(STORE_NAME).get(FLUTTER_BACKUP_KEY);
+        request.onsuccess=()=>resolve(request.result||null);request.onerror=()=>reject(request.error);
+      });
+      db.close();
+      const archived=backup?.messagesByConversation?.[conversationId];
+      return Array.isArray(archived)?archived:[];
+    }
+    const value=await new Promise<StoredChatMessage[]|undefined>((resolve,reject)=>{
+      const request=db.transaction(STORE_NAME,'readonly').objectStore(STORE_NAME).get(RECORD_KEY);
+      request.onsuccess=()=>resolve(request.result as StoredChatMessage[]|undefined);
+      request.onerror=()=>reject(request.error);
     });
     db.close();
-    if (Array.isArray(value)) return value;
-  } catch { /* use the compatibility fallback below */ }
+    if(Array.isArray(value))return value;
+  }catch{/* use the compatibility fallback below */}
   try {
-    const raw = localStorage.getItem(LEGACY_LOCAL_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch { return []; }
+    const key=conversationId==='hybrid-main'?LEGACY_LOCAL_KEY:`${LEGACY_LOCAL_KEY}.${conversationId}`;
+    const raw=localStorage.getItem(key);
+    if(!raw)return [];
+    const parsed=JSON.parse(raw);
+    return Array.isArray(parsed)?parsed:[];
+  }catch{return []}
 }
 
-export async function writeChatArchive(messages: StoredChatMessage[]): Promise<void> {
+export async function writeChatArchive(messages: StoredChatMessage[],conversationId='hybrid-main'): Promise<void> {
   try {
-    const db = await openDb();
-    await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, 'readwrite');
-      tx.objectStore(STORE_NAME).put(messages, RECORD_KEY);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
-      tx.onabort = () => reject(tx.error || new Error('Chat archive write aborted'));
+    const db=await openDb();
+    await new Promise<void>((resolve,reject)=>{
+      const tx=db.transaction(STORE_NAME,'readwrite');
+      const store=tx.objectStore(STORE_NAME);
+      store.put(messages,RECORD_KEY);
+      store.put(messages,`conversation:${conversationId}`);
+      tx.oncomplete=()=>resolve();
+      tx.onerror=()=>reject(tx.error);
+      tx.onabort=()=>reject(tx.error||new Error('Chat archive write aborted'));
     });
     db.close();
-    // Keep a lightweight compatibility marker, not a second full copy.
-    localStorage.setItem('xiaowo.hybrid.chat.archive.v1', 'indexeddb');
-  } catch {
-    // Older WebViews may lack IndexedDB. Retain the full local copy rather
-    // than dropping messages, while the modern Android WebView uses IDB.
-    localStorage.setItem(LEGACY_LOCAL_KEY, JSON.stringify(messages));
+    localStorage.setItem('xiaowo.hybrid.chat.archive.v1','indexeddb');
+  }catch{
+    const key=conversationId==='hybrid-main'?LEGACY_LOCAL_KEY:`${LEGACY_LOCAL_KEY}.${conversationId}`;
+    localStorage.setItem(key,JSON.stringify(messages));
+    if(conversationId==='hybrid-main')localStorage.setItem(LEGACY_LOCAL_KEY,JSON.stringify(messages));
   }
 }
 
