@@ -161,6 +161,14 @@ abstract final class ContactStore {
     final index = contacts.indexWhere((item) => item.id == contact.id);
     if (index < 0) { contacts.add(contact); } else { contacts[index] = contact; }
     await saveAll(contacts);
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.getString(_activeKey) == contact.id) {
+      final current = ChatPreferenceStore.value.value;
+      await ChatPreferenceStore.update(current.copyWith(
+        partnerName: contact.name.isEmpty ? '未命名联系人' : contact.name,
+        partnerAvatarPath: contact.avatarPath,
+      ));
+    }
   }
 
   static Future<void> delete(String id) async {

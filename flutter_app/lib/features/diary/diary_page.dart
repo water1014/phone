@@ -62,7 +62,19 @@ class _DiaryPageState extends State<DiaryPage> {
       title:const Text('删除这条记录？'), content:const Text('删除后无法恢复。'),
       actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('取消')),TextButton(onPressed:()=>Navigator.pop(c,true),child:const Text('删除'))]));
     if (ok != true) return;
-    setState(()=>entries.removeWhere((x)=>x.id==e.id)); await _save();
+    setState(()=>entries.removeWhere((x)=>x.id==e.id));
+    await _save();
+    if (e.image.isNotEmpty) await _deleteUnusedPhoto(e.image);
+  }
+
+  Future<void> _deleteUnusedPhoto(String path) async {
+    if (path.isEmpty || entries.any((entry) => entry.image == path)) return;
+    try {
+      final file = File(path);
+      if (await file.exists()) await file.delete();
+    } catch (error) {
+      debugPrint('Could not clean up diary photo: $error');
+    }
   }
 
   Future<void> _edit([_Entry? entry, String type='long']) async {
@@ -98,9 +110,15 @@ class _DiaryPageState extends State<DiaryPage> {
       final printed=await _printPolaroid(path,caption.text.trim());
       if(printed==true){
         final now=DateTime.now(), day=DateTime(now.year,now.month,now.day);
+        final replacedPhotos = entries.where((e)=>e.type=='polaroid'&&e.owner==who&&e.date.year==day.year&&e.date.month==day.month&&e.date.day==day.day).map((e)=>e.image).where((image)=>image.isNotEmpty).toSet();
         setState(()=>entries.removeWhere((e)=>e.type=='polaroid'&&e.owner==who&&e.date.year==day.year&&e.date.month==day.month&&e.date.day==day.day));
         await _upsert(_Entry(id:now.microsecondsSinceEpoch.toString(),type:'polaroid',owner:who,title:'',body:caption.text.trim(),date:day,time:now,image:path));
+        for (final oldPath in replacedPhotos) { await _deleteUnusedPhoto(oldPath); }
+      } else {
+        await _deleteUnusedPhoto(path);
       }
+    } else {
+      await _deleteUnusedPhoto(path);
     }
     caption.dispose();
   }

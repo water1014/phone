@@ -428,11 +428,53 @@ class _MusicPageState extends State<MusicPage> {
     return '已暂停当前歌曲。';
   }
 
-  static Future<String> resumeForTool() async {
-    if (_backgroundCurrentId <= 0 && _backgroundQueue.isEmpty) return '当前没有可继续播放的歌曲。';
+  static Future<void> _resumePlayback() async {
+    if (_audio.audioSource == null) {
+      final prefs = await SharedPreferences.getInstance();
+      if (_backgroundQueue.isEmpty) {
+        _backgroundQueue = _decodeQueue(prefs.getString(_queueKey));
+      }
+      if (_backgroundCurrentId <= 0) _backgroundCurrentId = prefs.getInt(_currentKey) ?? 0;
+      if (_backgroundQueue.isEmpty) throw Exception('没有可恢复的播放队列，请重新搜索歌曲');
+      var song = _backgroundQueue.where((item) => item.id == _backgroundCurrentId).firstOrNull;
+      song ??= _backgroundQueue.first;
+      final cookie = _backgroundCookie.isNotEmpty
+          ? _backgroundCookie
+          : await _secure.read(key: _cookieKey) ?? '';
+      _backgroundCookie = cookie;
+      final url = await _backgroundApi.songUrl('', song.id, cookie: cookie);
+      await _audio.setAudioSource(AudioSource.uri(
+        Uri.parse(url),
+        tag: MediaItem(
+          id: song.id.toString(),
+          title: song.name,
+          artist: song.artist,
+          artUri: song.cover.isEmpty ? null : Uri.tryParse(song.cover),
+        ),
+      ));
+      _backgroundCurrentId = song.id;
+      final page = _activePage;
+      if (page != null && page.mounted) {
+        page.setState(() {
+          page._queue = List<MusicSong>.from(_backgroundQueue);
+          page._current = song;
+        });
+      }
+      await prefs.setInt(_currentKey, song.id);
+    }
     unawaited(_audio.play().catchError((Object error) {
       unawaited(_recordBackgroundError(error));
     }));
+  }
+
+  static Future<String> resumeForTool() async {
+    if (_backgroundCurrentId <= 0 && _backgroundQueue.isEmpty) {
+      final prefs = await SharedPreferences.getInstance();
+      _backgroundQueue = _decodeQueue(prefs.getString(_queueKey));
+      _backgroundCurrentId = prefs.getInt(_currentKey) ?? 0;
+    }
+    if (_backgroundCurrentId <= 0 && _backgroundQueue.isEmpty) return '当前没有可继续播放的歌曲。';
+    await _resumePlayback();
     return '已继续播放当前歌曲。';
   }
 
@@ -986,7 +1028,15 @@ class _MusicPageState extends State<MusicPage> {
               IconButton(
                 visualDensity: VisualDensity.compact,
                 onPressed: () async {
-                  if (_audio.playing) { await _audio.pause(); } else { await _audio.play(); }
+                  try {
+                    if (_audio.playing) {
+                      await _audio.pause();
+                    } else {
+                      await _resumePlayback();
+                    }
+                  } catch (error) {
+                    if (mounted) _toast(MusicApiClient.prettyError(error));
+                  }
                   if (mounted) setState(() {});
                 },
                 icon: StreamBuilder<PlayerState>(
