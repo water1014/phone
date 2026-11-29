@@ -102,8 +102,8 @@ export function ChatBeautifyPage({ onBack }: Props) {
         <div className="beautify-phone-preview chat-page" style={{"--chat-font-size":`${prefs.fontSize ?? 14}px`,"--chat-bubble-radius":`${prefs.bubbleRadius ?? 19}px`,"--chat-message-gap":`${prefs.chatSpacing ?? 13}px`} as React.CSSProperties}>
           <div className="bp-header chat-header"><span>‹</span><div><b>宋祁</b><small>在这里陪你</small></div><span>···</span></div>
           <div className="bp-messages">
-            <div className="bp-message partner mes" is_user="false"><span>祁</span><p className="mes_block mes_text chat-bubble partner-bubble">今天想和你一起把聊天界面布置得漂亮一点。</p></div>
-            <div className="bp-message mine mes" is_user="true"><p className="mes_block mes_text chat-bubble mine-bubble">好呀，我们慢慢调成喜欢的样子。</p></div>
+            <div className="bp-message partner mes" data-is-user="false"><span>祁</span><p className="mes_block mes_text chat-bubble partner-bubble">今天想和你一起把聊天界面布置得漂亮一点。</p></div>
+            <div className="bp-message mine mes" data-is-user="true"><p className="mes_block mes_text chat-bubble mine-bubble">好呀，我们慢慢调成喜欢的样子。</p></div>
           </div>
           <div className="bp-input chat-composer"><span>＋</span><i className="chat-input-shell">说点什么吧…</i><span>☺</span><b>↑</b></div>
         </div>
