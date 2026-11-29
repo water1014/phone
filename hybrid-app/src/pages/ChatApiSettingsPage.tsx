@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, Eye, EyeOff, KeyRound, LockKeyhole, Save } from 'lucide-react';
+import { ArrowLeft, Eye, EyeOff, LockKeyhole, Save } from 'lucide-react';
 import { readLegacyChatData, readSecureValue, writeSecureValue } from '../native';
 import './chat-api-settings.css';
 
