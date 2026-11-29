@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { scopeChatCss } from './chatCss';
+import { readChatArchive, writeChatArchive, migrateFlutterChatMessages, type StoredChatMessage } from './chatStore';
+import { readLegacyChatData } from '../native';
 import {
   ArrowUp, CalendarDays, FilePlus2, ImagePlus, Menu, MoreHorizontal,
   Search, Settings2, Smile, X, Plus, MessageSquareText
 } from 'lucide-react';
 import './chat.css';
 
-type ChatMessage = { id: string; role: 'assistant' | 'user'; text: string; time: string; reasoning?: string; toolCalls?: {name:string;summary?:string;status?:string}[]; replyLayoutOverride?:number; replyToText?:string };
+type ChatMessage = StoredChatMessage;
 type Props = { onOpenDrawer: () => void; onOpenSettings: () => void };
 type ChatPrefs = {showAvatar:boolean;showName:boolean;showTime:boolean;compact:boolean;enterSend:boolean;showBubbles:boolean;showReasoning:boolean;replyLayout:number;fontSize:number;bubbleRadius:number;chatSpacing?:number;chatPageColor?:string;chatHeaderColor?:string;chatComposerColor?:string;chatInputColor?:string;chatBorderColor?:string;myBubbleColor?:string;partnerBubbleColor?:string;myTextColor?:string;partnerTextColor?:string;myBubbleOpacity?:number;partnerBubbleOpacity?:number;chatInputRadius?:number;customChatCss?:string;partnerName:string;quickReplies:string[]};
 const DEFAULT_PREFS:ChatPrefs={showAvatar:false,showName:true,showTime:true,compact:true,enterSend:true,showBubbles:true,showReasoning:true,replyLayout:0,fontSize:14,bubbleRadius:19,chatPageColor:'#FAFAFA',chatHeaderColor:'#FAFAFA',chatComposerColor:'#FAFAFA',chatInputColor:'#FFFFFF',chatBorderColor:'#E7E7E7',myBubbleColor:'#333333',partnerBubbleColor:'#F1F1F1',myTextColor:'#FFFFFF',partnerTextColor:'#222222',myBubbleOpacity:1,partnerBubbleOpacity:1,chatInputRadius:23,partnerName:'宋祁',quickReplies:['在吗','抱抱','晚安']};
@@ -24,15 +26,9 @@ function replySegments(text:string, mode:number):string[] {
   });
 }
 
-function loadMessages(): ChatMessage[] {
-  try {
-    const value = localStorage.getItem(STORAGE_KEY);
-    return value ? JSON.parse(value) as ChatMessage[] : [];
-  } catch { return []; }
-}
-
 export function ChatPage({ onOpenDrawer, onOpenSettings }: Props) {
-  const [messages, setMessages] = useState<ChatMessage[]>(loadMessages);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [archiveLoaded, setArchiveLoaded] = useState(false);
   const [prefs,setPrefs]=useState<ChatPrefs>(loadPrefs);
   const [draft, setDraft] = useState('');
   const [searching, setSearching] = useState(false);
@@ -48,7 +44,31 @@ export function ChatPage({ onOpenDrawer, onOpenSettings }: Props) {
   const listRef = useRef<HTMLDivElement>(null);
   const touchTimer = useRef<number | null>(null);
 
-  useEffect(() => { localStorage.setItem(STORAGE_KEY, JSON.stringify(messages)); }, [messages]);
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const existing = await readChatArchive();
+      if (existing.length > 0) {
+        if (!cancelled) { setMessages(existing); setArchiveLoaded(true); }
+        return;
+      }
+      const alreadyMigrated = localStorage.getItem('xiaowo.chat.flutter-migrated.v1') === 'true';
+      if (!alreadyMigrated) {
+        const legacy = await readLegacyChatData();
+        if (legacy.available && Object.keys(legacy.preferences || {}).length > 0) {
+          const migrated = migrateFlutterChatMessages(legacy.preferences);
+          if (migrated.length > 0) await writeChatArchive(migrated);
+          localStorage.setItem('xiaowo.chat.flutter-migrated.v1', 'true');
+          if (!cancelled) setMessages(migrated);
+        }
+      }
+      if (!cancelled) setArchiveLoaded(true);
+    })();
+    return () => { cancelled = true; };
+  }, []);
+  useEffect(() => {
+    if (archiveLoaded) void writeChatArchive(messages);
+  }, [messages, archiveLoaded]);
   useEffect(()=>{const update=(event:Event)=>setPrefs((event as CustomEvent<ChatPrefs>).detail||loadPrefs());window.addEventListener('xiaowo:chat-preferences',update);return()=>window.removeEventListener('xiaowo:chat-preferences',update);},[]);
   useEffect(()=>{const css=prefs.customChatCss||'';if(!css.trim())return;const style=document.createElement('style');style.dataset.xiaowoChatTheme='true';style.textContent=scopeChatCss(css);document.head.appendChild(style);return()=>style.remove();},[prefs.customChatCss]);
   useEffect(() => { listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: 'smooth' }); }, [messages.length]);
