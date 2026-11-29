@@ -11,6 +11,7 @@ import { ChatBeautifyPage } from './pages/ChatBeautifyPage';
 import { ChatApiSettingsPage } from './pages/ChatApiSettingsPage';
 import { MemoryPage } from './pages/MemoryPage';
 import { ConversationArchivePage } from './pages/ConversationArchivePage';
+import { upsertChatWindow } from './pages/chatStore';
 
 type Page = 'home' | 'chat' | 'chatArchive' | 'chatSettings' | 'chatBeauty' | 'chatApi' | 'diary' | 'settings' | 'memory' | 'more';
 type Message = { text: string; time: string };
@@ -91,7 +92,7 @@ function App() {
   const dateText=now.toLocaleDateString('zh-CN',{year:'numeric',month:'long',day:'numeric'});
   const weekday=['星期日','星期一','星期二','星期三','星期四','星期五','星期六'][now.getDay()];
   return <div className="app-shell">
-    {page==='memory' ? <MemoryPage onBack={()=>setPage('home')}/> : page==='chatArchive' ? <ConversationArchivePage onBack={()=>setPage('chat')} onOpenConversation={(id)=>{localStorage.setItem('xiaowo.chat.activeConversation.v1',id);setConversationId(id);setPage('chat')}}/> : page==='chatSettings' ? <ChatSettingsPage onBack={()=>setPage('chat')} onOpenBeautify={()=>setPage('chatBeauty')} onOpenContacts={()=>toastMsg('联系人页面正在按 Flutter 原版迁移')} onOpenApi={()=>setPage('chatApi')}/> : page==='chatBeauty' ? <ChatBeautifyPage onBack={()=>setPage('chatSettings')}/> : page==='chatApi' ? <ChatApiSettingsPage onBack={()=>setPage('chatSettings')}/> : page==='chat' ? <ChatPage conversationId={conversationId} onOpenDrawer={()=>setDrawer(true)} onOpenSettings={()=>setPage('chatSettings')} onOpenArchive={()=>setPage('chatArchive')} onCreateConversation={()=>{const id='conversation_'+Date.now();localStorage.setItem('xiaowo.chat.activeConversation.v1',id);setConversationId(id);setPage('chat')}}/> : <main className="page-scroll">
+    {page==='memory' ? <MemoryPage onBack={()=>setPage('home')}/> : page==='chatArchive' ? <ConversationArchivePage onBack={()=>setPage('chat')} onOpenConversation={(id)=>{localStorage.setItem('xiaowo.chat.activeConversation.v1',id);setConversationId(id);setPage('chat')}}/> : page==='chatSettings' ? <ChatSettingsPage onBack={()=>setPage('chat')} onOpenBeautify={()=>setPage('chatBeauty')} onOpenContacts={()=>toastMsg('联系人页面正在按 Flutter 原版迁移')} onOpenApi={()=>setPage('chatApi')}/> : page==='chatBeauty' ? <ChatBeautifyPage onBack={()=>setPage('chatSettings')}/> : page==='chatApi' ? <ChatApiSettingsPage onBack={()=>setPage('chatSettings')}/> : page==='chat' ? <ChatPage conversationId={conversationId} onOpenDrawer={()=>setDrawer(true)} onOpenSettings={()=>setPage('chatSettings')} onOpenArchive={()=>setPage('chatArchive')} onCreateConversation={()=>{const id='conversation_'+Date.now();localStorage.setItem('xiaowo.chat.activeConversation.v1',id);upsertChatWindow({id,title:'新聊天'});setConversationId(id);setPage('chat')}}/> : <main className="page-scroll">
       <div className="page-inner">
         <header className="home-topbar">
           <button className="square-button" aria-label="打开侧栏" onClick={()=>setDrawer(true)}><Menu size={19}/></button>
