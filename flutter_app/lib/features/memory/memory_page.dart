@@ -455,9 +455,12 @@ class _MemoryPageState extends State<MemoryPage> {
                     builder: (_) => MemoryCurtainPage(
                       records: _records,
                       onOpenMemory: (id) {
-                        for (final record in _records) {
-                          if (record.id == id) { _showDetail(record); break; }
-                        }
+                        final selected = _records.where((record) => record.id == id).firstOrNull;
+                        if (selected == null) return;
+                        Navigator.of(context).pop();
+                        WidgetsBinding.instance.addPostFrameCallback((_) {
+                          if (mounted) _showDetail(selected);
+                        });
                       },
                       onAddPeople: () {
                         // Close the visualization route before opening the editor.
