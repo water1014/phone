@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 import './chat.css';
 
-type ChatMessage = { id: string; role: 'assistant' | 'user'; text: string; time: string };
+type ChatMessage = { id: string; role: 'assistant' | 'user'; text: string; time: string; reasoning?: string; toolCalls?: {name:string;summary?:string;status?:string}[] };
 type Props = { onOpenDrawer: () => void; onOpenSettings: () => void };
 type ChatPrefs = {showAvatar:boolean;showName:boolean;showTime:boolean;compact:boolean;enterSend:boolean;showBubbles:boolean;fontSize:number;bubbleRadius:number;chatSpacing?:number;chatPageColor?:string;chatHeaderColor?:string;chatComposerColor?:string;chatInputColor?:string;chatBorderColor?:string;myBubbleColor?:string;partnerBubbleColor?:string;myTextColor?:string;partnerTextColor?:string;myBubbleOpacity?:number;partnerBubbleOpacity?:number;chatInputRadius?:number;customChatCss?:string;partnerName:string;quickReplies:string[]};
 const DEFAULT_PREFS:ChatPrefs={showAvatar:false,showName:true,showTime:true,compact:true,enterSend:true,showBubbles:true,fontSize:14,bubbleRadius:19,chatPageColor:'#FAFAFA',chatHeaderColor:'#FAFAFA',chatComposerColor:'#FAFAFA',chatInputColor:'#FFFFFF',chatBorderColor:'#E7E7E7',myBubbleColor:'#333333',partnerBubbleColor:'#F1F1F1',myTextColor:'#FFFFFF',partnerTextColor:'#222222',myBubbleOpacity:1,partnerBubbleOpacity:1,chatInputRadius:23,partnerName:'宋祁',quickReplies:['在吗','抱抱','晚安']};
@@ -31,6 +31,8 @@ export function ChatPage({ onOpenDrawer, onOpenSettings }: Props) {
   const [showAttach, setShowAttach] = useState(false);
   const [dateFilter, setDateFilter] = useState('');
   const [toast, setToast] = useState('');
+  const [actionMessageId, setActionMessageId] = useState<string | null>(null);
+  const [expandedDetails, setExpandedDetails] = useState<Record<string, boolean>>({});
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
@@ -56,6 +58,30 @@ export function ChatPage({ onOpenDrawer, onOpenSettings }: Props) {
     setDraft('');
     setShowAttach(false);
     notify('消息已保存在本机，AI 对话服务尚未接入。');
+  }
+  async function copyMessage(message: ChatMessage) {
+    try {
+      if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(message.text);
+      else {
+        const area = document.createElement('textarea'); area.value = message.text;
+        area.style.position = 'fixed'; area.style.opacity = '0'; document.body.appendChild(area);
+        area.select(); document.execCommand('copy'); area.remove();
+      }
+      notify('已复制消息');
+    } catch { notify('复制失败，请长按文字选择复制'); }
+    setActionMessageId(null);
+  }
+  function editMessage(message: ChatMessage) {
+    if (message.role !== 'user') return;
+    setDraft(message.text);
+    inputRef.current?.focus();
+    setActionMessageId(null);
+    notify('已放回输入框，修改后可以重新发送');
+  }
+  function deleteMessage(message: ChatMessage) {
+    setMessages(old => old.filter(item => item.id !== message.id));
+    setActionMessageId(null);
+    notify('消息已从本机记录删除');
   }
   function quickReply(value: string) {
     setDraft(value);
@@ -93,13 +119,17 @@ export function ChatPage({ onOpenDrawer, onOpenSettings }: Props) {
           const dayChanged = !previous || new Date(previous.time).toDateString() !== new Date(message.time).toDateString();
           return <div className="chat-message-group" key={message.id}>
             {dayChanged && <div className="chat-time-divider">{new Date(message.time).toLocaleDateString('zh-CN', { month: 'long', day: 'numeric' })}</div>}
-            <div className={'chat-message-row mes ' + (message.role === 'user' ? 'mine' : 'partner')} data-is-user={message.role === 'user' ? 'true' : 'false'}>
+            <div className={'chat-message-row mes ' + (message.role === 'user' ? 'mine' : 'partner')} data-is-user={message.role === 'user' ? 'true' : 'false'} onContextMenu={event => {event.preventDefault();setActionMessageId(message.id);}}>
               {message.role === 'assistant' && prefs.showAvatar && <div className="chat-message-avatar">祁</div>}
-              <div className={'chat-bubble mes_block ' + (message.role === 'user' ? 'mine-bubble' : 'partner-bubble') + (message.role === 'assistant' && !prefs.showBubbles ? ' no-bubble' : '')}>
-                {message.role==='assistant'&&prefs.showName&&<label className="chat-message-name">{prefs.partnerName||'宋祁'}</label>}<p className="mes_text">{message.text}</p>{prefs.showTime&&<time>{formatTime(message.time)}</time>}
+              <div className={'chat-bubble mes_block ' + (message.role === 'user' ? 'mine-bubble' : 'partner-bubble') + (message.role === 'assistant' && !prefs.showBubbles ? ' no-bubble' : '')} onTouchStart={() => {const id=message.id;window.setTimeout(()=>setActionMessageId(current=>current===id?current:id),550);}}>
+                {message.role==='assistant'&&prefs.showName&&<label className="chat-message-name">{prefs.partnerName||'宋祁'}</label>}
+                {message.reasoning?.trim() && <div className="chat-reasoning"><button onClick={()=>setExpandedDetails(old=>({...old,[message.id]:!old[message.id]}))}><span>{expandedDetails[message.id]?'收起思考过程':'查看思考过程'}</span><span>{expandedDetails[message.id]?'−':'+'}</span></button>{expandedDetails[message.id]&&<p>{message.reasoning}</p>}</div>}
+                {message.toolCalls?.length ? <div className="chat-tool-record"><button onClick={()=>setExpandedDetails(old=>({...old,[message.id+':tools']:!old[message.id+':tools']}))}><span>工具调用记录 · {message.toolCalls.length}</span><span>{expandedDetails[message.id+':tools']?'−':'+'}</span></button>{expandedDetails[message.id+':tools']&&message.toolCalls.map((tool,index)=><div className="chat-tool-item" key={index}><b>{tool.name}</b><span>{tool.summary || tool.status || '已记录'}</span></div>)}</div> : null}
+                <p className="mes_text">{message.text}</p>{prefs.showTime&&<time>{formatTime(message.time)}</time>}
               </div>
               {message.role === 'user' && prefs.showAvatar && <div className="chat-message-avatar user-avatar">我</div>}
             </div>
+            {actionMessageId===message.id && <div className={'chat-message-actions '+(message.role==='user'?'mine-actions':'partner-actions')}><button onClick={()=>copyMessage(message)}>复制</button>{message.role==='user'&&<button onClick={()=>editMessage(message)}>编辑</button>}<button onClick={()=>deleteMessage(message)}>删除</button><button onClick={()=>setActionMessageId(null)}>关闭</button></div>}
           </div>;
         })}
       </div>}
@@ -121,7 +151,8 @@ export function ChatPage({ onOpenDrawer, onOpenSettings }: Props) {
       </div>
       <div className="chat-composer-hint">Enter 发送 · Shift + Enter 换行</div>
     </footer>
-    {showMore && <button className="chat-menu-dismiss" aria-label="关闭菜单" onClick={() => setShowMore(false)}/>}
+    {actionMessageId && <button className="chat-action-dismiss" aria-label="关闭消息操作" onClick={()=>setActionMessageId(null)}/>}
+    {showMore && <button className="chat-menu-dismiss" aria-label="关闭菜单" onClick={() => setShowMore(false)}/>
     {showAttach && <button className="chat-attach-dismiss" aria-label="关闭附件菜单" onClick={() => setShowAttach(false)}/>}
     {toast && <div className="chat-toast">{toast}</div>}
   </section>;
