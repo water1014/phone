@@ -35,6 +35,7 @@ export function ChatPage({ onOpenDrawer, onOpenSettings }: Props) {
   const [expandedDetails, setExpandedDetails] = useState<Record<string, boolean>>({});
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const touchTimer = useRef<number | null>(null);
 
   useEffect(() => { localStorage.setItem(STORAGE_KEY, JSON.stringify(messages)); }, [messages]);
   useEffect(()=>{const update=(event:Event)=>setPrefs((event as CustomEvent<ChatPrefs>).detail||loadPrefs());window.addEventListener('xiaowo:chat-preferences',update);return()=>window.removeEventListener('xiaowo:chat-preferences',update);},[]);
@@ -47,6 +48,14 @@ export function ChatPage({ onOpenDrawer, onOpenSettings }: Props) {
     return matchesText && matchesDate;
   }), [messages, query, dateFilter]);
 
+  function startMessagePress(id: string) {
+    if (touchTimer.current !== null) window.clearTimeout(touchTimer.current);
+    touchTimer.current = window.setTimeout(() => { setActionMessageId(id); touchTimer.current = null; }, 550);
+  }
+  function cancelMessagePress() {
+    if (touchTimer.current !== null) window.clearTimeout(touchTimer.current);
+    touchTimer.current = null;
+  }
   function notify(value: string) {
     setToast(value);
     window.setTimeout(() => setToast(''), 2200);
@@ -121,7 +130,7 @@ export function ChatPage({ onOpenDrawer, onOpenSettings }: Props) {
             {dayChanged && <div className="chat-time-divider">{new Date(message.time).toLocaleDateString('zh-CN', { month: 'long', day: 'numeric' })}</div>}
             <div className={'chat-message-row mes ' + (message.role === 'user' ? 'mine' : 'partner')} data-is-user={message.role === 'user' ? 'true' : 'false'} onContextMenu={event => {event.preventDefault();setActionMessageId(message.id);}}>
               {message.role === 'assistant' && prefs.showAvatar && <div className="chat-message-avatar">祁</div>}
-              <div className={'chat-bubble mes_block ' + (message.role === 'user' ? 'mine-bubble' : 'partner-bubble') + (message.role === 'assistant' && !prefs.showBubbles ? ' no-bubble' : '')} onTouchStart={() => {const id=message.id;window.setTimeout(()=>setActionMessageId(current=>current===id?current:id),550);}}>
+              <div className={'chat-bubble mes_block ' + (message.role === 'user' ? 'mine-bubble' : 'partner-bubble') + (message.role === 'assistant' && !prefs.showBubbles ? ' no-bubble' : '')} onTouchStart={() => startMessagePress(message.id)} onTouchEnd={cancelMessagePress} onTouchMove={cancelMessagePress} onTouchCancel={cancelMessagePress}>
                 {message.role==='assistant'&&prefs.showName&&<label className="chat-message-name">{prefs.partnerName||'宋祁'}</label>}
                 {message.reasoning?.trim() && <div className="chat-reasoning"><button onClick={()=>setExpandedDetails(old=>({...old,[message.id]:!old[message.id]}))}><span>{expandedDetails[message.id]?'收起思考过程':'查看思考过程'}</span><span>{expandedDetails[message.id]?'−':'+'}</span></button>{expandedDetails[message.id]&&<p>{message.reasoning}</p>}</div>}
                 {message.toolCalls?.length ? <div className="chat-tool-record"><button onClick={()=>setExpandedDetails(old=>({...old,[message.id+':tools']:!old[message.id+':tools']}))}><span>工具调用记录 · {message.toolCalls.length}</span><span>{expandedDetails[message.id+':tools']?'−':'+'}</span></button>{expandedDetails[message.id+':tools']&&message.toolCalls.map((tool,index)=><div className="chat-tool-item" key={index}><b>{tool.name}</b><span>{tool.summary || tool.status || '已记录'}</span></div>)}</div> : null}
