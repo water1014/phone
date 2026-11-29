@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { scopeChatCss } from './chatCss';
-import { readChatArchive, writeChatArchive, migrateFlutterChatMessages, type StoredChatMessage } from './chatStore';
+import { readChatArchive, writeChatArchive, migrateFlutterChatMessages, writeFlutterConversationBackup, type StoredChatMessage } from './chatStore';
 import { readLegacyChatData } from '../native';
 import { migrateFlutterChatPreferences } from './chatPreferencesMigration';
 import { captureChatMemory, migrateFlutterMemories, searchChatMemories } from './chatMemory';
@@ -115,6 +115,10 @@ export function ChatPage({ onOpenDrawer, onOpenSettings }: Props) {
       const legacy=await readLegacyChatData();
       if(cancelled||!legacy.available)return;
       const prefs=legacy.preferences||{};
+      if(localStorage.getItem('xiaowo.chat.flutter-conversations-migrated.v1')!=='true'){
+        await writeFlutterConversationBackup(prefs);
+        localStorage.setItem('xiaowo.chat.flutter-conversations-migrated.v1','true');
+      }
       migrateFlutterMemories(prefs);
       for(const key of ['xiaowo.contacts.v1','xiaowo.contacts.active.v1','xiaowo.promptManager.items.v1']){
         if(!localStorage.getItem(key)&&prefs[key])localStorage.setItem(key,prefs[key]);
