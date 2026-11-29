@@ -214,10 +214,14 @@ String _cssCompatibilitySummary(String css) {
 String? _cssColor(Map<String, String> declarations, List<String> keys) {
   for (final key in keys) {
     final value = declarations[key];
-    if (value == null || value.toLowerCase().contains('gradient') || value == 'transparent') continue;
+    if (value == null || value.trim().isEmpty) continue;
+    // Flutter cannot execute arbitrary CSS gradients or images, but extracting
+    // the first concrete color keeps the theme visibly applied instead of
+    // silently discarding every background shorthand.
     final match = RegExp(r'#[0-9a-f]{3,8}\b|rgba?\([^)]*\)', caseSensitive: false).firstMatch(value);
     if (match != null) return match.group(0);
-    if (RegExp(r'^(white|black|gray|grey|red|blue|green|transparent)$', caseSensitive: false).hasMatch(value.trim())) return value.trim();
+    final named = RegExp(r'\b(white|black|gray|grey|red|blue|green|transparent)\b', caseSensitive: false).firstMatch(value);
+    if (named != null) return named.group(0);
   }
   return null;
 }
@@ -244,7 +248,7 @@ String? _firstCssVariable(Map<String, String> variables, List<String> names) {
 ChatPreferences _applySupportedCss(ChatPreferences current, String css) {
   final variables = _cssVariables(css);
   final page = _cssDeclarations(css, [
-    'body', '#chat', '#chat-container', '.chat-container', '.chat-page',
+    'html', 'body', '#chat', '#chat-container', '.chat-container', '.chat-page',\n    '.chat-content', '.chat-body', '.chat-background', '.chat-main',
     '.chat-messages', '.messages-container', '.chat-area', '.chat-window',
     '#chat-detail-screen', '.chat-detail-screen',
   ], variables);
@@ -287,21 +291,21 @@ ChatPreferences _applySupportedCss(ChatPreferences current, String css) {
     ], variables),
   };
   final pageColor = _cssColor(page, ['background-color', 'background']) ??
-      _firstCssVariable(variables, ['--chat-bg', '--chat-background', '--chat-bg-color', '--background-color', '--page-bg', '--ay-paper']);
+      _firstCssVariable(variables, ['--chat-bg', '--chat-background', '--chat-bg-color', '--background-color', '--page-bg', '--ay-paper', '--SmartThemeBlurTintColor', '--SmartThemeChatTintColor']);
   final headerColor = _cssColor(header, ['background-color', 'background']) ??
-      _firstCssVariable(variables, ['--chat-header-bg', '--header-bg', '--topbar-bg', '--ay-paper']);
+      _firstCssVariable(variables, ['--chat-header-bg', '--header-bg', '--topbar-bg', '--ay-paper', '--SmartThemeBlurTintColor']);
   final composerColor = _cssColor(composer, ['background-color', 'background']) ??
-      _firstCssVariable(variables, ['--chat-composer-bg', '--composer-bg', '--input-area-bg', '--ay-paper']);
+      _firstCssVariable(variables, ['--chat-composer-bg', '--composer-bg', '--input-area-bg', '--ay-paper', '--SmartThemeBlurTintColor']);
   final inputColor = _cssColor(input, ['background-color', 'background']) ??
       _firstCssVariable(variables, ['--chat-input-bg', '--input-bg', '--textarea-bg', '--ay-field']);
   final mineColor = _cssColor(mine, ['background-color', 'background']) ??
-      _firstCssVariable(variables, ['--user-bubble-bg', '--my-bubble-color', '--user-bubble-color', '--bubble-me-bg', '--ay-me']);
+      _firstCssVariable(variables, ['--user-bubble-bg', '--my-bubble-color', '--user-bubble-color', '--bubble-me-bg', '--ay-me', '--SmartThemeUserMesBlurTintColor']);
   final partnerColor = _cssColor(partner, ['background-color', 'background']) ??
-      _firstCssVariable(variables, ['--assistant-bubble-bg', '--ai-bubble-bg', '--partner-bubble-color', '--bubble-them-bg', '--ay-them']);
+      _firstCssVariable(variables, ['--assistant-bubble-bg', '--ai-bubble-bg', '--partner-bubble-color', '--bubble-them-bg', '--ay-them', '--SmartThemeBotMesBlurTintColor']);
   final mineText = _cssColor(mine, ['color']) ??
-      _firstCssVariable(variables, ['--user-text-color', '--my-text-color', '--bubble-me-color', '--ay-me-text']);
+      _firstCssVariable(variables, ['--user-text-color', '--my-text-color', '--bubble-me-color', '--ay-me-text', '--SmartThemeBodyColor']);
   final partnerText = _cssColor(partner, ['color']) ??
-      _firstCssVariable(variables, ['--assistant-text-color', '--ai-text-color', '--partner-text-color', '--bubble-them-color', '--ay-them-text']);
+      _firstCssVariable(variables, ['--assistant-text-color', '--ai-text-color', '--partner-text-color', '--bubble-them-color', '--ay-them-text', '--SmartThemeEmColor']);
   final messageLayout = _cssDeclarations(css, ['.mes', '.mes_block', '.chat-messages'], variables);
   final mineRadius = _cssNumber(mine, ['border-radius']) ??
       double.tryParse(_firstCssVariable(variables, ['--bubble-radius', '--message-radius', '--bubble-me-radius', '--bubble-them-radius'])?.replaceAll('px', '').trim() ?? '');
