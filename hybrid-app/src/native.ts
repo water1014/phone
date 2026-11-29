@@ -13,6 +13,7 @@ interface XiaowoNativePlugin {
   readLegacyChatData(): Promise<{available:boolean;preferences:Record<string,string>}>;
   readSecureValue(options:{key:string}): Promise<{value:string}>;
   writeSecureValue(options:{key:string;value:string}): Promise<{success:boolean}>;
+  chatRequest(options:{url:string;headers:Record<string,string>;body:string}): Promise<{status:number;contentType:string;body:string}>;
 }
 
 export const XiaowoNative = registerPlugin<XiaowoNativePlugin>('XiaowoNative');
@@ -40,4 +41,9 @@ export async function readSecureValue(key:string): Promise<string> {
 export async function writeSecureValue(key:string,value:string): Promise<boolean> {
   try { return (await XiaowoNative.writeSecureValue({key,value})).success === true; }
   catch { return false; }
+}
+
+export async function nativeChatRequest(url:string,headers:Record<string,string>,body:string) {
+  try { return await XiaowoNative.chatRequest({url,headers,body}); }
+  catch { return null; }
 }
