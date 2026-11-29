@@ -185,7 +185,7 @@ export function ChatPage({ onOpenDrawer, onOpenSettings }: Props) {
       <div className="chat-composer-hint">Enter 发送 · Shift + Enter 换行</div>
     </footer>
     {actionMessageId && <button className="chat-action-dismiss" aria-label="关闭消息操作" onClick={()=>setActionMessageId(null)}/>}
-    {showMore && <button className="chat-menu-dismiss" aria-label="关闭菜单" onClick={() => setShowMore(false)}/>
+    {showMore && <button className="chat-menu-dismiss" aria-label="关闭菜单" onClick={() => setShowMore(false)}/>}
     {showAttach && <button className="chat-attach-dismiss" aria-label="关闭附件菜单" onClick={() => setShowAttach(false)}/>}
     {toast && <div className="chat-toast">{toast}</div>}
   </section>;
