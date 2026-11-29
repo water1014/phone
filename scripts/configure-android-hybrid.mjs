@@ -35,15 +35,20 @@ class XiaowoNativePlugin : Plugin() {
         call.resolve(result)
     }
 
+    private val activeChatRequests = java.util.concurrent.ConcurrentHashMap<String, java.net.HttpURLConnection>()
+
     @PluginMethod
     fun chatRequest(call: PluginCall) {
         val url = call.getString("url") ?: return call.reject("Missing URL")
         val body = call.getString("body") ?: return call.reject("Missing request body")
+        val requestId = call.getString("requestId") ?: java.util.UUID.randomUUID().toString()
         val rawHeaders = call.getObject("headers") ?: JSObject()
         val executor = java.util.concurrent.Executors.newSingleThreadExecutor()
         executor.execute {
+            var connection: java.net.HttpURLConnection? = null
             try {
-                val connection = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+                connection = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+                activeChatRequests[requestId] = connection
                 connection.requestMethod = "POST"
                 connection.connectTimeout = 20000
                 connection.readTimeout = 180000
@@ -57,20 +62,71 @@ class XiaowoNativePlugin : Plugin() {
                 }
                 connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
                 val status = connection.responseCode
-                val stream = if (status >= 400) connection.errorStream else connection.inputStream
-                val responseBody = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
+                val contentType = connection.contentType ?: ""
                 val result = JSObject()
                 result.put("status", status)
-                result.put("contentType", connection.contentType ?: "")
-                result.put("body", responseBody)
-                connection.disconnect()
+                result.put("contentType", contentType)
+                if (status in 200..299) {
+                    val stream = connection.inputStream
+                    if (contentType.contains("application/json")) {
+                        val responseBody = stream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                        val payload = org.json.JSONObject(responseBody)
+                        val message = payload.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")
+                        val content = message?.optString("content", "") ?: ""
+                        val reasoning = message?.optString("reasoning_content", message.optString("reasoning", "")) ?: ""
+                        if (content.isNotEmpty() || reasoning.isNotEmpty()) {
+                            val event = JSObject()
+                            event.put("requestId", requestId)
+                            event.put("text", content)
+                            event.put("reasoning", reasoning)
+                            notifyListeners("chatDelta", event)
+                        }
+                    } else {
+                        stream.bufferedReader(Charsets.UTF_8).use { reader ->
+                            while (true) {
+                                val line = reader.readLine() ?: break
+                                if (!line.startsWith("data:")) continue
+                                val data = line.substring(5).trim()
+                                if (data.isEmpty() || data == "[DONE]") continue
+                                try {
+                                    val payload = org.json.JSONObject(data)
+                                    val delta = payload.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("delta")
+                                        ?: payload.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")
+                                    val rawContent = delta?.opt("content")
+                                    val content = if (rawContent is String) rawContent else ""
+                                    val reasoning = delta?.optString("reasoning_content", delta.optString("reasoning", "")) ?: ""
+                                    if (content.isNotEmpty() || reasoning.isNotEmpty()) {
+                                        val event = JSObject()
+                                        event.put("requestId", requestId)
+                                        event.put("text", content)
+                                        event.put("reasoning", reasoning)
+                                        notifyListeners("chatDelta", event)
+                                    }
+                                } catch (_: Exception) { }
+                            }
+                        }
+                    }
+                } else {
+                    val stream = connection.errorStream
+                    val detail = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
+                    result.put("body", detail)
+                }
                 call.resolve(result)
             } catch (error: Exception) {
                 call.reject("Chat request failed: ${error.message}", error)
             } finally {
+                activeChatRequests.remove(requestId)
+                connection?.disconnect()
                 executor.shutdown()
             }
         }
+    }
+
+    @PluginMethod
+    fun cancelChatRequest(call: PluginCall) {
+        val requestId = call.getString("requestId") ?: return call.reject("Missing request ID")
+        activeChatRequests.remove(requestId)?.disconnect()
+        call.resolve(JSObject().put("success", true))
     }
 
     // Read only the non-secret Flutter SharedPreferences entries needed to
