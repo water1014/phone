@@ -144,6 +144,34 @@ export async function writeFlutterConversationBackup(preferences:Record<string,s
   }catch{/* preserve current active archive even if backup migration cannot run */}
 }
 
+export type OriginalArchiveMatch={conversationId:string;conversationTitle:string;role:'assistant'|'user';time:string;text:string;score:number};
+export async function searchFlutterConversationArchive(query:string,excludedKeys:Set<string>,limit=3):Promise<OriginalArchiveMatch[]>{
+  const terms=query.toLowerCase().split(/[\\s，。！？、；：,.!?;:（）()\\[\\]{}]+/).filter(term=>term.length>1);
+  if(!terms.length)return [];
+  try{
+    const db=await openDb();
+    const backup=await new Promise<any>((resolve,reject)=>{
+      const request=db.transaction(STORE_NAME,'readonly').objectStore(STORE_NAME).get(FLUTTER_BACKUP_KEY);
+      request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);
+    });
+    db.close();
+    if(!backup?.messagesByConversation)return [];
+    const titleById=new Map<string,string>((backup.conversations||[]).map((item:any)=>[String(item.id),String(item.title||'旧聊天')]));
+    const matches:OriginalArchiveMatch[]=[];
+    for(const [conversationId,items] of Object.entries(backup.messagesByConversation as Record<string,StoredChatMessage[]>)){
+      for(const item of items||[]){
+        if(!item.text?.trim())continue;
+        const key=item.time+':'+item.role+':'+item.text;
+        if(excludedKeys.has(key))continue;
+        const normalized=item.text.toLowerCase();
+        const score=terms.reduce((sum,term)=>sum+(normalized.includes(term)?(term.length>3?2:1):0),0)+(normalized.includes(query.toLowerCase())?4:0);
+        if(score>0)matches.push({conversationId,conversationTitle:titleById.get(conversationId)||'旧聊天',role:item.role,time:item.time,text:item.text,score});
+      }
+    }
+    return matches.sort((a,b)=>b.score-a.score||b.time.localeCompare(a.time)).slice(0,limit);
+  }catch{return []}
+}
+
 export function migrateFlutterChatMessages(preferences: Record<string,string>): StoredChatMessage[] {
   const activeId = preferences['chat.activeConversation.v1'] || '';
   const activeRaw = activeId ? preferences[`chat.messages.v2.${activeId}`] : undefined;
