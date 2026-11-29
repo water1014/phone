@@ -198,7 +198,14 @@ class _WorldbookPageState extends State<WorldbookPage> {
                 ]),
               ]),
               const SizedBox(height: 22),
-              if (_query.isEmpty && _category.isEmpty) ...[
+              if (_query.isEmpty && _category.isEmpty && _bookName.isEmpty) ...[
+                ..._scoped.map((e) => e.bookName.trim()).where((name) => name.isNotEmpty).toSet().map((name) =>
+                  _Folder(name: name, count: _scoped.where((e) => e.bookName == name).length,
+                    onTap: () => setState(() { _bookName = name; _category = ''; }),
+                    onLongPress: () => setState(() { _bookName = name; _category = ''; }))),
+                if (_scoped.any((e) => e.bookName.trim().isNotEmpty))
+                  const Padding(padding: EdgeInsets.fromLTRB(2, 15, 0, 8),
+                    child: Text('分类', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _muted))),
                 for (final name in _categories)
                   _Folder(name: name, count: _scoped.where((e) => e.category == name && e.bookName.isEmpty).length,
                     onTap: () => setState(() => _category = name),
