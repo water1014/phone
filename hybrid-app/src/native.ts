@@ -13,7 +13,9 @@ interface XiaowoNativePlugin {
   readLegacyChatData(): Promise<{available:boolean;preferences:Record<string,string>}>;
   readSecureValue(options:{key:string}): Promise<{value:string}>;
   writeSecureValue(options:{key:string;value:string}): Promise<{success:boolean}>;
-  chatRequest(options:{url:string;headers:Record<string,string>;body:string}): Promise<{status:number;contentType:string;body:string}>;
+  chatRequest(options:{url:string;headers:Record<string,string>;body:string;requestId:string}): Promise<{status:number;contentType:string;body?:string}>;
+  cancelChatRequest(options:{requestId:string}): Promise<{success:boolean}>;
+  addListener(eventName:'chatDelta',listener:(event:{requestId:string;text:string;reasoning:string})=>void):Promise<{remove:()=>Promise<void>}>;
 }
 
 export const XiaowoNative = registerPlugin<XiaowoNativePlugin>('XiaowoNative');
@@ -43,7 +45,31 @@ export async function writeSecureValue(key:string,value:string): Promise<boolean
   catch { return false; }
 }
 
-export async function nativeChatRequest(url:string,headers:Record<string,string>,body:string) {
-  try { return await XiaowoNative.chatRequest({url,headers,body}); }
-  catch { return null; }
+export async function nativeChatRequest(
+  url:string,
+  headers:Record<string,string>,
+  body:string,
+  signal:AbortSignal,
+  onDelta:(delta:{text:string;reasoning:string})=>void
+) {
+  const requestId='xw-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
+  let listener:{remove:()=>Promise<void>}|null=null;
+  try {
+    listener=await XiaowoNative.addListener('chatDelta',event=>{
+      if(event.requestId===requestId)onDelta({text:event.text||'',reasoning:event.reasoning||''});
+    });
+    const abort=()=>{void XiaowoNative.cancelChatRequest({requestId}).catch(()=>{});};
+    signal.addEventListener('abort',abort,{once:true});
+    try {
+      const result=await XiaowoNative.chatRequest({url,headers,body,requestId});
+      if(signal.aborted)throw new DOMException('Aborted','AbortError');
+      return result;
+    } finally {
+      signal.removeEventListener('abort',abort);
+    }
+  } catch {
+    return null;
+  } finally {
+    if(listener)await listener.remove().catch(()=>{});
+  }
 }
