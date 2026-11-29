@@ -273,24 +273,6 @@ class _ChatBeautifyPageState extends State<ChatBeautifyPage> {
               ]),
               const SizedBox(height: 13),
 
-              _section('CSS 主题', '导入糯叽机 CSS，支持编辑原文并将常见样式映射到原生聊天界面', [
-                Row(children: [
-                  Expanded(child: OutlinedButton.icon(onPressed: _busy ? null : _importCss, icon: const Icon(Icons.upload_file_rounded, size: 17), label: const Text('导入 CSS'))),
-                  const SizedBox(width: 8),
-                  Expanded(child: OutlinedButton.icon(onPressed: _busy || prefs.customChatCss.isEmpty ? null : _editCss, icon: const Icon(Icons.code_rounded, size: 17), label: const Text('编辑 CSS'))),
-                ]),
-                const SizedBox(height: 7),
-                Row(children: [
-                  Expanded(child: Text(prefs.customChatCss.isEmpty ? '尚未导入 CSS 文件' : '已保存 ${prefs.customChatCss.length} 个字符的 CSS', style: const TextStyle(fontSize: 10, color: _muted))),
-                  if (prefs.customChatCss.isNotEmpty)
-                    TextButton(onPressed: () async {
-                      await _update(prefs.copyWith(customChatCss: ''));
-                      if (mounted) setState(() => _notice = '已清除保存的 CSS 原文。');
-                    }, child: const Text('清除')),
-                ]),
-                const Text('目前会将常见的聊天背景、双方气泡、文字颜色、圆角、字号和间距映射到 Flutter 原生组件。复杂选择器、动画、伪元素、滤镜和外部资源暂不执行，导入后会保留 CSS 原文。', style: TextStyle(fontSize: 10, height: 1.55, color: _muted)),
-              ]),
-              const SizedBox(height: 13),
               _section('糯米机 CSS 主题', '只使用 CSS 文件导入与导出，不再使用 JSON 装扮包', [
                 Row(children: [
                   Expanded(child: OutlinedButton.icon(
@@ -484,7 +466,7 @@ class _ChatBeautifyPageState extends State<ChatBeautifyPage> {
       final css = utf8.decode(bytes, allowMalformed: true);
       if (!css.contains('{') || !css.contains(':')) throw Exception('文件中没有识别到有效 CSS 规则');
       await _update(_applySupportedCss(ChatPreferenceStore.value.value, css));
-      if (mounted) setState(() => _notice = 'CSS 已保存并应用可识别的原生样式。复杂 CSS 已保留原文，但不会执行。');
+      if (mounted) setState(() => _notice = 'CSS 已载入，识别到的颜色与排版已应用到聊天页面。');
     } catch (error) {
       if (mounted) setState(() => _notice = 'CSS 导入失败：$error');
     } finally {
@@ -519,7 +501,7 @@ class _ChatBeautifyPageState extends State<ChatBeautifyPage> {
     if (css == null) return;
     try {
       await _update(_applySupportedCss(ChatPreferenceStore.value.value, css));
-      if (mounted) setState(() => _notice = 'CSS 已保存并应用可识别样式。');
+      if (mounted) setState(() => _notice = 'CSS 已重新应用到聊天页面。');
     } catch (error) {
       if (mounted) setState(() => _notice = 'CSS 应用失败：$error');
     }
