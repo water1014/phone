@@ -1,4 +1,4 @@
-import { readLegacyChatData, readSecureValue, getRuntimeInfo, nativeChatRequest } from '../native';
+import { readLegacyChatData, readSecureValue, readLegacySecureValue, writeSecureValue, getRuntimeInfo, nativeChatRequest } from '../native';
 
 export type ChatApiConfig = {
   provider:string;
@@ -22,7 +22,15 @@ export async function loadChatApiConfig():Promise<ChatApiConfig>{
   const old=legacy.preferences||{};
   const provider=saved.provider||old['chat.api.provider']||'deepseek';
   const fallback=DEFAULTS[provider]||DEFAULTS.deepseek;
-  const [secureKey,secureHeaders]=await Promise.all([readSecureValue('chat.api.key'),readSecureValue('chat.api.headers')]);
+  let [secureKey,secureHeaders]=await Promise.all([readSecureValue('chat.api.key'),readSecureValue('chat.api.headers')]);
+  if(!secureKey){
+    const legacyKey=await readLegacySecureValue('chat.api.key');
+    if(legacyKey){secureKey=legacyKey;await writeSecureValue('chat.api.key',legacyKey);}
+  }
+  if(!secureHeaders){
+    const legacyHeaders=await readLegacySecureValue('chat.api.headers');
+    if(legacyHeaders){secureHeaders=legacyHeaders;await writeSecureValue('chat.api.headers',legacyHeaders);}
+  }
   return {
     provider,
     baseUrl:saved.baseUrl||old['chat.api.url']||fallback.baseUrl,
