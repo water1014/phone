@@ -26,11 +26,9 @@ class SettingsPage extends StatefulWidget {
 class _SettingsPageState extends State<SettingsPage> {
   final _myName = TextEditingController();
   final _partnerName = TextEditingController();
-  final _globalPrompt = TextEditingController();
   DateTime _relationshipDate = DateTime(2026, 10, 28);
   bool _loading = true;
   bool _savingProfile = false;
-  bool _savingPrompt = false;
   bool _loadingStorage = false;
   int _selectedTab = 0;
   String _apiProvider = '尚未读取';
@@ -50,7 +48,6 @@ class _SettingsPageState extends State<SettingsPage> {
   void dispose() {
     _myName.dispose();
     _partnerName.dispose();
-    _globalPrompt.dispose();
     super.dispose();
   }
 
@@ -64,7 +61,6 @@ class _SettingsPageState extends State<SettingsPage> {
     setState(() {
       _myName.text = chat.myName;
       _partnerName.text = chat.partnerName;
-      _globalPrompt.text = chat.additionalSystemPrompt;
       _relationshipDate = date ?? DateTime(2026, 10, 28);
       _apiProvider = switch (api.provider) {
         'opencode' => 'OpenCode Go',
@@ -92,16 +88,6 @@ class _SettingsPageState extends State<SettingsPage> {
     if (!mounted) return;
     setState(() => _savingProfile = false);
     _notice('档案已保存');
-  }
-
-  Future<void> _savePrompt() async {
-    if (_savingPrompt) return;
-    setState(() => _savingPrompt = true);
-    final chat = ChatPreferenceStore.value.value;
-    await ChatPreferenceStore.update(chat.copyWith(additionalSystemPrompt: _globalPrompt.text));
-    if (!mounted) return;
-    setState(() => _savingPrompt = false);
-    _notice('全局提示词已保存');
   }
 
   Future<void> _pickRelationshipDate() async {
@@ -472,26 +458,10 @@ class _SettingsPageState extends State<SettingsPage> {
   );
 
   Widget _promptsTab() => _pageList([
-    _group('全局补充提示词', '对所有聊天生效的额外规则。角色专属人设请在角色设定页编辑。', [
-      TextField(
-        controller: _globalPrompt,
-        minLines: 7,
-        maxLines: 14,
-        textAlignVertical: TextAlignVertical.top,
-        decoration: InputDecoration(
-          hintText: '例如：回复时优先保持自然对话，不要擅自替我做决定……',
-          hintStyle: const TextStyle(fontSize: 11, color: Color(0xFFB5B8BE)),
-          filled: true,
-          fillColor: _soft,
-          contentPadding: const EdgeInsets.all(12),
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(11), borderSide: BorderSide.none),
-        ),
-        style: const TextStyle(fontSize: 12, height: 1.55, color: _ink),
-      ),
-      const SizedBox(height: 11),
-      _primaryButton(_savingPrompt ? '保存中…' : '保存全局提示词', _savingPrompt ? null : _savePrompt),
+    _group('提示词管理', '集中管理内置规则和你自己添加的提示词。它们按顺序注入聊天请求，可单独编辑、启用、禁用或删除。', [
+      _rowAction(Icons.tune_rounded, '打开提示词管理', '管理内置提示词、添加自定义规则与调整注入顺序', () => context.push('/prompt-manager')),
     ]),
-    _group('世界观资料', '世界书用于补充角色之外的世界背景与规则。', [
+    _group('世界观资料', '世界书用于补充角色之外的世界背景和规则，与提示词管理完全独立。', [
       _rowAction(Icons.menu_book_outlined, '世界书', '世界观、地点、人物关系与关键词触发', () => context.push('/worldbook')),
     ]),
   ]);

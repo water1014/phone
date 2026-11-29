@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../features/home/home_page.dart';
 import '../features/settings/settings_page.dart';
+import '../features/chat/prompt_manager_page.dart';
 import 'app_settings.dart';
 import '../features/chat/chat_page.dart';
 import '../features/chat/sticker_page.dart';
@@ -28,6 +29,7 @@ class XiaowoApp extends StatelessWidget {
     routes: [
       GoRoute(path: '/', builder: (context, state) => const HomePage()),
       GoRoute(path: '/settings', builder: (context, state) => const SettingsPage()),
+      GoRoute(path: '/prompt-manager', builder: (context, state) => const PromptManagerPage()),
       GoRoute(path: '/music', builder: (context, state) => const MusicPage()),
       GoRoute(path: '/diary', builder: (context, state) => const DiaryPage()),
       GoRoute(path: '/workspace', builder: (context, state) => const WorkspacePage()),
