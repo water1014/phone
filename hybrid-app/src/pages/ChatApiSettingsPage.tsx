@@ -3,9 +3,8 @@ import { ArrowLeft, Eye, EyeOff, LockKeyhole, Save } from 'lucide-react';
 import { loadChatApiConfig, type ChatApiConfig, type ChatApiProvider } from './chatApi';
 import './chat-api-settings.css';
 
-type Provider = 'deepseek' | 'opencode' | 'openai';
-type Config = {provider:Provider;baseUrl:string;model:string;apiKey:string;customHeaders:string};
-const KEY='xiaowo.chat.api.config.v1';
+type Provider = ChatApiProvider;
+type Config = ChatApiConfig;
 const defaults:Record<Provider,{baseUrl:string;model:string}>={
   deepseek:{baseUrl:'https://api.deepseek.com',model:'deepseek-reasoner'},
   opencode:{baseUrl:'https://opencode.ai/inference/go',model:'deepseek-v4.1-flash'},
