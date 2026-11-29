@@ -414,9 +414,19 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     final requestedId = widget.initialConversationId;
     if (requestedId != null && requestedId.isNotEmpty) {
       final conversations = await ChatConversationStore.loadConversations();
-      if (conversations.any((item) => item.id == requestedId)) {
-        await ChatConversationStore.switchTo(requestedId);
+      ChatConversationRecord? requested;
+      for (final item in conversations) {
+        if (item.id == requestedId) requested = item;
       }
+      if (requested != null) {
+        await ChatConversationStore.switchTo(requestedId);
+        if (requested.contactId.isNotEmpty) {
+          try { await ContactStore.setActive(requested.contactId); } catch (_) {}
+        }
+      }
+    } else {
+      final contactId = await ContactStore.activeId();
+      if (contactId.isNotEmpty) await ChatConversationStore.ensureForContact(contactId);
     }
     final active = await ChatConversationStore.ensureActive();
     final saved = await ChatConversationStore.loadMessages(active.id);
@@ -1318,7 +1328,8 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       return;
     }
     await _persistChat();
-    final created = await ChatConversationStore.create();
+    final contactId = await ContactStore.activeId();
+    final created = await ChatConversationStore.create(contactId: contactId);
     if (!mounted) return;
     setState(() {
       _activeConversationId = created.id;
@@ -1345,6 +1356,9 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     }
     final selectedConversation = selected;
     if (selectedConversation == null) return;
+    if (selectedConversation.contactId.isNotEmpty) {
+      try { await ContactStore.setActive(selectedConversation.contactId); } catch (_) {}
+    }
     final saved = await ChatConversationStore.loadMessages(id);
     if (!mounted) return;
     setState(() {
