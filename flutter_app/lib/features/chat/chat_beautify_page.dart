@@ -45,7 +45,6 @@ Map<String, String> _cssVariables(String css) {
   final clean = css.replaceAll(RegExp(r'/\*[\s\S]*?\*/'), '');
   final result = <String, String>{};
   for (final block in RegExp(r'([^{}]+)\{([^{}]*)\}').allMatches(clean)) {
-    final selector = (block.group(1) ?? '').toLowerCase();
     // Chat themes often scope their custom properties to the chat screen
     // instead of :root. Collect declarations from all blocks so scoped
     // variables such as --ay-paper and --bubble-me-bg are available too.
