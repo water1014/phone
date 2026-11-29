@@ -170,11 +170,9 @@ class _SettingsPageState extends State<SettingsPage> {
       centerTitle: true,
       title: Text(_selectedTab < 0 ? '设置' : _detailTitle(_selectedTab), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: _ink)),
       automaticallyImplyLeading: false,
-      leading: _selectedTab < 0 ? null : IconButton(
-        icon: const Icon(Icons.chevron_left_rounded, color: _ink, size: 27),
-        onPressed: () => setState(() => _selectedTab = -1),
-        tooltip: '返回设置',
-      ),
+      leading: _selectedTab < 0
+          ? Builder(builder: (context) => IconButton(icon: const Icon(Icons.menu_rounded, color: _ink), onPressed: () => Scaffold.of(context).openDrawer(), tooltip: '打开菜单'))
+          : IconButton(icon: const Icon(Icons.chevron_left_rounded, color: _ink, size: 27), onPressed: () => setState(() => _selectedTab = -1), tooltip: '返回设置'),
     ),
     body: _loading
         ? const Center(child: CircularProgressIndicator(strokeWidth: 2))
@@ -194,39 +192,23 @@ class _SettingsPageState extends State<SettingsPage> {
 
   Widget _settingsHome() => ListView(
     key: const PageStorageKey<String>('settings-home'),
-    padding: const EdgeInsets.fromLTRB(16, 10, 16, 32),
+    padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
     children: [
       _profileHeader(),
-      const Padding(
-        padding: EdgeInsets.fromLTRB(5, 5, 5, 9),
-        child: Text('偏好设置', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: _muted)),
-      ),
       _homeGroup([
         _homeRow(Icons.palette_outlined, '外观', onTap: () => setState(() => _selectedTab = 0)),
-        _homeRow(Icons.person_outline_rounded, '个人档案', onTap: () => setState(() => _selectedTab = 1)),
-      ]),
-      const Padding(
-        padding: EdgeInsets.fromLTRB(5, 15, 5, 9),
-        child: Text('AI 与聊天', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: _muted)),
-      ),
-      _homeGroup([
-        _homeRow(Icons.hub_outlined, 'AI 连接', onTap: () => setState(() => _selectedTab = 2)),
+        _homeRow(Icons.person_outline_rounded, '我的资料', onTap: () => setState(() => _selectedTab = 1)),
+        _homeRow(Icons.hub_outlined, '模型与 API', onTap: () => setState(() => _selectedTab = 2)),
         _homeRow(Icons.tune_rounded, '提示词管理', onTap: () => context.push('/prompt-manager')),
         _homeRow(Icons.menu_book_outlined, '世界书', onTap: () => context.push('/worldbook')),
         _homeRow(Icons.extension_outlined, 'MCP 工具', onTap: () => context.push('/mcp')),
-      ]),
-      const Padding(
-        padding: EdgeInsets.fromLTRB(5, 15, 5, 9),
-        child: Text('数据与内容', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: _muted)),
-      ),
-      _homeGroup([
         _homeRow(Icons.auto_awesome_outlined, '记忆管理', onTap: () => context.push('/memory')),
         _homeRow(Icons.folder_open_outlined, '文件仓库', onTap: () => context.push('/workspace')),
         _homeRow(Icons.storage_outlined, '数据与备份', onTap: () => setState(() => _selectedTab = 4)),
       ]),
       const Padding(
-        padding: EdgeInsets.only(top: 18),
-        child: Center(child: Text('XIAOWO  ·  SETTINGS', style: TextStyle(fontSize: 9, letterSpacing: 1.4, color: Color(0xFFB2B5BB)))),
+        padding: EdgeInsets.only(top: 22),
+        child: Center(child: Text('XIAOWO', style: TextStyle(fontSize: 10, letterSpacing: 2, color: Color(0xFFB2B5BB)))),
       ),
     ],
   );
@@ -253,14 +235,14 @@ class _SettingsPageState extends State<SettingsPage> {
     onTap: onTap,
     borderRadius: BorderRadius.circular(12),
     child: SizedBox(
-      height: 54,
+      height: 58,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14),
+        padding: const EdgeInsets.symmetric(horizontal: 15),
         child: Row(children: [
-          SizedBox(width: 24, child: Icon(icon, size: 19, color: const Color(0xFF62666D))),
+          Container(width: 30, height: 30, alignment: Alignment.center, decoration: BoxDecoration(color: const Color(0xFFF0F1F3), borderRadius: BorderRadius.circular(8)), child: Icon(icon, size: 18, color: const Color(0xFF62666D))),
           const SizedBox(width: 10),
-          Expanded(child: Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: _ink))),
-          const Icon(Icons.chevron_right_rounded, size: 19, color: Color(0xFFB7BAC0)),
+          Expanded(child: Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: _ink))),
+          const Icon(Icons.chevron_right_rounded, size: 20, color: Color(0xFF8E9299)),
         ]),
       ),
     ),
@@ -270,86 +252,40 @@ class _SettingsPageState extends State<SettingsPage> {
     color: Colors.transparent,
     child: InkWell(
       onTap: () => setState(() => _selectedTab = 1),
-      borderRadius: BorderRadius.circular(15),
+      borderRadius: BorderRadius.circular(22),
       child: Container(
-        margin: const EdgeInsets.only(bottom: 19),
-        padding: const EdgeInsets.all(16),
+        margin: const EdgeInsets.fromLTRB(0, 0, 0, 22),
+        padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 18),
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(15),
-          border: Border.all(color: _line),
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(color: _line.withValues(alpha: .65)),
         ),
         child: Row(children: [
           Container(
-            width: 48, height: 48,
-            decoration: BoxDecoration(color: _soft, borderRadius: BorderRadius.circular(15)),
-            child: const Icon(Icons.tune_rounded, size: 23, color: _ink),
+            width: 58,
+            height: 58,
+            alignment: Alignment.center,
+            decoration: const BoxDecoration(color: Color(0xFFE7E8EB), shape: BoxShape.circle),
+            child: Text(
+              (_myName.text.trim().isEmpty ? '我' : _myName.text.trim().substring(0, 1)),
+              style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w600, color: Color(0xFF565B63)),
+            ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 14),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('${_myName.text.isEmpty ? '我' : _myName.text}  ·  ${_partnerName.text.isEmpty ? '宋祁' : _partnerName.text}',
+            Text(_myName.text.trim().isEmpty ? '我的资料' : _myName.text.trim(),
               maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: _ink)),
-            const SizedBox(height: 4),
-            const Text('小窝偏好、关系档案与应用管理', style: TextStyle(fontSize: 10, color: _muted)),
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: _ink)),
+            const SizedBox(height: 5),
+            Text('与${_partnerName.text.trim().isEmpty ? '宋祁' : _partnerName.text.trim()}的关系档案',
+              style: const TextStyle(fontSize: 12, color: _muted)),
           ])),
-          const Icon(Icons.chevron_right_rounded, color: Color(0xFFB7BAC0), size: 19),
+          const Icon(Icons.chevron_right_rounded, color: Color(0xFF8E9299), size: 22),
         ]),
       ),
     ),
   );
-
-  Widget _sectionTabs() => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-    child: Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: _line),
-      ),
-      child: SingleChildScrollView(
-        key: const PageStorageKey<String>('settings-section-tabs'),
-        scrollDirection: Axis.horizontal,
-        child: Row(children: [
-          _tabItem('外观', 0, Icons.palette_outlined),
-          _tabItem('档案', 1, Icons.person_outline_rounded),
-          _tabItem('AI连接', 2, Icons.hub_outlined),
-          _tabItem('提示词', 3, Icons.edit_note_rounded),
-          _tabItem('数据', 4, Icons.storage_outlined),
-        ]),
-      ),
-    ),
-  );
-
-  Widget _tabItem(String label, int index, IconData icon) {
-    final selected = _selectedTab == index;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 2),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(10),
-        onTap: () => setState(() => _selectedTab = index),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
-          width: 66,
-          padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 5),
-          decoration: BoxDecoration(
-            color: selected ? _ink : Colors.transparent,
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Icon(icon, size: 16, color: selected ? Colors.white : _muted),
-            const SizedBox(height: 4),
-            Text(label, maxLines: 1, style: TextStyle(
-              fontSize: 10,
-              fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-              color: selected ? Colors.white : _muted,
-            )),
-          ]),
-        ),
-      ),
-    );
-  }
 
   Widget _selectedTabContent() => switch (_selectedTab) {
     0 => _appearanceTab(),
