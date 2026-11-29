@@ -2,8 +2,9 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   Album, ArrowLeft, Bell, CalendarDays, ChevronRight, CircleUserRound,
   Clock3, FileText, Heart, Home, Image, Menu, MessageCircle, Music2,
-  Plus, Search, Send, Settings2, Sparkles, X
+  Plus, Send, Settings2, Sparkles, X
 } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { getRuntimeInfo } from './native';
 
 type Page = 'home' | 'chat' | 'memory' | 'diary' | 'more';
@@ -15,6 +16,15 @@ const navItems: { id: Page; label: string; icon: typeof Home }[] = [
   { id: 'memory', label: '记忆', icon: Heart },
   { id: 'diary', label: '日记', icon: FileText },
   { id: 'more', label: '更多', icon: Menu }
+];
+
+const moreItems: { icon: LucideIcon; title: string; desc: string }[] = [
+  { icon: Music2, title: '音乐', desc: '一起听喜欢的歌' },
+  { icon: Image, title: '相册', desc: '收藏照片与瞬间' },
+  { icon: CalendarDays, title: '日程', desc: '日历与安排' },
+  { icon: Album, title: '世界书', desc: '设定与故事资料' },
+  { icon: Settings2, title: '设置', desc: '外观、数据与连接' },
+  { icon: CircleUserRound, title: '联系人', desc: '角色与个人资料' }
 ];
 
 const initialMessages: Message[] = [
@@ -122,9 +132,7 @@ function App() {
 
       {page === 'diary' && <section className="placeholder-page"><div className="feature-symbol diary-symbol"><FileText size={27}/></div><p className="eyebrow">A PAGE FOR TODAY</p><h1>把日子，<br/>写成喜欢的样子。</h1><p>长日记、拍立得、留言板和句子收藏，会在这里慢慢长出来。</p><button className="primary-button" onClick={() => notify('日记编辑器即将加入')}>写一篇日记 <Plus size={17}/></button></section>}
 
-      {page === 'more' && <section className="more-page"><p className="eyebrow">YOUR SPACE</p><h1>更多空间</h1>{[
-        [Music2, '音乐', '一起听喜欢的歌'], [Image, '相册', '收藏照片与瞬间'], [CalendarDays, '日程', '日历与安排'], [Album, '世界书', '设定与故事资料'], [Settings2, '设置', '外观、数据与连接'], [CircleUserRound, '联系人', '角色与个人资料']
-      ].map(([Icon, title, desc]) => <button className="more-item" key={title as string} onClick={() => notify(`${title as string}模块将在后续阶段开发`)}><span className="more-icon"><Icon size={19}/></span><span><b>{title as string}</b><small>{desc as string}</small></span><ChevronRight size={17}/></button>)}</section>}
+      {page === 'more' && <section className="more-page"><p className="eyebrow">YOUR SPACE</p><h1>更多空间</h1>{moreItems.map(({ icon: Icon, title, desc }) => <button className="more-item" key={title} onClick={() => notify(`${title}模块将在后续阶段开发`)}><span className="more-icon"><Icon size={19}/></span><span><b>{title}</b><small>{desc}</small></span><ChevronRight size={17}/></button>)}</section>}
     </main>
     <nav className="bottom-nav">
       {navItems.map(item => <button key={item.id} className={page === item.id ? 'active' : ''} onClick={() => setPage(item.id)}><item.icon size={20}/><span>{item.label}</span></button>)}
