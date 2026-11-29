@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import type { ReactNode } from 'react';
 import {
   ArrowLeft, Palette, MessageCircle, UserRound, Type, Clock3, AlignLeft,
   Brain, BookOpen, Mic2, Keyboard, SlidersHorizontal, ChevronRight,
@@ -111,7 +112,7 @@ export function ChatSettingsPage({onBack,onOpenBeautify,onOpenContacts}:Props){
     {editing&&<div className="csp-modal-scrim" onClick={()=>setEditing(null)}><div className="csp-modal" onClick={e=>e.stopPropagation()}><h2>{editing==='partnerName'?'修改对方昵称':editing==='myName'?'修改我的昵称':editing==='quickReplies'?'编辑常用语':'附加系统提示'}</h2><textarea autoFocus rows={editing==='additionalSystemPrompt'?7:editing==='quickReplies'?5:1} value={draft} maxLength={editing==='additionalSystemPrompt'?3000:editing==='quickReplies'?300:16} placeholder={editing==='quickReplies'?'每行一条常用语':editing==='additionalSystemPrompt'?'写下希望角色长期遵守的补充规则……':'输入显示昵称'} onChange={e=>setDraft(e.target.value)}/><small>{editing==='quickReplies'?'每行一条，最多 8 条':editing==='additionalSystemPrompt'?'最多 3000 字':''}</small><div className="csp-modal-actions"><button onClick={()=>setEditing(null)}>取消</button><button onClick={saveEdit}>保存</button></div></div></div>}
   </section>;
 }
-function Toggle({icon,title,detail,value,onChange}:{icon:React.ReactNode;title:string;detail:string;value:boolean;onChange:(v:boolean)=>void}){
+function Toggle({icon,title,detail,value,onChange}:{icon:ReactNode;title:string;detail:string;value:boolean;onChange:(v:boolean)=>void}){
  return <div className="csp-toggle"><div className="csp-icon">{icon}</div><span><b>{title}</b><small>{detail}</small></span><button className={'csp-switch '+(value?'on':'')} role="switch" aria-checked={value} onClick={()=>onChange(!value)}><i/></button></div>;
 }
 function Action({icon,title,value,onClick}:{icon:React.ReactNode;title:string;value:string;onClick:()=>void}){
