@@ -209,7 +209,7 @@ class _PromptManagerPageState extends State<PromptManagerPage> {
                               ]),
                             ),
                             trailing: SizedBox(
-                              width: 91,
+                              width: 104,
                               child: Row(mainAxisSize: MainAxisSize.min, children: [
                                 Switch.adaptive(
                                   value: item.enabled,

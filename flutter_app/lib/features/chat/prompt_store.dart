@@ -46,7 +46,7 @@ class ManagedPrompt {
 abstract final class PromptStore {
   static const _storageKey = 'xiaowo.promptManager.items.v1';
 
-  static List<ManagedPrompt> _defaults() => const [
+  static List<ManagedPrompt> _defaults() => [
     ManagedPrompt(
       id: 'builtin_base', title: '基础聊天氛围',
       content: '你在「小窝」这个私人空间里。你就是你自己，不是客服。说话自然、有体温，偶尔走神、偶尔说重一点。',
