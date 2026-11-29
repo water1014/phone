@@ -34,7 +34,7 @@ class MemoryCurtainPage extends StatelessWidget {
       CurtainStrand(zh: '事　实', en: 'FACT', drops: select((r) => r.category == '个人信息')),
       CurtainStrand(zh: '流　水', en: 'FLOW', drops: select((r) => r.category == '共同回忆')),
       CurtainStrand(zh: '沉　淀', en: 'SEDIMENT', drops: select((r) => r.category == '重要记忆' || r.pending)),
-      CurtainStrand(zh: '人', en: 'PEOPLE', awaitingRain: true),
+      const CurtainStrand(zh: '人', en: 'PEOPLE', awaitingRain: true),
     ];
   }
 
@@ -151,7 +151,7 @@ class _MemoryCurtainState extends State<MemoryCurtain> with SingleTickerProvider
         child: Text('轻触一颗水珠，重新打开那段记忆', style: TextStyle(fontSize: 10, color: Color(0xFF8F887A), letterSpacing: .5)),
       ),
     ]);
-  }
+  });
 
   @override
   void dispose() {
