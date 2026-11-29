@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import type { CSSProperties } from 'react';
+import { scopeChatCss } from './chatCss';
 import {
   ArrowUp, CalendarDays, FilePlus2, ImagePlus, Menu, MoreHorizontal,
   Search, Settings2, Smile, X, Plus, MessageSquareText
@@ -7,7 +9,7 @@ import './chat.css';
 
 type ChatMessage = { id: string; role: 'assistant' | 'user'; text: string; time: string };
 type Props = { onOpenDrawer: () => void; onOpenSettings: () => void };
-type ChatPrefs = {showAvatar:boolean;showName:boolean;showTime:boolean;compact:boolean;enterSend:boolean;showBubbles:boolean;fontSize:number;bubbleRadius:number;partnerName:string;quickReplies:string[]};
+type ChatPrefs = {showAvatar:boolean;showName:boolean;showTime:boolean;compact:boolean;enterSend:boolean;showBubbles:boolean;fontSize:number;bubbleRadius:number;chatSpacing?:number;customChatCss?:string;partnerName:string;quickReplies:string[]};
 const DEFAULT_PREFS:ChatPrefs={showAvatar:false,showName:true,showTime:true,compact:true,enterSend:true,showBubbles:true,fontSize:14,bubbleRadius:19,partnerName:'宋祁',quickReplies:['在吗','抱抱','晚安']};
 function loadPrefs():ChatPrefs{try{return {...DEFAULT_PREFS,...JSON.parse(localStorage.getItem('xiaowo.chat.preferences.v1')||'{}')};}catch{return DEFAULT_PREFS;}}
 const STORAGE_KEY = 'xiaowo.hybrid.chat.messages.v2';
@@ -34,6 +36,7 @@ export function ChatPage({ onOpenDrawer, onOpenSettings }: Props) {
 
   useEffect(() => { localStorage.setItem(STORAGE_KEY, JSON.stringify(messages)); }, [messages]);
   useEffect(()=>{const update=(event:Event)=>setPrefs((event as CustomEvent<ChatPrefs>).detail||loadPrefs());window.addEventListener('xiaowo:chat-preferences',update);return()=>window.removeEventListener('xiaowo:chat-preferences',update);},[]);
+  useEffect(()=>{const css=prefs.customChatCss||'';if(!css.trim())return;const style=document.createElement('style');style.dataset.xiaowoChatTheme='true';style.textContent=scopeChatCss(css);document.head.appendChild(style);return()=>style.remove();},[prefs.customChatCss]);
   useEffect(() => { listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: 'smooth' }); }, [messages.length]);
 
   const visible = useMemo(() => messages.filter(message => {
@@ -63,7 +66,7 @@ export function ChatPage({ onOpenDrawer, onOpenSettings }: Props) {
     if (Number.isNaN(date.getTime())) return '';
     return date.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false });
   }
-  return <section className="chat-page">
+  return <section className="chat-page" style={{'--chat-font-size':`${prefs.fontSize}px`,'--chat-bubble-radius':`${prefs.bubbleRadius}px`,'--chat-message-gap':`${prefs.chatSpacing ?? 13}px`} as CSSProperties}>
     <header className="chat-header">
       <button className="chat-header-button" aria-label="打开侧栏" onClick={onOpenDrawer}><Menu size={22}/></button>
       <div className="chat-person"><strong>宋祁</strong><span><i/>在这里陪你</span></div>
@@ -90,10 +93,10 @@ export function ChatPage({ onOpenDrawer, onOpenSettings }: Props) {
           const dayChanged = !previous || new Date(previous.time).toDateString() !== new Date(message.time).toDateString();
           return <div className="chat-message-group" key={message.id}>
             {dayChanged && <div className="chat-time-divider">{new Date(message.time).toLocaleDateString('zh-CN', { month: 'long', day: 'numeric' })}</div>}
-            <div className={'chat-message-row ' + (message.role === 'user' ? 'mine' : 'partner')}>
+            <div className={'chat-message-row mes ' + (message.role === 'user' ? 'mine' : 'partner')} is_user={message.role === 'user' ? 'true' : 'false'}>
               {message.role === 'assistant' && prefs.showAvatar && <div className="chat-message-avatar">祁</div>}
-              <div className={'chat-bubble ' + (message.role === 'user' ? 'mine-bubble' : 'partner-bubble') + (!prefs.showBubbles?' no-bubble':'')} style={{fontSize:prefs.fontSize,borderRadius:prefs.bubbleRadius}}>
-                {message.role==='assistant'&&prefs.showName&&<label className="chat-message-name">{prefs.partnerName||'宋祁'}</label>}<p>{message.text}</p>{prefs.showTime&&<time>{formatTime(message.time)}</time>}
+              <div className={'chat-bubble mes_block ' + (message.role === 'user' ? 'mine-bubble' : 'partner-bubble') + (!prefs.showBubbles?' no-bubble':'')}>
+                {message.role==='assistant'&&prefs.showName&&<label className="chat-message-name">{prefs.partnerName||'宋祁'}</label>}<p className="mes_text">{message.text}</p>{prefs.showTime&&<time>{formatTime(message.time)}</time>}
               </div>
               {message.role === 'user' && prefs.showAvatar && <div className="chat-message-avatar user-avatar">我</div>}
             </div>
