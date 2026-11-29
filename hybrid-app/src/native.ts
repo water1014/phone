@@ -12,6 +12,7 @@ interface XiaowoNativePlugin {
   getRuntimeInfo(): Promise<XiaowoRuntimeInfo>;
   readLegacyChatData(): Promise<{available:boolean;preferences:Record<string,string>}>;
   readSecureValue(options:{key:string}): Promise<{value:string}>;
+  readLegacySecureValue(options:{key:string}): Promise<{value:string}>;
   writeSecureValue(options:{key:string;value:string}): Promise<{success:boolean}>;
   chatRequest(options:{url:string;headers:Record<string,string>;body:string;requestId:string}): Promise<{status:number;contentType:string;body?:string}>;
   cancelChatRequest(options:{requestId:string}): Promise<{success:boolean}>;
@@ -73,4 +74,9 @@ export async function nativeChatRequest(
   } finally {
     if(listener)await listener.remove().catch(()=>{});
   }
+}
+
+export async function readLegacySecureValue(key:string): Promise<string> {
+  try { return (await XiaowoNative.readLegacySecureValue({key})).value || ''; }
+  catch { return ''; }
 }
