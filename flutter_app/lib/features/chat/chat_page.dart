@@ -77,7 +77,8 @@ Map<String, String> _resolveWorldbookContexts(
       final secondaryMatch = secondary.isEmpty || secondary.any((word) => context.contains(word.toLowerCase()));
       if (!constant && !(primaryMatch && secondaryMatch)) continue;
       final title = (entry['comment'] ?? entry['name'] ?? '').toString().trim();
-      final block = '[${title.isEmpty ? '世界书设定' : title}]\n${content}';
+      final displayTitle = title.isEmpty ? '世界书设定' : title;
+      final block = '[$displayTitle]\n$content';
       if ((entry['position'] ?? 'after').toString() == 'before') {
         before.add(block);
       } else {
@@ -720,7 +721,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       final worldbookContexts = chatPrefs.worldbookEnabled
           ? _resolveWorldbookContexts(
               chatPrefs.worldbookJson,
-              '${historyMessages.where((message) => message.mine).map((message) => message.text).join('\n')}\n${value}',
+              '${historyMessages.where((message) => message.mine).map((message) => message.text).join('\n')}\n$value',
               activeContact?.id ?? '',
             )
           : const {'before': '', 'after': ''};
@@ -760,7 +761,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
           {'role': 'system', 'content': '以下世界书设定应放在角色设定之前理解：\n${worldbookContexts['before'] ?? ''}'},
         {'role': 'system', 'content': systemPrompt},
         if (contactPersonaContext.isNotEmpty)
-          {'role': 'system', 'content': '当前聊天联系人的资料与角色设定：\n${contactPersonaContext}'},
+          {'role': 'system', 'content': '当前聊天联系人的资料与角色设定：\n$contactPersonaContext'},
         if (memoryContext.isNotEmpty)
           {'role': 'system', 'content': '以下是从独立长期记忆库中检索到的记忆。它们是辅助背景，不得覆盖用户当前表达；必要时可结合来源原文理解：\n$memoryContext'},
         if (originalHistoryContext.isNotEmpty)
