@@ -4,7 +4,6 @@ import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../app/widgets/app_side_drawer.dart';
 import '../chat/chat_preferences.dart';
@@ -24,7 +23,6 @@ class WorldbookPage extends StatefulWidget {
 
 class _WorldbookPageState extends State<WorldbookPage> {
   List<WorldbookEntry> _entries = [];
-  List<ContactRecord> _contacts = [];
   List<String> _categories = [];
   String _scope = 'global', _category = '', _query = '';
   bool _searching = false, _loading = true;
@@ -45,7 +43,7 @@ class _WorldbookPageState extends State<WorldbookPage> {
     final contacts = await ContactStore.load();
     final categories = await WorldbookStore.loadCategories(_scope);
     if (!mounted) return;
-    setState(() { _entries = entries; _contacts = contacts; _categories = categories; _loading = false; });
+    setState(() { _entries = entries; _categories = categories; _loading = false; });
   }
 
   List<WorldbookEntry> get _scoped => _entries.where((e) => e.scope == _scope).toList();
@@ -251,6 +249,7 @@ class _WorldbookEditorSheetState extends State<WorldbookEditorSheet> {
   late String _scope, _trigger, _position, _category;
   late bool _enabled;
   late Set<String> _selected;
+  late List<String> _editorCategories;
   @override
   void initState() {
     super.initState();
@@ -262,6 +261,7 @@ class _WorldbookEditorSheetState extends State<WorldbookEditorSheet> {
     _scope = e?.scope ?? widget.scope; _trigger = e?.trigger ?? 'always';
     _position = e?.position ?? 'after'; _category = e?.category ?? '';
     _enabled = e?.enabled ?? true; _selected = (e?.contacts ?? const <String>[]).toSet();
+    _editorCategories = List<String>.from(widget.categories);
   }
   @override
   void dispose() { _title.dispose(); _content.dispose(); _keys.dispose(); _secondary.dispose(); super.dispose(); }
@@ -307,12 +307,16 @@ class _WorldbookEditorSheetState extends State<WorldbookEditorSheet> {
             _EditorCard(children: [
               const _EditorLabel('注入范围'),
               SegmentedButton<String>(segments: const [ButtonSegment(value: 'global', label: Text('全局')), ButtonSegment(value: 'contact', label: Text('局部'))],
-                selected: {_scope}, onSelectionChanged: (v) => setState(() { _scope = v.first; _category = ''; }), showSelectedIcon: false),
+                selected: {_scope}, onSelectionChanged: (v) async {
+                  final nextScope = v.first;
+                  final cats = await WorldbookStore.loadCategories(nextScope);
+                  if (mounted) setState(() { _scope = nextScope; _category = ''; _editorCategories = cats; });
+                }, showSelectedIcon: false),
               const Divider(height: 24, color: _line), const _EditorLabel('分类'),
               DropdownButtonFormField<String>(
-                value: widget.categories.contains(_category) ? _category : '',
+                value: _editorCategories.contains(_category) ? _category : '',
                 decoration: const InputDecoration(isDense: true),
-                items: [const DropdownMenuItem(value: '', child: Text('未分类')), ...widget.categories.map((n) => DropdownMenuItem(value: n, child: Text(n)))],
+                items: [const DropdownMenuItem(value: '', child: Text('未分类')), ..._editorCategories.map((n) => DropdownMenuItem(value: n, child: Text(n)))],
                 onChanged: (v) => setState(() => _category = v ?? ''),
               ),
               if (_scope == 'contact') ...[
@@ -361,7 +365,7 @@ class _EditorLabel extends StatelessWidget {
   final String value;
   @override
   Widget build(BuildContext context) => Padding(padding: const EdgeInsets.only(bottom: 8),
-    child: Text(value, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w650, color: _ink)));
+    child: Text(value, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _ink)));
 }
 class _EditorHeading extends StatelessWidget {
   const _EditorHeading(this.value);
@@ -424,7 +428,7 @@ class _ScopeButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Material(color: selected ? _soft : Colors.transparent, borderRadius: BorderRadius.circular(28),
     child: InkWell(onTap: onTap, borderRadius: BorderRadius.circular(28),
-      child: Center(child: Text(label, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w650, color: selected ? _ink : _muted)))));
+      child: Center(child: Text(label, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: selected ? _ink : _muted)))));
 }
 class _ActionSheet extends StatelessWidget {
   const _ActionSheet({required this.children});
