@@ -203,7 +203,9 @@ abstract final class ChatConversationStore {
       summary: summary,
       contactId: contactId,
     );
-    final conversations = await loadConversations();
+    // loadConversations returns an immutable empty const list when no chats exist.
+    // Copy before inserting so creating the very first conversation is safe.
+    final conversations = (await loadConversations()).toList();
     conversations.insert(0, record);
     await _writeIndex(prefs, conversations);
     await prefs.setString(_activeKey, id);
