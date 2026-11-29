@@ -35,32 +35,6 @@ class ContactRecord {
   final String faceReferencePath;
   final DateTime? createdAt;
 
-  ContactRecord copyWith({
-    String? name,
-    String? handle,
-    String? bio,
-    String? prompt,
-    String? greeting,
-    String? avatarPath,
-    String? group,
-    String? kind,
-    String? boundContactId,
-    String? faceReferencePath,
-  }) => ContactRecord(
-    id: id,
-    name: name ?? this.name,
-    handle: handle ?? this.handle,
-    bio: bio ?? this.bio,
-    prompt: prompt ?? this.prompt,
-    greeting: greeting ?? this.greeting,
-    avatarPath: avatarPath ?? this.avatarPath,
-    group: group ?? this.group,
-    kind: kind ?? this.kind,
-    boundContactId: boundContactId ?? this.boundContactId,
-    faceReferencePath: faceReferencePath ?? this.faceReferencePath,
-    createdAt: createdAt,
-  );
-
   Map<String, dynamic> toJson() => {
     'id': id, 'name': name, 'handle': handle, 'bio': bio, 'prompt': prompt,
     'greeting': greeting, 'avatarPath': avatarPath, 'group': group,
