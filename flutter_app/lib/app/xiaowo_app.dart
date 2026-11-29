@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../features/home/home_page.dart';
+import '../features/settings/settings_page.dart';
+import 'app_settings.dart';
 import '../features/chat/chat_page.dart';
 import '../features/chat/sticker_page.dart';
 import '../features/chat/chat_settings_page.dart';
@@ -23,6 +25,7 @@ class XiaowoApp extends StatelessWidget {
   static final _router = GoRouter(
     routes: [
       GoRoute(path: '/', builder: (context, state) => const HomePage()),
+      GoRoute(path: '/settings', builder: (context, state) => const SettingsPage()),
       GoRoute(path: '/music', builder: (context, state) => const MusicPage()),
       GoRoute(path: '/diary', builder: (context, state) => const DiaryPage()),
       GoRoute(path: '/workspace', builder: (context, state) => const WorkspacePage()),
@@ -70,12 +73,29 @@ class XiaowoApp extends StatelessWidget {
   );
 
   @override
-  Widget build(BuildContext context) => MaterialApp.router(
-        title: '小窝',
-        debugShowCheckedModeBanner: false,
-        theme: AppTheme.light,
-        darkTheme: AppTheme.dark,
-        themeMode: ThemeMode.system,
-        routerConfig: _router,
+  Widget build(BuildContext context) => ValueListenableBuilder<AppSettings>(
+        valueListenable: AppSettingsStore.value,
+        builder: (context, settings, _) {
+          final light = AppTheme.light.copyWith(
+            textTheme: AppTheme.light.textTheme.apply(fontSizeFactor: settings.fontScale),
+            primaryTextTheme: AppTheme.light.primaryTextTheme.apply(fontSizeFactor: settings.fontScale),
+          );
+          final dark = AppTheme.dark.copyWith(
+            textTheme: AppTheme.dark.textTheme.apply(fontSizeFactor: settings.fontScale),
+            primaryTextTheme: AppTheme.dark.primaryTextTheme.apply(fontSizeFactor: settings.fontScale),
+          );
+          return MaterialApp.router(
+            title: '小窝',
+            debugShowCheckedModeBanner: false,
+            theme: light,
+            darkTheme: dark,
+            themeMode: settings.themeMode == 'light'
+                ? ThemeMode.light
+                : settings.themeMode == 'dark'
+                    ? ThemeMode.dark
+                    : ThemeMode.system,
+            routerConfig: _router,
+          );
+        },
       );
 }

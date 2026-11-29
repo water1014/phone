@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 import 'app/xiaowo_app.dart';
+import 'app/app_settings.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -20,5 +21,6 @@ Future<void> main() async {
     debugPrintStack(stackTrace: stackTrace);
   }
 
+  await AppSettingsStore.load();
   runApp(const ProviderScope(child: XiaowoApp()));
 }
