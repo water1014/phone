@@ -10,7 +10,6 @@ class AppSideDrawer extends StatelessWidget {
     _DrawerGroup('聊天与关系', [
       _DrawerEntry('聊天', Icons.chat_bubble_outline_rounded, 'chat'),
       _DrawerEntry('联系人', Icons.people_outline_rounded, 'contacts'),
-      _DrawerEntry('角色设定', Icons.person_pin_circle_outlined, 'persona'),
       _DrawerEntry('记忆', Icons.auto_awesome_outlined, 'memory'),
       _DrawerEntry('世界书', Icons.menu_book_outlined, 'worldbook'),
       _DrawerEntry('动态', Icons.dynamic_feed_outlined, 'moments'),
@@ -58,14 +57,10 @@ class AppSideDrawer extends StatelessWidget {
       context.push('/memory');
     } else if (entry.id == 'contacts') {
       context.push('/contacts');
-    } else if (entry.id == 'persona') {
-      context.push('/persona');
     } else if (entry.id == 'settings') {
       context.push('/settings');
     } else if (entry.id == 'worldbook') {
       context.push('/worldbook');
-    } else if (entry.id == 'settings') {
-      context.push('/settings');
     } else if (entry.id == 'home') {
       context.go('/');
     } else {
