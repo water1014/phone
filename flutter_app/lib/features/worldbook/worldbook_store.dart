@@ -9,10 +9,10 @@ class WorldbookEntry {
     required this.id, required this.title, required this.content,
     this.keys = '', this.secondaryKeys = '', this.scope = 'global',
     this.trigger = 'always', this.position = 'after', this.enabled = true,
-    this.contacts = const [], this.category = '', this.raw = const {},
+    this.contacts = const [], this.category = '', this.bookName = '', this.raw = const {},
   });
 
-  final String id, title, content, keys, secondaryKeys, scope, trigger, position, category;
+  final String id, title, content, keys, secondaryKeys, scope, trigger, position, category, bookName;
   final bool enabled;
   final List<String> contacts;
   final Map<String, dynamic> raw;
@@ -20,13 +20,13 @@ class WorldbookEntry {
   WorldbookEntry copyWith({
     String? title, String? content, String? keys, String? secondaryKeys,
     String? scope, String? trigger, String? position, bool? enabled,
-    List<String>? contacts, String? category,
+    List<String>? contacts, String? category, String? bookName,
   }) => WorldbookEntry(
     id: id, title: title ?? this.title, content: content ?? this.content,
     keys: keys ?? this.keys, secondaryKeys: secondaryKeys ?? this.secondaryKeys,
     scope: scope ?? this.scope, trigger: trigger ?? this.trigger,
     position: position ?? this.position, enabled: enabled ?? this.enabled,
-    contacts: contacts ?? this.contacts, category: category ?? this.category, raw: raw,
+    contacts: contacts ?? this.contacts, category: category ?? this.category, bookName: bookName ?? this.bookName, raw: raw,
   );
 
   Map<String, dynamic> toJson() {
@@ -36,7 +36,7 @@ class WorldbookEntry {
       'key': _splitKeys(keys), 'keysecondary': _splitKeys(secondaryKeys),
       'constant': trigger == 'always', 'enabled': enabled, 'disable': !enabled,
       'scope': scope, 'contacts': contacts, 'position': position,
-      'cat': category, 'trigger': trigger,
+      'cat': category, 'trigger': trigger, 'bookName': bookName,
     });
     return map;
   }
@@ -59,6 +59,7 @@ class WorldbookEntry {
       enabled: json['enabled'] != false && json['disable'] != true,
       contacts: rawContacts is List ? rawContacts.map((item) => item.toString()).toList() : const [],
       category: (json['cat'] ?? json['category'] ?? '').toString(),
+      bookName: (json['bookName'] ?? json['book_name'] ?? json['worldbook_name'] ?? '').toString(),
       raw: Map<String, dynamic>.from(json),
     );
   }
@@ -76,6 +77,34 @@ abstract final class WorldbookStore {
   static const _categoriesKey = 'chat.worldbookCategories.v1';
   static const _defaultCategories = <String>['世界观', '人物关系', '地点设定', '故事规则'];
 
+  static dynamic _entriesFrom(dynamic container) {
+    if (container is Map) {
+      if (container['entries'] != null) return container['entries'];
+      if (container['character_book'] is Map) {
+        return (container['character_book'] as Map)['entries'];
+      }
+    }
+    return container;
+  }
+
+  static String _bookNameFrom(dynamic decoded) {
+    if (decoded is! Map) return '';
+    final nested = decoded['worldbook'];
+    final candidates = [
+      decoded['book_name'], decoded['worldbook_name'], decoded['name'], decoded['title'],
+      if (nested is Map) nested['book_name'],
+      if (nested is Map) nested['name'],
+      if (nested is Map) nested['title'],
+      if (decoded['data'] is Map) (decoded['data'] as Map)['name'],
+      if (decoded['character_book'] is Map) (decoded['character_book'] as Map)['name'],
+    ];
+    for (final value in candidates) {
+      final name = (value ?? '').toString().trim();
+      if (name.isNotEmpty) return name;
+    }
+    return '';
+  }
+
   static List<WorldbookEntry> _extractEntries(String raw) {
     if (raw.trim().isEmpty) return [];
     final decoded = jsonDecode(raw);
@@ -83,7 +112,13 @@ abstract final class WorldbookStore {
     if (decoded is List) {
       entries = decoded;
     } else if (decoded is Map) {
-      entries = decoded['entries'] ?? decoded['worldbook'] ?? decoded['data']?['entries'];
+      entries = decoded['entries'];
+      if (entries == null && decoded['worldbook'] != null) {
+        entries = _entriesFrom(decoded['worldbook']);
+      }
+      if (entries == null && decoded['data'] != null) {
+        entries = _entriesFrom(decoded['data']);
+      }
       if (entries == null && decoded['character_book'] is Map) {
         entries = (decoded['character_book'] as Map)['entries'];
       }
@@ -165,11 +200,15 @@ abstract final class WorldbookStore {
     }
     final imported = _extractEntries(raw);
     if (imported.isEmpty) throw Exception('没有找到可用的世界书条目');
+    final bookName = _bookNameFrom(decoded);
+    final grouped = imported.map((item) => item.bookName.trim().isNotEmpty || bookName.isEmpty
+      ? item : item.copyWith(bookName: bookName)).toList();
     final current = await loadEntries();
     var added = 0;
-    for (final item in imported) {
+    for (final item in grouped) {
       final duplicate = current.any((old) => old.title.trim() == item.title.trim() &&
-        old.content.trim() == item.content.trim() && old.scope == item.scope);
+        old.content.trim() == item.content.trim() && old.scope == item.scope &&
+        old.bookName.trim() == item.bookName.trim());
       if (duplicate) continue;
       current.add(item); added++;
     }
