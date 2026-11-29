@@ -134,7 +134,7 @@ class _WorldbookPageState extends State<WorldbookPage> {
       await _load();
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('世界书导入成功')));
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('导入失败：${e}')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('导入失败：$e')));
     }
   }
 
@@ -146,7 +146,7 @@ class _WorldbookPageState extends State<WorldbookPage> {
         bytes: Uint8List.fromList(utf8.encode(raw)),
       );
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('导出失败：${e}')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('导出失败：$e')));
     }
   }
 
@@ -387,7 +387,7 @@ class _Folder extends StatelessWidget {
             child: const Icon(Icons.folder_open_rounded, size: 27, color: Color(0xFF53677E))),
           const SizedBox(width: 13), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
             Text(name, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: _ink)),
-            const SizedBox(height: 5), Text('${count} 本世界书', style: const TextStyle(fontSize: 11, color: _muted)),
+            const SizedBox(height: 5), Text('$count 本世界书', style: const TextStyle(fontSize: 11, color: _muted)),
           ])),
           const Icon(Icons.chevron_right_rounded, size: 24, color: Color(0xFFA4A8AE)),
         ]),
