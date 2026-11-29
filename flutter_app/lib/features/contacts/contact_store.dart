@@ -52,7 +52,7 @@ class ContactRecord {
     greeting: (json['greeting'] ?? json['greet'] ?? '').toString(),
     avatarPath: (json['avatarPath'] ?? json['avatar'] ?? '').toString(),
     group: (json['group'] ?? '').toString(),
-    kind: (json['kind'] ?? json['type'] ?? 'contact').toString() == 'npc' ? 'npc' : 'contact',
+    kind: const ['npc', 'n'].contains((json['kind'] ?? json['type'] ?? 'contact').toString()) ? 'npc' : 'contact',
     boundContactId: (json['boundContactId'] ?? json['bind'] ?? '').toString(),
     faceReferencePath: (json['faceReferencePath'] ?? json['faceLock'] ?? '').toString(),
     createdAt: DateTime.tryParse((json['createdAt'] ?? '').toString()),
