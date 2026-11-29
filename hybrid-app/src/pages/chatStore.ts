@@ -146,7 +146,7 @@ export async function writeFlutterConversationBackup(preferences:Record<string,s
 
 export type OriginalArchiveMatch={conversationId:string;conversationTitle:string;role:'assistant'|'user';time:string;text:string;score:number};
 export async function searchFlutterConversationArchive(query:string,excludedKeys:Set<string>,limit=3):Promise<OriginalArchiveMatch[]>{
-  const terms=query.toLowerCase().split(/[\\s，。！？、；：,.!?;:（）()\\[\\]{}]+/).filter(term=>term.length>1);
+  const terms=query.toLowerCase().split(/[\s，。！？、；：,.!?;:（）()\[\]{}]+/).filter(term=>term.length>1);
   if(!terms.length)return [];
   try{
     const db=await openDb();
