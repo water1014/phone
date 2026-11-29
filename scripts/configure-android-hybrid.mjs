@@ -47,33 +47,34 @@ class XiaowoNativePlugin : Plugin() {
         executor.execute {
             var connection: java.net.HttpURLConnection? = null
             try {
-                connection = java.net.URL(url).openConnection() as java.net.HttpURLConnection
-                activeChatRequests[requestId] = connection
-                connection.requestMethod = "POST"
-                connection.connectTimeout = 20000
-                connection.readTimeout = 180000
-                connection.doOutput = true
-                connection.setRequestProperty("Content-Type", "application/json")
+                val conn = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+                connection = conn
+                activeChatRequests[requestId] = conn
+                conn.requestMethod = "POST"
+                conn.connectTimeout = 20000
+                conn.readTimeout = 180000
+                conn.doOutput = true
+                conn.setRequestProperty("Content-Type", "application/json")
                 val iterator = rawHeaders.keys()
                 while (iterator.hasNext()) {
                     val key = iterator.next()
                     val value = rawHeaders.optString(key, "")
-                    if (value.isNotEmpty()) connection.setRequestProperty(key, value)
+                    if (value.isNotEmpty()) conn.setRequestProperty(key, value)
                 }
-                connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
-                val status = connection.responseCode
-                val contentType = connection.contentType ?: ""
+                conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+                val status = conn.responseCode
+                val contentType = conn.contentType ?: ""
                 val result = JSObject()
                 result.put("status", status)
                 result.put("contentType", contentType)
                 if (status in 200..299) {
-                    val stream = connection.inputStream
+                    val stream = conn.inputStream
                     if (contentType.contains("application/json")) {
                         val responseBody = stream.bufferedReader(Charsets.UTF_8).use { it.readText() }
                         val payload = org.json.JSONObject(responseBody)
                         val message = payload.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")
                         val content = message?.optString("content", "") ?: ""
-                        val reasoning = message?.optString("reasoning_content", message.optString("reasoning", "")) ?: ""
+                        val reasoning = message?.let { it.optString("reasoning_content", it.optString("reasoning", "")) } ?: ""
                         if (content.isNotEmpty() || reasoning.isNotEmpty()) {
                             val event = JSObject()
                             event.put("requestId", requestId)
@@ -94,7 +95,7 @@ class XiaowoNativePlugin : Plugin() {
                                         ?: payload.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")
                                     val rawContent = delta?.opt("content")
                                     val content = if (rawContent is String) rawContent else ""
-                                    val reasoning = delta?.optString("reasoning_content", delta.optString("reasoning", "")) ?: ""
+                                    val reasoning = delta?.let { it.optString("reasoning_content", it.optString("reasoning", "")) } ?: ""
                                     if (content.isNotEmpty() || reasoning.isNotEmpty()) {
                                         val event = JSObject()
                                         event.put("requestId", requestId)
@@ -107,7 +108,7 @@ class XiaowoNativePlugin : Plugin() {
                         }
                     }
                 } else {
-                    val stream = connection.errorStream
+                    val stream = conn.errorStream
                     val detail = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
                     result.put("body", detail)
                 }
