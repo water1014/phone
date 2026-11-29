@@ -16,8 +16,7 @@ class AppSideDrawer extends StatelessWidget {
     ]),
     _DrawerGroup('生活与记录', [
       _DrawerEntry('日记', Icons.edit_note_rounded, 'diary'),
-      _DrawerEntry('日历', Icons.calendar_month_outlined, 'calendar'),
-      _DrawerEntry('安排', Icons.event_note_outlined, 'schedule'),
+      _DrawerEntry('日程', Icons.calendar_month_outlined, 'calendar'),
       _DrawerEntry('记账', Icons.account_balance_wallet_outlined, 'ledger'),
       _DrawerEntry('心情', Icons.mood_outlined, 'mood'),
       _DrawerEntry('健康', Icons.favorite_border_rounded, 'health'),
@@ -63,8 +62,6 @@ class AppSideDrawer extends StatelessWidget {
       context.push('/worldbook');
     } else if (entry.id == 'calendar') {
       context.push('/calendar');
-    } else if (entry.id == 'schedule') {
-      context.push('/schedule');
     } else if (entry.id == 'mood') {
       context.push('/mood');
     } else if (entry.id == 'ledger') {
