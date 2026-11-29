@@ -191,7 +191,9 @@ class ChatApiClient {
       'cache_read_input_tokens',
       'cache_read_tokens',
       'cached_input_tokens',
-      'cached_prompt_tokens',\n      'cache_read',\n      'cache_read_tokens_total',
+      'cached_prompt_tokens',
+      'cache_read',
+      'cache_read_tokens_total',
     ]);
     if (direct != null) return direct;
 
