@@ -10,6 +10,7 @@ type ThemePrefs = {
   chatBorderColor?: string; myBubbleColor?: string; partnerBubbleColor?: string;
   myTextColor?: string; partnerTextColor?: string; fontSize?: number;
   bubbleRadius?: number; chatInputRadius?: number; chatSpacing?: number;
+  myBubbleOpacity?: number; partnerBubbleOpacity?: number;
 };
 const KEY = 'xiaowo.chat.preferences.v1';
 const DEFAULT_CSS = `.chat-page { background: #fafafa; }
@@ -115,6 +116,22 @@ export function ChatBeautifyPage({ onBack }: Props) {
             <div className="chat-input-shell"><span className="chat-add-button">＋</span><textarea rows={1} readOnly value="说点什么吧…"/><span className="chat-emoji-button">☺</span><b className="chat-send-button">↑</b></div>
           </div>
         </div>
+      </section>
+      <section className="beautify-section">
+        <div className="beautify-section-title"><div className="beautify-file-icon"><Check size={18}/></div><div><b>基础主题</b><small>先选一个黑白底色，再逐项调整</small></div></div>
+        <div className="beautify-presets">
+          <button onClick={() => update({chatThemeName:'雾白',chatPageColor:'#FAFAFA',chatHeaderColor:'#FAFAFA',chatComposerColor:'#FAFAFA',chatInputColor:'#FFFFFF',chatBorderColor:'#E7E7E7',myBubbleColor:'#333333',partnerBubbleColor:'#F1F1F1',myTextColor:'#FFFFFF',partnerTextColor:'#222222',myBubbleOpacity:1,partnerBubbleOpacity:1})}>雾白</button>
+          <button onClick={() => update({chatThemeName:'黑白',chatPageColor:'#F7F7F7',chatHeaderColor:'#FFFFFF',chatComposerColor:'#F7F7F7',chatInputColor:'#FFFFFF',chatBorderColor:'#E0E0E0',myBubbleColor:'#222222',partnerBubbleColor:'#FFFFFF',myTextColor:'#FFFFFF',partnerTextColor:'#222222',myBubbleOpacity:1,partnerBubbleOpacity:1})}>黑白</button>
+          <button onClick={() => update({chatThemeName:'深夜',chatPageColor:'#202020',chatHeaderColor:'#252525',chatComposerColor:'#252525',chatInputColor:'#303030',chatBorderColor:'#414141',myBubbleColor:'#F1F1F1',partnerBubbleColor:'#333333',myTextColor:'#222222',partnerTextColor:'#FFFFFF',myBubbleOpacity:1,partnerBubbleOpacity:1})}>深夜</button>
+        </div>
+        <div className="beautify-color-grid">
+          {([
+            ['聊天底色','chatPageColor','#FAFAFA'],['顶部栏','chatHeaderColor','#FAFAFA'],['输入区','chatComposerColor','#FAFAFA'],['输入框','chatInputColor','#FFFFFF'],['边框','chatBorderColor','#E7E7E7'],['我的气泡','myBubbleColor','#333333'],['我的文字','myTextColor','#FFFFFF'],['宋祁的气泡','partnerBubbleColor','#F1F1F1'],['宋祁的文字','partnerTextColor','#222222']
+          ] as const).map(([label,key,fallback]) => <label className="beautify-color-item" key={key}><span>{label}</span><input aria-label={label} type="color" value={(prefs[key] as string) || fallback} onChange={event => update({[key]:event.target.value} as Partial<ThemePrefs>)}/></label>)}
+        </div>
+        <div className="beautify-range-row"><label>我的气泡透明度</label><strong>{Math.round((prefs.myBubbleOpacity ?? 1)*100)}%</strong><input type="range" min="35" max="100" value={Math.round((prefs.myBubbleOpacity ?? 1)*100)} onChange={e => update({myBubbleOpacity:Number(e.target.value)/100})}/></div>
+        <div className="beautify-range-row"><label>宋祁气泡透明度</label><strong>{Math.round((prefs.partnerBubbleOpacity ?? 1)*100)}%</strong><input type="range" min="35" max="100" value={Math.round((prefs.partnerBubbleOpacity ?? 1)*100)} onChange={e => update({partnerBubbleOpacity:Number(e.target.value)/100})}/></div>
+        <div className="beautify-range-row"><label>输入框圆角</label><strong>{prefs.chatInputRadius ?? 23}px</strong><input type="range" min="10" max="32" value={prefs.chatInputRadius ?? 23} onChange={e => update({chatInputRadius:Number(e.target.value)})}/></div>
       </section>
       <section className="beautify-section">
         <div className="beautify-section-title"><div className="beautify-file-icon"><FileCode2 size={18}/></div><div><b>糯米机 CSS 主题</b><small>导入 .css 原文件，保留完整 CSS 文本</small></div></div>
