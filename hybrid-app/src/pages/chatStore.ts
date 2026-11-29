@@ -182,6 +182,11 @@ export async function writeFlutterConversationBackup(preferences:Record<string,s
       tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
     });
     db.close();
+    for(const conversation of index){
+      const items=messagesByConversation[String(conversation.id)]||[];
+      const last=items[items.length-1];
+      upsertChatWindow({id:String(conversation.id),title:String(conversation.title||'旧聊天'),createdAt:String(conversation.createdAt||''),updatedAt:String(conversation.updatedAt||''),contactId:String(conversation.contactId||''),messageCount:items.length,lastMessage:last?.text||''});
+    }
   }catch{/* preserve current active archive even if backup migration cannot run */}
 }
 
