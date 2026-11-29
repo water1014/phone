@@ -22,6 +22,7 @@ class _McpPageState extends State<McpPage> {
   List<McpCallRecord> _calls = [];
   String? _connectingId;
   String _toolQuery = '';
+  String _callQuery = '';
 
   @override
   void initState() { super.initState(); _load(); }
@@ -123,6 +124,24 @@ class _McpPageState extends State<McpPage> {
     final next = _servers.where((item) => item.id != server.id).toList();
     await McpStore.saveServers(next); await McpStore.deleteServerSecret(server.id);
     if (mounted) setState(() => _servers = next);
+  }
+
+  Future<void> _clearCalls() async {
+    if (_calls.isEmpty) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('清空调用记录？'),
+        content: const Text('只清除小窝本机保存的工具调用历史，不会影响聊天记录或远程 MCP 服务的数据。'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('取消')),
+          TextButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('清空记录')),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    await McpStore.clearCalls();
+    if (mounted) setState(() => _calls = []);
   }
 
   Future<void> _setConfirmWrites(bool value) async {
@@ -318,14 +337,46 @@ class _McpPageState extends State<McpPage> {
     ],
   ]);
 
-  List<Widget> _callSection() => [
-    _sectionHeading('最近调用', '记录宋祁调用过的工具和执行结果'), const SizedBox(height: 8),
+  List<Widget> _callSection() {
+    final query = _callQuery.trim().toLowerCase();
+    final visibleCalls = _calls.where((call) =>
+      query.isEmpty ||
+      call.title.toLowerCase().contains(query) ||
+      call.name.toLowerCase().contains(query) ||
+      call.result.toLowerCase().contains(query) ||
+      call.arguments.toLowerCase().contains(query)
+    ).toList();
+    return [
+    Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Expanded(child: _sectionHeading('最近调用', '记录宋祁调用过的工具和执行结果')),
+      if (_calls.isNotEmpty) TextButton.icon(
+        onPressed: _clearCalls,
+        icon: const Icon(Icons.delete_sweep_outlined, size: 15),
+        label: const Text('清空', style: TextStyle(fontSize: 10)),
+        style: TextButton.styleFrom(foregroundColor: _muted, visualDensity: VisualDensity.compact),
+      ),
+    ]),
+    if (_calls.isNotEmpty) ...[
+      _card(children: [TextField(
+        onChanged: (value) => setState(() => _callQuery = value),
+        decoration: const InputDecoration(
+          hintText: '搜索工具、参数或执行结果',
+          prefixIcon: Icon(Icons.search_rounded, size: 18, color: _muted),
+          border: InputBorder.none,
+          isDense: true,
+        ),
+        style: const TextStyle(fontSize: 11, color: _ink),
+      )]),
+      const SizedBox(height: 8),
+    ],
     if (_calls.isEmpty) _card(children: const [
       SizedBox(height: 17), Center(child: Icon(Icons.receipt_long_outlined, size: 27, color: Color(0xFFBBBBBB))),
       SizedBox(height: 9), Center(child: Text('还没有工具调用记录', style: TextStyle(fontSize: 12, color: _ink, fontWeight: FontWeight.w600))),
       SizedBox(height: 5), Center(child: Text('开始在聊天中使用工具后，记录会出现在这里', style: TextStyle(fontSize: 10, color: _muted))),
       SizedBox(height: 17),
-    ]) else for (final call in _calls) _card(margin: const EdgeInsets.only(bottom: 8), children: [
+    ]) else if (visibleCalls.isEmpty) _card(children: const [
+      Text('没有找到匹配的调用记录', style: TextStyle(fontSize: 11, color: _muted)),
+    ]) else for (final call in visibleCalls) _card(margin: const EdgeInsets.only(bottom: 8), children: [
       Row(children: [
         Icon(call.success ? Icons.check_circle_outline_rounded : Icons.error_outline_rounded, size: 16, color: call.success ? const Color(0xFF4F8066) : const Color(0xFFAA6666)),
         const SizedBox(width: 8), Expanded(child: Text(call.title, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: _ink))),
@@ -345,6 +396,7 @@ class _McpPageState extends State<McpPage> {
       ),
     ]),
   ];
+  }
 
   Widget _sectionHeading(String title, String subtitle) => Padding(padding: const EdgeInsets.only(bottom: 10), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
     Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: _ink)),

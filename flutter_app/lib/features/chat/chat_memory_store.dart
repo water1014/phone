@@ -108,6 +108,7 @@ class ChatMemoryRelation {
 
 class ChatHistoryMatch {
   const ChatHistoryMatch({
+    required this.conversationId,
     required this.conversationTitle,
     required this.createdAt,
     required this.mine,
@@ -115,6 +116,7 @@ class ChatHistoryMatch {
     required this.score,
   });
 
+  final String conversationId;
   final String conversationTitle;
   final DateTime createdAt;
   final bool mine;
@@ -629,6 +631,7 @@ abstract final class ChatMemoryStore {
         );
         if (score < 5) continue;
         matches.add(ChatHistoryMatch(
+          conversationId: conversation.id,
           conversationTitle: conversation.title,
           createdAt: message.createdAt,
           mine: message.mine,

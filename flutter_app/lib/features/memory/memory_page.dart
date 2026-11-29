@@ -20,6 +20,9 @@ class _MemoryPageState extends State<MemoryPage> {
   String _query = '';
   bool _loading = true;
   bool _oldestFirst = false;
+  bool _searchingOriginals = false;
+  int _searchRevision = 0;
+  List<ChatHistoryMatch> _historyMatches = [];
   ChatMemorySettings _settings = const ChatMemorySettings();
 
   @override
@@ -54,6 +57,39 @@ class _MemoryPageState extends State<MemoryPage> {
       });
     } catch (_) {
       if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _onQueryChanged(String value) async {
+    final revision = ++_searchRevision;
+    setState(() => _query = value);
+    final query = value.trim();
+    if (query.length < 2) {
+      setState(() {
+        _historyMatches = [];
+        _searchingOriginals = false;
+      });
+      return;
+    }
+    setState(() => _searchingOriginals = true);
+    try {
+      final matches = await ChatMemoryStore.searchOriginalMessages(
+        query: query,
+        activeConversationId: '',
+        recentMessageKeys: const <String>{},
+        limit: 12,
+      );
+      if (!mounted || revision != _searchRevision) return;
+      setState(() {
+        _historyMatches = matches;
+        _searchingOriginals = false;
+      });
+    } catch (_) {
+      if (!mounted || revision != _searchRevision) return;
+      setState(() {
+        _historyMatches = [];
+        _searchingOriginals = false;
+      });
     }
   }
 
@@ -189,6 +225,14 @@ class _MemoryPageState extends State<MemoryPage> {
       await _load();
     }
     content.dispose();
+  }
+
+  void _openHistoryMatch(ChatHistoryMatch match) {
+    context.push('/chat', extra: {
+      'conversationId': match.conversationId,
+      'messageText': match.text,
+      'messageTime': match.createdAt.toIso8601String(),
+    });
   }
 
   void _openSource(ChatMemoryRecord record) {
@@ -405,7 +449,7 @@ class _MemoryPageState extends State<MemoryPage> {
                 ),
                 const SizedBox(height: 10),
                 TextField(
-                  onChanged: (value) => setState(() => _query = value),
+                  onChanged: _onQueryChanged,
                   decoration: InputDecoration(
                     hintText: '寻找一段记忆，或搜索当时说过的话',
                     hintStyle: const TextStyle(fontSize: 12, color: Color(0xFFAAAAAA)),
@@ -472,6 +516,62 @@ class _MemoryPageState extends State<MemoryPage> {
                   }).toList()),
                 ),
                 const SizedBox(height: 13),
+                if (_query.trim().length >= 2) ...[
+                  Row(children: [
+                    const Text('原始聊天档案', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF333333))),
+                    const SizedBox(width: 7),
+                    const Text('ORIGINAL ARCHIVE', style: TextStyle(fontSize: 8, letterSpacing: 1.0, color: Color(0xFFAAAAAA))),
+                    const Spacer(),
+                    Text(
+                      _searchingOriginals ? '检索中…' : '${_historyMatches.length} 条原文命中',
+                      style: const TextStyle(fontSize: 10, color: Color(0xFF999999)),
+                    ),
+                  ]),
+                  const SizedBox(height: 8),
+                  if (_searchingOriginals && _historyMatches.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 14),
+                      child: Center(child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 1.5))),
+                    )
+                  else if (_historyMatches.isEmpty)
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(13),
+                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10), border: Border.all(color: const Color(0xFFEAEAEA))),
+                      child: const Text('原始聊天中暂时没有找到匹配内容。聊天原文仍完整保留。', style: TextStyle(fontSize: 10, height: 1.5, color: Color(0xFF999999))),
+                    )
+                  else
+                    ..._historyMatches.map((match) => Padding(
+                      padding: const EdgeInsets.only(bottom: 7),
+                      child: Material(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(10),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(10),
+                          onTap: () => _openHistoryMatch(match),
+                          child: Container(
+                            padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
+                            decoration: BoxDecoration(borderRadius: BorderRadius.circular(10), border: Border.all(color: const Color(0xFFEAEAEA))),
+                            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              const Padding(padding: EdgeInsets.only(top: 2), child: Icon(Icons.chat_bubble_outline_rounded, size: 15, color: Color(0xFF888888))),
+                              const SizedBox(width: 9),
+                              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                Row(children: [
+                                  Expanded(child: Text(match.conversationTitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Color(0xFF555555)))),
+                                  Text('${match.createdAt.month}/${match.createdAt.day}', style: const TextStyle(fontSize: 9, color: Color(0xFFAAAAAA))),
+                                ]),
+                                const SizedBox(height: 5),
+                                Text(match.text, maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, height: 1.55, color: Color(0xFF777777))),
+                              ])),
+                              const SizedBox(width: 5),
+                              const Icon(Icons.chevron_right_rounded, size: 17, color: Color(0xFFAAAAAA)),
+                            ]),
+                          ),
+                        ),
+                      ),
+                    )),
+                  const SizedBox(height: 14),
+                ],
                 if (visible.isEmpty)
                   SizedBox(height: 250, child: _EmptyMemory(onAdd: () => _edit(), hasAny: _records.isNotEmpty))
                 else ...[

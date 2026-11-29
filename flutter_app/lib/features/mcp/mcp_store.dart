@@ -369,6 +369,11 @@ abstract final class McpStore {
     await prefs.setString(_callsKey, jsonEncode(calls.map((item) => item.toJson()).toList()));
   }
 
+  static Future<void> clearCalls() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_callsKey);
+  }
+
   static Future<void> saveServerSecret(String id, String secret) async {
     if (secret.trim().isEmpty) return;
     await _secure.write(key: 'xiaowo.mcp.server.$id.secret', value: secret.trim());
