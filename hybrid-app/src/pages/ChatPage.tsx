@@ -3,6 +3,7 @@ import type { CSSProperties } from 'react';
 import { scopeChatCss } from './chatCss';
 import { readChatArchive, writeChatArchive, migrateFlutterChatMessages, type StoredChatMessage } from './chatStore';
 import { readLegacyChatData } from '../native';
+import { migrateFlutterChatPreferences } from './chatPreferencesMigration';
 import { loadChatApiConfig, streamChatReply } from './chatApi';
 import {
   ArrowUp, Pause, CalendarDays, FilePlus2, ImagePlus, Menu, MoreHorizontal,
@@ -72,6 +73,21 @@ export function ChatPage({ onOpenDrawer, onOpenSettings }: Props) {
     if (archiveLoaded) void writeChatArchive(messages);
   }, [messages, archiveLoaded]);
   useEffect(()=>{const update=(event:Event)=>setPrefs((event as CustomEvent<ChatPrefs>).detail||loadPrefs());window.addEventListener('xiaowo:chat-preferences',update);return()=>window.removeEventListener('xiaowo:chat-preferences',update);},[]);
+  useEffect(()=>{
+    let cancelled=false;
+    void (async()=>{
+      if(localStorage.getItem('xiaowo.chat.preferences.v1'))return;
+      const legacy=await readLegacyChatData();
+      if(cancelled||!legacy.available||!Object.keys(legacy.preferences||{}).some(key=>key.startsWith('chat.')))return;
+      const migrated=migrateFlutterChatPreferences(legacy.preferences);
+      localStorage.setItem('xiaowo.chat.preferences.v1',JSON.stringify(migrated));
+      if(!cancelled){
+        setPrefs(old=>({...old,...migrated} as ChatPrefs));
+        window.dispatchEvent(new CustomEvent('xiaowo:chat-preferences',{detail:migrated}));
+      }
+    })();
+    return()=>{cancelled=true};
+  },[]);
   useEffect(()=>{const css=prefs.customChatCss||'';if(!css.trim())return;const style=document.createElement('style');style.dataset.xiaowoChatTheme='true';style.textContent=scopeChatCss(css);document.head.appendChild(style);return()=>style.remove();},[prefs.customChatCss]);
   useEffect(() => { listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: 'smooth' }); }, [messages.length]);
 
