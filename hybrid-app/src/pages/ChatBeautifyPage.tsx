@@ -89,12 +89,12 @@ export function ChatBeautifyPage({ onBack }: Props) {
       const adaptedSheet = new CSSStyleSheet();
       adaptedSheet.replaceSync(adapted);
       setCss(text);
-      const hasExternalImports = /@import\\b/i.test(text);
+      const hasExternalImports = /@import\b/i.test(text);
       // A standalone CSS file has no reliable base URL inside the APK. Relative
       // font/image URLs therefore cannot be resolved to the original folder.
-      const hasRelativeAssetUrls = Array.from(text.matchAll(/url\\(\\s*(['\"]?)(.*?)\\1\\s*\\)/gi)).some(match => {
+      const hasRelativeAssetUrls = Array.from(text.matchAll(/url\(\s*(["']?)(.*?)\1\s*\)/gi)).some(match => {
         const value = String(match[2] || '').trim();
-        return Boolean(value) && !/^(?:data:|blob:|https?:|\\/\\/|#)/i.test(value);
+        return Boolean(value) && !/^(?:data:|blob:|https?:|\/\/|#)/i.test(value);
       });
       const themeName = file.name.toLowerCase().endsWith('.css') ? file.name.slice(0, -4) : file.name;
       const warnings = [
