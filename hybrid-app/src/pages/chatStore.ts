@@ -19,7 +19,7 @@ export type StoredChatMessage = {
   attachmentName?: string;
   attachmentSize?: number;
   attachmentText?: string;
-  generatedAttachments?: {name:string;size:number;mime:string;dataUrl:string}[];
+  generatedAttachments?: {name:string;size:number;mime:string;dataUrl:string;blobKey?:string}[];
   alternateReplies?: string[];
   selectedAlternative?: number;
   replyToText?: string;
@@ -29,8 +29,9 @@ export type StoredChatMessage = {
 };
 
 const DB_NAME = 'xiaowo-chat-archive';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const STORE_NAME = 'messages';
+const FILE_STORE_NAME = 'generated-files';
 const RECORD_KEY = 'all';
 const FLUTTER_BACKUP_KEY = 'flutter-all-conversations';
 const WINDOW_INDEX_KEY='xiaowo.chat.windows.v1';
@@ -64,10 +65,34 @@ function openDb(): Promise<IDBDatabase> {
     request.onupgradeneeded = () => {
       const db = request.result;
       if (!db.objectStoreNames.contains(STORE_NAME)) db.createObjectStore(STORE_NAME);
+      if (!db.objectStoreNames.contains(FILE_STORE_NAME)) db.createObjectStore(FILE_STORE_NAME);
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error || new Error('Unable to open chat archive'));
   });
+}
+
+function dataUrlToBlob(dataUrl:string):Blob{
+  const comma=dataUrl.indexOf(',');
+  if(comma<0)throw new Error('附件数据格式无效');
+  const header=dataUrl.slice(0,comma);
+  const mime=header.match(/^data:([^;,]+)/)?.[1]||'application/octet-stream';
+  const binary=atob(dataUrl.slice(comma+1));
+  const bytes=new Uint8Array(binary.length);
+  for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+  return new Blob([bytes],{type:mime});
+}
+function blobToDataUrl(blob:Blob):Promise<string>{return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||''));reader.onerror=()=>reject(reader.error||new Error('附件读取失败'));reader.readAsDataURL(blob)})}
+async function hydrateGeneratedAttachments(db:IDBDatabase,messages:StoredChatMessage[]):Promise<StoredChatMessage[]>{
+  const requests=messages.flatMap(message=>(message.generatedAttachments||[]).filter(file=>!!file.blobKey&&!file.dataUrl).map(file=>({key:file.blobKey as string,request:null as IDBRequest<Blob|undefined>|null})));
+  if(!requests.length)return messages;
+  const tx=db.transaction(FILE_STORE_NAME,'readonly');
+  const store=tx.objectStore(FILE_STORE_NAME);
+  const reads=requests.map(item=>new Promise<Blob|undefined>((resolve,reject)=>{const request=store.get(item.key);request.onsuccess=()=>resolve(request.result as Blob|undefined);request.onerror=()=>reject(request.error)}));
+  const blobs=await Promise.all(reads);
+  const urls=new Map<string,string>();
+  await Promise.all(requests.map(async(item,index)=>{const blob=blobs[index];if(blob)urls.set(item.key,await blobToDataUrl(blob))}));
+  return messages.map(message=>({...message,generatedAttachments:message.generatedAttachments?.map(file=>file.blobKey&&urls.has(file.blobKey)?{...file,dataUrl:urls.get(file.blobKey)||''}:file)}));
 }
 
 const STICKER_LIBRARY_KEY='xiaowo.chat.sticker-library.v1';
@@ -106,7 +131,7 @@ export async function readChatArchive(conversationId='hybrid-main'): Promise<Sto
       request.onsuccess=()=>resolve(request.result as StoredChatMessage[]|undefined);
       request.onerror=()=>reject(request.error);
     });
-    if(Array.isArray(specific)){db.close();return specific;}
+    if(Array.isArray(specific)){const hydrated=await hydrateGeneratedAttachments(db,specific);db.close();return hydrated;}
     if(conversationId!=='hybrid-main'){
       const backup=await new Promise<FlutterConversationBackup|null>((resolve,reject)=>{
         const request=db.transaction(STORE_NAME,'readonly').objectStore(STORE_NAME).get(FLUTTER_BACKUP_KEY);
@@ -123,7 +148,7 @@ export async function readChatArchive(conversationId='hybrid-main'): Promise<Sto
       request.onerror=()=>reject(request.error);
     });
     db.close();
-    if(Array.isArray(value))return value;
+    if(Array.isArray(value)){const hydrated=await hydrateGeneratedAttachments(db,value);return hydrated;}
   }catch{/* use the compatibility fallback below */}
   try {
     const key=conversationId==='hybrid-main'?LEGACY_LOCAL_KEY:`${LEGACY_LOCAL_KEY}.${conversationId}`;
@@ -142,11 +167,25 @@ export async function writeChatArchive(messages: StoredChatMessage[],conversatio
   upsertChatWindow({id:conversationId,title,createdAt:existingWindow?.createdAt||messages[0]?.time||new Date().toISOString(),updatedAt:lastMessage?.time||new Date().toISOString(),messageCount:messages.length,lastMessage:lastMessage?.text||''});
   try {
     const db=await openDb();
+    const fileWrites:Array<{key:string;blob:Blob}>=[];
+    const archivedMessages=await Promise.all(messages.map(async message=>{
+      if(!message.generatedAttachments?.length)return message;
+      const generatedAttachments=await Promise.all(message.generatedAttachments.map(async(file,index)=>{
+        if(file.blobKey)return {...file,dataUrl:''};
+        if(!file.dataUrl.startsWith('data:'))return file;
+        const key=`generated:${conversationId}:${message.id}:${index}`;
+        fileWrites.push({key,blob:dataUrlToBlob(file.dataUrl)});
+        return {...file,dataUrl:'',blobKey:key};
+      }));
+      return {...message,generatedAttachments};
+    }));
     await new Promise<void>((resolve,reject)=>{
-      const tx=db.transaction(STORE_NAME,'readwrite');
+      const tx=db.transaction([STORE_NAME,FILE_STORE_NAME],'readwrite');
       const store=tx.objectStore(STORE_NAME);
-      store.put(messages,RECORD_KEY);
-      store.put(messages,`conversation:${conversationId}`);
+      const files=tx.objectStore(FILE_STORE_NAME);
+      for(const file of fileWrites)files.put(file.blob,file.key);
+      store.put(archivedMessages,RECORD_KEY);
+      store.put(archivedMessages,`conversation:${conversationId}`);
       tx.oncomplete=()=>resolve();
       tx.onerror=()=>reject(tx.error);
       tx.onabort=()=>reject(tx.error||new Error('Chat archive write aborted'));
