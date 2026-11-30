@@ -6,7 +6,7 @@ import { readLegacyChatData, getRuntimeInfo, nativeSaveGeneratedFile } from '../
 import { migrateFlutterChatPreferences } from './chatPreferencesMigration';
 import { captureChatMemory, migrateFlutterMemories, searchChatMemories } from './chatMemory';
 import { loadChatApiConfig, streamChatReply } from './chatApi';
-import { buildChatFiles, extractChatFileBlocks, stripChatFileBlocks } from './chatFiles';
+import { buildChatFiles, extractChatFileBlocks, stripChatFileBlocks, stripChatFileBlocksForDisplay } from './chatFiles';
 import {
   ArrowUp, Pause, CalendarDays, FilePlus2, ImagePlus, Menu, MoreHorizontal,
   Search, Settings2, Smile, X, Plus, MessageSquareText, ChevronDown
@@ -371,7 +371,7 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
         streamedText+=delta.text;streamedReasoning+=delta.reasoning;
         setMessages(old=>old.map(item=>item.id===assistantId?{
           ...item,
-          text:streamedText,
+          text:stripChatFileBlocksForDisplay(streamedText),
           reasoning:streamedReasoning
         }:item));
         if(stickToLatestRef.current)listRef.current?.scrollTo({top:listRef.current.scrollHeight,behavior:'auto'});

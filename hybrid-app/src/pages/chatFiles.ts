@@ -13,3 +13,16 @@ async function pptxBlob(s:string):Promise<Blob>{const P=(await import("pptxgenjs
 async function pdfBlob(s:string):Promise<Blob>{const {jsPDF}=await import("jspdf");const pdf=new jsPDF({orientation:"portrait",unit:"pt",format:"a4"});const w=1240,h=1754,m=90,lh=48,max=w-m*2,all:string[]=[];for(const raw of s.split("\n")){if(!raw.trim()){all.push("");continue}const t=raw.replace(/^#{1,6}\s*/,"").replace(/^\s*[-*+]\s*/,"• ").replace(/\*\*/g,"").split(String.fromCharCode(96)).join("");let line="";for(const ch of Array.from(t)){if(line&&(line.length+1)*32>max){all.push(line);line=ch}else line+=ch}all.push(line)}const per=Math.floor((h-m*2)/lh),pages=Math.max(1,Math.ceil(all.length/per));for(let n=0;n<pages;n++){const c=document.createElement("canvas");c.width=w;c.height=h;const x=c.getContext("2d");if(!x)throw new Error("无法创建 PDF 页面");x.fillStyle="#fff";x.fillRect(0,0,w,h);x.fillStyle="#222";x.font='32px "Noto Sans CJK SC", "Microsoft YaHei", sans-serif';x.textBaseline="top";all.slice(n*per,(n+1)*per).forEach((line,i)=>x.fillText(line,m,m+i*lh,max));if(n)pdf.addPage();pdf.addImage(c.toDataURL("image/jpeg",.92),"JPEG",0,0,595.28,841.89)}return pdf.output("blob")}
 const mime:Record<string,string>={html:"text/html;charset=utf-8",htm:"text/html;charset=utf-8",txt:"text/plain;charset=utf-8",md:"text/markdown;charset=utf-8",csv:"text/csv;charset=utf-8",json:"application/json;charset=utf-8",xml:"application/xml;charset=utf-8",css:"text/css;charset=utf-8",js:"text/javascript;charset=utf-8",py:"text/x-python;charset=utf-8",svg:"image/svg+xml",yaml:"text/yaml;charset=utf-8",yml:"text/yaml;charset=utf-8",sql:"application/sql;charset=utf-8",sh:"text/x-shellscript;charset=utf-8"};
 export async function buildChatFiles(blocks:ChatFileBlock[]){const result:{name:string;size:number;mime:string;dataUrl:string}[]=[];for(const b of blocks){const ext=b.filename.split(".").pop()?.toLowerCase()||"txt";let blob:Blob;if(ext==="docx")blob=await docxBlob(b.content);else if(ext==="xlsx")blob=await xlsxBlob(b.content);else if(ext==="pptx")blob=await pptxBlob(b.content);else if(ext==="pdf")blob=await pdfBlob(b.content);else blob=new Blob([b.content],{type:mime[ext]||"text/plain;charset=utf-8"});result.push({name:b.filename,size:blob.size,mime:blob.type||"application/octet-stream",dataUrl:await toDataUrl(blob)})}return result}
+
+export function stripChatFileBlocksForDisplay(text:string):string{
+ const clean=stripChatFileBlocks(text);
+ const marker=fence+"file";
+ const start=text.lastIndexOf(marker);
+ if(start>=0){
+  const tail=text.slice(start);
+  const firstLineEnd=tail.indexOf("\n");
+  const closing=firstLineEnd>=0?tail.indexOf("\n"+fence,firstLineEnd+1):-1;
+  if(closing<0)return text.slice(0,start).trimEnd();
+ }
+ return clean;
+}
