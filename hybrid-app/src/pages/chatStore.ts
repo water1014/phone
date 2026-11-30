@@ -31,9 +31,14 @@ const STORE_NAME = 'messages';
 const RECORD_KEY = 'all';
 const FLUTTER_BACKUP_KEY = 'flutter-all-conversations';
 const WINDOW_INDEX_KEY='xiaowo.chat.windows.v1';
-export type ChatWindowInfo={id:string;title:string;createdAt:string;updatedAt:string;contactId?:string;messageCount?:number;lastMessage?:string};
+export type ChatWindowInfo={id:string;title:string;createdAt:string;updatedAt:string;contactId?:string;messageCount?:number;lastMessage?:string;pinned?:boolean};
+const DELETED_WINDOW_KEY='xiaowo.chat.deletedWindows.v1';
+function loadDeletedWindowIds():string[]{try{const value=JSON.parse(localStorage.getItem(DELETED_WINDOW_KEY)||'[]');return Array.isArray(value)?value.filter((x):x is string=>typeof x==='string'):[]}catch{return []}}
+export function renameChatWindow(id:string,title:string):void{const clean=title.trim().slice(0,60);if(!clean)return;const item=loadChatWindowIndex().find(x=>x.id===id);if(item)upsertChatWindow({...item,title:clean});}
+export function setChatWindowPinned(id:string,pinned:boolean):void{const item=loadChatWindowIndex().find(x=>x.id===id);if(item)upsertChatWindow({...item,pinned});}
+export async function deleteChatWindow(id:string):Promise<void>{const deleted=loadDeletedWindowIds();if(!deleted.includes(id))localStorage.setItem(DELETED_WINDOW_KEY,JSON.stringify([...deleted,id]));localStorage.setItem(WINDOW_INDEX_KEY,JSON.stringify(loadChatWindowIndex().filter(x=>x.id!==id)));try{const db=await openDb();await new Promise<void>((resolve,reject)=>{const tx=db.transaction(STORE_NAME,'readwrite');tx.objectStore(STORE_NAME).delete(`conversation:${id}`);tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error)});db.close()}catch{}localStorage.removeItem(`${LEGACY_LOCAL_KEY}.${id}`);}
 export function loadChatWindowIndex():ChatWindowInfo[]{
-  try{const parsed=JSON.parse(localStorage.getItem(WINDOW_INDEX_KEY)||'[]');return Array.isArray(parsed)?parsed.filter(item=>item&&typeof item.id==='string'):[]}catch{return []}
+  try{const parsed=JSON.parse(localStorage.getItem(WINDOW_INDEX_KEY)||'[]');return Array.isArray(parsed)?parsed.filter(item=>item&&typeof item.id==='string'&&!loadDeletedWindowIds().includes(item.id)):[]}catch{return []}
 }
 export function upsertChatWindow(record:Partial<ChatWindowInfo>&{id:string}):void{
   const records=loadChatWindowIndex();
@@ -42,7 +47,7 @@ export function upsertChatWindow(record:Partial<ChatWindowInfo>&{id:string}):voi
   const previous=index>=0?records[index]:undefined;
   const next:ChatWindowInfo={...previous,...record,id:record.id,title:record.title||previous?.title||'新聊天',createdAt:record.createdAt||previous?.createdAt||now,updatedAt:record.updatedAt||now};
   if(index>=0)records[index]=next;else records.unshift(next);
-  records.sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt)));
+  records.sort((a,b)=>Number(Boolean(b.pinned))-Number(Boolean(a.pinned))||String(b.updatedAt).localeCompare(String(a.updatedAt)));
   localStorage.setItem(WINDOW_INDEX_KEY,JSON.stringify(records));
 }
 
