@@ -12,10 +12,11 @@ import { ChatApiSettingsPage } from './pages/ChatApiSettingsPage';
 import { MemoryPage } from './pages/MemoryPage';
 import { ConversationArchivePage } from './pages/ConversationArchivePage';
 import { WorldbookPage } from './pages/WorldbookPage';
+import { ContactsPage } from './pages/ContactsPage';
 import { upsertChatWindow } from './pages/chatStore';
 import { loadChatMemories } from './pages/chatMemory';
 
-type Page = 'home' | 'chat' | 'chatArchive' | 'chatSettings' | 'chatBeauty' | 'chatApi' | 'diary' | 'settings' | 'memory' | 'worldbook' | 'more';
+type Page = 'home' | 'chat' | 'chatArchive' | 'chatSettings' | 'chatBeauty' | 'chatApi' | 'diary' | 'settings' | 'memory' | 'worldbook' | 'contacts' | 'more';
 type Message = { text: string; time: string };
 type Diary = { date: string; text: string };
 type NavItem = { title: string; id: Page | string; icon: LucideIcon };
@@ -69,7 +70,7 @@ function App() {
   const [editDraft,setEditDraft]=useState('');
   useEffect(()=>{const timer=window.setInterval(()=>setNow(new Date()),20000);return()=>window.clearInterval(timer);},[]);
   const days=useMemo(()=>{const d=new Date(since+'T00:00:00');return Number.isNaN(d.getTime())?'—':Math.max(0,Math.floor((new Date().setHours(0,0,0,0)-d.getTime())/86400000));},[since,now]);
-  const title=({home:'小窝',chat:'聊天',chatArchive:'聊天窗口',chatSettings:'聊天设置',chatBeauty:'聊天美化',chatApi:'聊天接口',diary:'日记',settings:'设置',memory:'记忆',worldbook:'世界书',more:'全部功能'} as Record<Page,string>)[page];
+  const title=({home:'小窝',chat:'聊天',chatArchive:'聊天窗口',chatSettings:'聊天设置',chatBeauty:'聊天美化',chatApi:'聊天接口',diary:'日记',settings:'设置',memory:'记忆',worldbook:'世界书',contacts:'联系人',more:'全部功能'} as Record<Page,string>)[page];
   function toastMsg(s:string){setToast(s);window.setTimeout(()=>setToast(''),2100);}
   function edit(kind:'bio'|'quote'|'since'){
     setEditKind(kind);
@@ -88,14 +89,14 @@ function App() {
   }
   function navigate(id:string){
     setDrawer(false);
-    if(['home','chat','diary','settings','memory','worldbook','more'].includes(id))setPage(id as Page);
+    if(['home','chat','diary','settings','memory','worldbook','contacts','more'].includes(id))setPage(id as Page);
     else toastMsg('这个页面稍后按 Flutter 原版继续迁移');
   }
   const clock=now.toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false});
   const dateText=now.toLocaleDateString('zh-CN',{year:'numeric',month:'long',day:'numeric'});
   const weekday=['星期日','星期一','星期二','星期三','星期四','星期五','星期六'][now.getDay()];
   return <div className="app-shell">
-    {page==='memory' ? <MemoryPage onBack={()=>setPage('home')}/> : page==='worldbook' ? <WorldbookPage onBack={()=>setPage('home')}/> : page==='chatArchive' ? <ConversationArchivePage onBack={()=>setPage('chat')} onOpenConversation={(id)=>{localStorage.setItem('xiaowo.chat.activeConversation.v1',id);setConversationId(id);setPage('chat')}}/> : page==='chatSettings' ? <ChatSettingsPage onBack={()=>setPage('chat')} onOpenBeautify={()=>setPage('chatBeauty')} onOpenContacts={()=>toastMsg('联系人页面正在按 Flutter 原版迁移')} onOpenApi={()=>setPage('chatApi')}/> : page==='chatBeauty' ? <ChatBeautifyPage onBack={()=>setPage('chatSettings')}/> : page==='chatApi' ? <ChatApiSettingsPage onBack={()=>setPage('chatSettings')}/> : page==='chat' ? <ChatPage conversationId={conversationId} onOpenDrawer={()=>setDrawer(true)} onOpenSettings={()=>setPage('chatSettings')} onOpenArchive={()=>setPage('chatArchive')} onCreateConversation={()=>{const id='conversation_'+Date.now();localStorage.setItem('xiaowo.chat.activeConversation.v1',id);upsertChatWindow({id,title:'新聊天'});setConversationId(id);setPage('chat')}}/> : <main className="page-scroll">
+    {page==='memory' ? <MemoryPage onBack={()=>setPage('home')}/> : page==='worldbook' ? <WorldbookPage onBack={()=>setPage('home')}/> : page==='contacts' ? <ContactsPage onBack={()=>setPage('home')} onOpenChat={()=>setPage('chat')}/> : page==='chatArchive' ? <ConversationArchivePage onBack={()=>setPage('chat')} onOpenConversation={(id)=>{localStorage.setItem('xiaowo.chat.activeConversation.v1',id);setConversationId(id);setPage('chat')}}/> : page==='chatSettings' ? <ChatSettingsPage onBack={()=>setPage('chat')} onOpenBeautify={()=>setPage('chatBeauty')} onOpenContacts={()=>setPage('contacts')} onOpenApi={()=>setPage('chatApi')}/> : page==='chatBeauty' ? <ChatBeautifyPage onBack={()=>setPage('chatSettings')}/> : page==='chatApi' ? <ChatApiSettingsPage onBack={()=>setPage('chatSettings')}/> : page==='chat' ? <ChatPage conversationId={conversationId} onOpenDrawer={()=>setDrawer(true)} onOpenSettings={()=>setPage('chatSettings')} onOpenArchive={()=>setPage('chatArchive')} onCreateConversation={()=>{const id='conversation_'+Date.now();localStorage.setItem('xiaowo.chat.activeConversation.v1',id);upsertChatWindow({id,title:'新聊天'});setConversationId(id);setPage('chat')}}/> : <main className="page-scroll">
       <div className="page-inner">
         <header className="home-topbar">
           <button className="square-button" aria-label="打开侧栏" onClick={()=>setDrawer(true)}><Menu size={19}/></button>
