@@ -32,7 +32,21 @@ function adaptLegacySelector(input: string): string {
     [/\.input-action-bar-custom\b/g, '.chat-input-shell'],
     [/\.input-box-custom\b/g, '.chat-input-shell textarea'],
     [/\.input-btn-plus\b/g, '.chat-add-button'],
-    [/\.msg-bubble-wrapper\b/g, '.chat-message-group'],
+[/\.msg-bubble-wrapper\b/g, '.chat-message-group'],
+    [/\.mes_block\b/g, '.chat-bubble'],
+    [/\.mes_text\b/g, '.mes_text'],
+    [/\.nuo-thinking-wrap\b/g, '.nuo-thinking-wrap'],
+    [/\.nuo-thinking-panel\b/g, '.nuo-thinking-panel'],
+    [/\.nuo-thinking-panel-text\b/g, '.nuo-thinking-panel-text'],
+    [/\.msg-avatar-me-container\b/g, '.msg-avatar-me-container'],
+    [/\.msg-avatar-them-container\b/g, '.msg-avatar-them-container'],
+    [/\.bubble-deco-me\b/g, '.bubble-deco-me'],
+    [/\.bubble-deco-them\b/g, '.bubble-deco-them'],
+    [/\.msg-name-custom\b/g, '.msg-name-custom'],
+    [/\.msg-reply-block\b/g, '.chat-quoted-message'],
+    [/\.msg-status-custom\b/g, '.chat-message-time'],
+    [/\.voice-msg\b/g, '.chat-message-file'],
+    [/\.msg-translation-wrapper\b/g, '.chat-quoted-message'],
     [/\.msg-content-stack\b/g, '.chat-message-content'],
     [/\.msg-image-wrapper\s+img\b/g, '.chat-message-image'],
     [/\.msg-image-wrapper\b/g, '.chat-message-image'],
@@ -56,7 +70,7 @@ function adaptLegacySelector(input: string): string {
 export function scopeChatCss(source: string): string {
   // Existing saved themes may predate the import cleanup. Strip hidden leading
   // Unicode format markers before parsing, without touching visible text/emoji.
-  const cleanSource = source.replace(/^[\\uFEFF\\u200B-\\u200F\\u202A-\\u202E\\u2060-\\u206F]+/, '');
+  const cleanSource = source.replace(/^[\uFEFF\u200B-\u200F\u202A-\u202E\u2060-\u206F]+/, '');
   const sheet = new CSSStyleSheet();
   sheet.replaceSync(cleanSource);
   const render = (rules: CSSRuleList): string => Array.from(rules).map(rule => {
