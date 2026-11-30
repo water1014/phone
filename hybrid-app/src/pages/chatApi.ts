@@ -22,7 +22,22 @@ export async function loadChatApiConfig():Promise<ChatApiConfig>{
   return {provider,baseUrl:(provider==='opencode'&&(saved.baseUrl==='https://opencode.ai/inference/go'||old['chat.api.url']==='https://opencode.ai/inference/go'))?fallback.baseUrl:(saved.baseUrl||old['chat.api.url']||fallback.baseUrl),model:saved.model||old['chat.api.model']||fallback.model,apiKey:secureKey||sessionStorage.getItem('xiaowo.chat.api.preview-secret')||'',customHeaders:secureHeaders||sessionStorage.getItem('xiaowo.chat.api.preview-headers')||old['chat.api.headers']||'',temperature:typeof saved.temperature==='number'?saved.temperature:1,maxHistory:typeof saved.maxHistory==='number'?saved.maxHistory:40,stream:saved.stream!==false};
 }
 function endpoints(value:string):string[]{const raw=value.trim().replace(/\/+$/,'');if(!raw)return [];if(raw.endsWith('/chat/completions'))return [raw];if(raw.endsWith('/v1'))return [raw+'/chat/completions',raw.replace(/\/v1$/,'')+'/chat/completions'];return [raw+'/v1/chat/completions',raw+'/chat/completions']}
-export type ChatDelta={text:string;reasoning:string};
+export type ChatUsage={inputTokens?:number;outputTokens?:number;cacheHitTokens?:number;cacheMissTokens?:number;cacheCreationTokens?:number};
+export type ChatDelta={text:string;reasoning:string;usage?:ChatUsage};
+function numericUsage(value:any):number|undefined{const number=Number(value);return Number.isFinite(number)&&number>=0?number:undefined;}
+function readUsage(payload:any):ChatUsage|undefined{
+  const usage=payload?.usage||payload?.usage_metadata||payload?.token_usage;
+  if(!usage||typeof usage!=='object')return undefined;
+  const inputTokens=numericUsage(usage.prompt_tokens??usage.input_tokens??usage.inputTokens);
+  const outputTokens=numericUsage(usage.completion_tokens??usage.output_tokens??usage.outputTokens);
+  const details=usage.prompt_tokens_details||usage.input_tokens_details||usage.prompt_token_details||{};
+  const cacheHitTokens=numericUsage(usage.prompt_cache_hit_tokens??usage.cache_hit_input_tokens??usage.cache_read_input_tokens??usage.cached_tokens??details.cached_tokens??details.cache_read_tokens);
+  let cacheMissTokens=numericUsage(usage.prompt_cache_miss_tokens??usage.cache_miss_input_tokens??usage.cache_miss_tokens);
+  if(cacheMissTokens===undefined&&cacheHitTokens!==undefined&&inputTokens!==undefined)cacheMissTokens=Math.max(0,inputTokens-cacheHitTokens);
+  const cacheCreationTokens=numericUsage(usage.cache_creation_input_tokens??usage.prompt_cache_creation_tokens??usage.cache_creation_tokens);
+  const result={inputTokens,outputTokens,cacheHitTokens,cacheMissTokens,cacheCreationTokens};
+  return Object.values(result).some(value=>value!==undefined)?result:undefined;
+}
 export async function streamChatReply(config:ChatApiConfig,messages:{role:'system'|'user'|'assistant';content:any}[],signal:AbortSignal,onDelta:(delta:ChatDelta)=>void):Promise<void>{
   if(!config.baseUrl.trim()||!config.model.trim())throw new Error('请先配置聊天接口地址和模型名称');
   let custom:Record<string,string>={};if(config.customHeaders.trim()){try{const parsed=JSON.parse(config.customHeaders);if(!parsed||Array.isArray(parsed)||typeof parsed!=='object')throw new Error();custom=Object.fromEntries(Object.entries(parsed).map(([k,v])=>[k,String(v)]))}catch{throw new Error('自定义请求头 JSON 格式不正确')}}
@@ -39,14 +54,14 @@ export async function streamChatReply(config:ChatApiConfig,messages:{role:'syste
         if(!nativeResponse)throw new Error('Android 原生网络请求没有返回结果，请重启应用后重试');
         if(nativeResponse.status===404||nativeResponse.status===405)continue;
         if(nativeResponse.status<200||nativeResponse.status>=300)throw new Error('HTTP '+nativeResponse.status+'：'+(nativeResponse.body||'').slice(0,320));
-        if(!streaming&&nativeResponse.body){const data=JSON.parse(nativeResponse.body) as any;const msg=data?.choices?.[0]?.message||{};onDelta({text:typeof msg.content==='string'?msg.content:'',reasoning:String(msg.reasoning_content||msg.reasoning||'')})}
+        if(!streaming&&nativeResponse.body){const data=JSON.parse(nativeResponse.body) as any;const msg=data?.choices?.[0]?.message||{};onDelta({text:typeof msg.content==='string'?msg.content:'',reasoning:String(msg.reasoning_content||msg.reasoning||''),usage:readUsage(data)})}
         return;
       }
       const response=await fetch(url,{method:'POST',headers,signal,body:requestBody});
       if(response.status===404||response.status===405)continue;
       if(!response.ok)throw new Error('HTTP '+response.status+'：'+(await response.text()).slice(0,320));
       const contentType=response.headers.get('content-type')||'';
-      if(!streaming||contentType.includes('application/json')){const data=await response.json() as any;const msg=data?.choices?.[0]?.message||{};onDelta({text:typeof msg.content==='string'?msg.content:Array.isArray(msg.content)?msg.content.map((x:any)=>x?.text||'').join():'',reasoning:String(msg.reasoning_content||msg.reasoning||'')});return}
+      if(!streaming||contentType.includes('application/json')){const data=await response.json() as any;const msg=data?.choices?.[0]?.message||{};onDelta({text:typeof msg.content==='string'?msg.content:Array.isArray(msg.content)?msg.content.map((x:any)=>x?.text||'').join():'',reasoning:String(msg.reasoning_content||msg.reasoning||''),usage:readUsage(data)});return}
       if(!response.body)throw new Error('接口没有返回可读取的数据流');
       const reader=response.body.getReader(),decoder=new TextDecoder();let buffer='';
       while(true){
@@ -64,7 +79,7 @@ export async function streamChatReply(config:ChatApiConfig,messages:{role:'syste
             const raw=delta.content;
             const text=typeof raw==='string'?raw:Array.isArray(raw)?raw.map((x:any)=>x?.text||'').join():'';
             const reasoning=String(delta.reasoning_content||delta.reasoning||'');
-            if(text||reasoning)onDelta({text,reasoning});
+            const usage=readUsage(payload);if(text||reasoning||usage)onDelta({text,reasoning,usage});
           }catch{/* ignore malformed or partial SSE frames */}
         }
       }
