@@ -191,6 +191,32 @@ export function ChatBeautifyPage({ onBack }: Props) {
         <p className="beautify-help">CSS 原文件会完整保存在本机，聊天时会适配小窝已有的消息、头像、思考过程、顶栏和输入区结构。为避免外部样式影响整个 APK，@import 外链样式会跳过；糯叽机专属插件组件、脚本和小窝不存在的 DOM 结构无法仅靠 CSS 自动补齐。</p>
       </section>
       <section className="beautify-section">
+        <div className="beautify-section-title"><div className="beautify-file-icon"><FileCode2 size={18}/></div><div><b>自己制作聊天主题 · 入门说明</b><small>不需要导入别人的主题，从这里开始写</small></div></div>
+        <div className="beautify-guide">
+          <p><b>1. 从最简单的选择器开始</b></p>
+          <p>下面这些是小窝聊天页常用的类名，可以直接复制到「编辑 CSS」里：</p>
+          <pre>{'.chat-page { background: #fafafa; }\n.chat-header { background: #fff; }\n.chat-message-area { background: #fafafa; }\n.chat-bubble.mine-bubble { background: #333; color: #fff; }\n.chat-bubble.partner-bubble { background: #f1f1f1; color: #222; }\n.chat-message-name { color: #888; }\n.chat-input-shell { border-radius: 20px; }'}</pre>
+          <p><b>2. 常用部位</b></p>
+          <ul>
+            <li><code>.chat-header</code>：聊天顶部栏</li>
+            <li><code>.chat-message-area</code>：消息列表背景</li>
+            <li><code>.chat-message-row.mine</code> / <code>.chat-message-row.partner</code>：我方 / 角色消息行</li>
+            <li><code>.chat-bubble.mine-bubble</code> / <code>.chat-bubble.partner-bubble</code>：双方正文气泡</li>
+            <li><code>.chat-message-name</code>：角色昵称</li>
+            <li><code>.chat-reasoning-outside-bubble</code>：独立 Thinking 区域</li>
+            <li><code>.chat-composer</code> / <code>.chat-input-shell</code>：底部输入区 / 输入框</li>
+          </ul>
+          <p><b>3. 修改步骤</b></p>
+          <ol>
+            <li>点「编辑 CSS」，先改颜色、圆角、间距等简单属性。</li>
+            <li>点「保存并应用」，回到聊天页查看真实效果。</li>
+            <li>不满意就继续编辑；导出 CSS 可以备份或分享主题。</li>
+          </ol>
+          <p><b>4. 注意</b></p>
+          <p>自制主题只负责外观，不会添加不存在的按钮、插件或脚本。建议优先使用上面的类名；外部字体和图片尽量使用 HTTPS 或 data URL。Thinking、昵称、时间和工具记录是独立信息区，不属于正文气泡。</p>
+        </div>
+      </section>
+      <section className="beautify-section">
         <div className="beautify-section-title"><div className="beautify-file-icon"><Check size={18}/></div><div><b>快速调整</b><small>不导入文件也可以先调整基础外观</small></div></div>
         <div className="beautify-range-row"><label>消息字号</label><strong>{prefs.fontSize ?? 14}px</strong><input type="range" min="12" max="20" value={prefs.fontSize ?? 14} onChange={e => update({ fontSize: Number(e.target.value) })}/></div>
         <div className="beautify-range-row"><label>气泡圆角</label><strong>{prefs.bubbleRadius ?? 19}px</strong><input type="range" min="8" max="30" value={prefs.bubbleRadius ?? 19} onChange={e => update({ bubbleRadius: Number(e.target.value) })}/></div>

@@ -204,16 +204,27 @@
 .chat-reasoning.nuo-thinking-wrap .nuo-thinking-panel{
   position:relative;
   box-sizing:border-box;
-  width:min(100%,520px);
-  margin-top:7px;
-  padding:60px 16px 16px;
+  width:100%;
+  max-width:560px;
+  margin-top:4px;
+  padding:0;
   overflow-wrap:anywhere;
-  border-radius:16px;
-  background:#fff;
-  border:1px solid #ebeef0;
-  box-shadow:0 4px 12px rgba(0,0,0,.04);
+  background:transparent!important;
+  border:0!important;
+  border-radius:0!important;
+  box-shadow:none!important;
 }
-.chat-reasoning.nuo-thinking-wrap .nuo-thinking-panel-text{margin:0;color:#0f1419;font-size:14px;line-height:1.55}
+.chat-reasoning.nuo-thinking-wrap .nuo-thinking-panel-text{
+  margin:0;
+  padding:0;
+  color:var(--thinking-content-color,#777);
+  background:transparent!important;
+  border:0!important;
+  box-shadow:none!important;
+  font-size:12px;
+  line-height:1.7;
+  white-space:pre-wrap;
+}
 .chat-message-row.mine .chat-reasoning.nuo-thinking-wrap{align-self:flex-end;margin-left:auto;margin-right:2px}
 .chat-tool-record{margin:0 0 7px}
 
