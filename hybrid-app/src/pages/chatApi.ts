@@ -49,7 +49,25 @@ export async function streamChatReply(config:ChatApiConfig,messages:{role:'syste
       if(!streaming||contentType.includes('application/json')){const data=await response.json() as any;const msg=data?.choices?.[0]?.message||{};onDelta({text:typeof msg.content==='string'?msg.content:Array.isArray(msg.content)?msg.content.map((x:any)=>x?.text||'').join():'',reasoning:String(msg.reasoning_content||msg.reasoning||'')});return}
       if(!response.body)throw new Error('接口没有返回可读取的数据流');
       const reader=response.body.getReader(),decoder=new TextDecoder();let buffer='';
-      const lines=buffer.split(/\r?\n/);buffer=lines.pop()||'';for(const line of lines){if(!line.startsWith('data:'))continue;const data=line.slice(5).trim();if(!data||data==='[DONE]')continue;try{const payload=JSON.parse(data),delta=payload?.choices?.[0]?.delta||payload?.choices?.[0]?.message||{},raw=delta.content,text=typeof raw==='string'?raw:Array.isArray(raw)?raw.map((x:any)=>x?.text||'').join():'',reasoning=String(delta.reasoning_content||delta.reasoning||'');if(text||reasoning)onDelta({text,reasoning})}catch{}}
+      while(true){
+        const {done,value}=await reader.read();
+        if(done)break;
+        buffer+=decoder.decode(value,{stream:true});
+        const chunks=buffer.split(/\r?\n/);buffer=chunks.pop()||'';
+        for(const line of chunks){
+          if(!line.startsWith('data:'))continue;
+          const data=line.slice(5).trim();
+          if(!data||data==='[DONE]')continue;
+          try{
+            const payload=JSON.parse(data);
+            const delta=payload?.choices?.[0]?.delta||payload?.choices?.[0]?.message||{};
+            const raw=delta.content;
+            const text=typeof raw==='string'?raw:Array.isArray(raw)?raw.map((x:any)=>x?.text||'').join():'';
+            const reasoning=String(delta.reasoning_content||delta.reasoning||'');
+            if(text||reasoning)onDelta({text,reasoning});
+          }catch{/* ignore malformed or partial SSE frames */}
+        }
+      }
       return;
     }catch(error){if(signal.aborted)throw error;if(error instanceof TypeError)throw new Error(runtime.available&&runtime.platform==='android'?'Android 网络连接失败：'+error.message:'浏览器网络/CORS 错误：'+error.message);throw error}
   }
