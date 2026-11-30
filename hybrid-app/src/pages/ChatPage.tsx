@@ -6,7 +6,7 @@ import { readLegacyChatData, getRuntimeInfo, nativeSaveGeneratedFile } from '../
 import { migrateFlutterChatPreferences } from './chatPreferencesMigration';
 import { captureChatMemory, migrateFlutterMemories, searchChatMemories } from './chatMemory';
 import { loadChatApiConfig, streamChatReply, type ChatUsage } from './chatApi';
-import { buildChatFiles, extractChatFileBlocks, stripChatFileBlocks, stripChatFileBlocksForDisplay } from './chatFiles';
+import { buildChatFiles, extractChatFileBlocks, stripChatFileBlocks, stripChatFileBlocksForDisplay, isHtmlFileResponse } from './chatFiles';
 import {
   ArrowUp, Pause, CalendarDays, FilePlus2, ImagePlus, Menu, MoreHorizontal,
   Search, Settings2, Smile, X, Plus, MessageSquareText, ChevronDown
@@ -467,14 +467,14 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
         if(delta.usage)streamedUsage=delta.usage;
         setMessages(old=>old.map(item=>item.id===assistantId?{
           ...item,
-          text:stripChatFileBlocksForDisplay(streamedText,wantsFile?'html':undefined),
+          text:stripChatFileBlocksForDisplay(streamedText,wantsFile&&isHtmlFileResponse(streamedText)?'html':undefined),
           reasoning:streamedReasoning
         }:item));
         if(stickToLatestRef.current)listRef.current?.scrollTo({top:listRef.current.scrollHeight,behavior:'auto'});
       });
       if(streamedUsage)setMessages(old=>old.map(item=>item.id===assistantId?{...item,...streamedUsage}:item));
-      const fileBlocks=extractChatFileBlocks(streamedText,wantsFile?'html':undefined);
-      if(fileBlocks.length){try{const generatedAttachments=await buildChatFiles(fileBlocks);const displayText=stripChatFileBlocks(streamedText,wantsFile?'html':undefined).trim();setMessages(old=>old.map(item=>item.id===assistantId?{...item,text:displayText||'文件已制作完成。',generatedAttachments}:item))}catch(fileError){setMessages(old=>old.map(item=>item.id===assistantId?{...item,text:item.text+'\n\n（文件生成失败：'+(fileError instanceof Error?fileError.message:String(fileError))+'）'}:item))}}
+      const fileBlocks=extractChatFileBlocks(streamedText,wantsFile&&isHtmlFileResponse(streamedText)?'html':undefined);
+      if(fileBlocks.length){try{const generatedAttachments=await buildChatFiles(fileBlocks);const displayText=stripChatFileBlocks(streamedText,wantsFile&&isHtmlFileResponse(streamedText)?'html':undefined).trim();setMessages(old=>old.map(item=>item.id===assistantId?{...item,text:displayText||'文件已制作完成。',generatedAttachments}:item))}catch(fileError){setMessages(old=>old.map(item=>item.id===assistantId?{...item,text:item.text+'\n\n（文件生成失败：'+(fileError instanceof Error?fileError.message:String(fileError))+'）'}:item))}}
       setMessages(old=>old.map(item=>item.id===assistantId&&!item.text.trim()?{...item,text:'（接口已完成响应，但没有返回文本内容）'}:item));
     }catch(error){
       const message=controller.signal.aborted?'已停止生成':(error instanceof Error?error.message:'未知错误');
