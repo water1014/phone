@@ -314,10 +314,42 @@ if (gradleFile.pathname.endsWith('.kts')) {
   gradle = gradle.replace(/versionCode\s*=\s*[^\n]+/, 'versionCode = 100');
   gradle = gradle.replace(/versionName\s*=\s*[^\n]+/, 'versionName = "1.1.0"');
   gradle = gradle.replace(/minSdk\s*=\s*[^\n]+/, 'minSdk = 23');
+  if (!gradle.includes('xiaowoStableDebugSigning')) {
+    gradle = gradle.replace(/android\s*\{/, `android {
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file(System.getProperty("user.home") + "/.android/debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+    buildTypes {
+        getByName("debug") { signingConfig = signingConfigs.getByName("debug") }
+    }
+    // xiaowoStableDebugSigning
+`);
+  }
 } else {
   gradle = gradle.replace(/versionCode\s+\d+/, 'versionCode 100');
   gradle = gradle.replace(/versionName\s+["'][^"']+["']/, 'versionName "1.1.0"');
   gradle = gradle.replace(/minSdkVersion\s+\d+/, 'minSdkVersion 23');
+  if (!gradle.includes('xiaowoStableDebugSigning')) {
+    gradle = gradle.replace(/android\s*\{/, `android {
+    signingConfigs {
+        debug {
+            storeFile file(System.getProperty("user.home") + "/.android/debug.keystore")
+            storePassword "android"
+            keyAlias "androiddebugkey"
+            keyPassword "android"
+        }
+    }
+    buildTypes {
+        debug { signingConfig signingConfigs.debug }
+    }
+    // xiaowoStableDebugSigning
+`);
+  }
 }
 await writeFile(gradleFile, gradle, 'utf8');
 
