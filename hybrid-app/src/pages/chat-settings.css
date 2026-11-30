@@ -7,3 +7,26 @@
 .csp-section h2{margin-bottom:12px}
 .csp-row{min-height:48px}
 @media(max-width:380px){.csp-scroll{padding-left:13px;padding-right:13px}.csp-section{padding:14px 12px 10px}}
+
+/* Flutter-aligned profile and wallpaper controls */
+.csp-connection{width:100%;font:inherit;text-align:left;cursor:pointer;background:#fff;color:#222;border:1px solid #e7e7e7;border-radius:16px;margin:0 0 12px;padding:14px;display:flex;align-items:center;gap:10px}
+.csp-connection>span{display:flex;flex-direction:column;gap:4px;flex:1;min-width:0}
+.csp-connection b{font-size:13px;font-weight:600}
+.csp-connection small{font-size:10px;color:#888}
+.csp-connection>svg{color:#999;flex-shrink:0}
+.csp-avatar-pickers{display:flex;flex-direction:column;gap:7px;padding:7px 0 9px;border-bottom:1px solid #f0f0f0}
+.csp-avatar-pick{display:flex;align-items:center;gap:10px;min-height:48px;cursor:pointer}
+.csp-avatar-pick input,.csp-wallpaper-pick input{display:none}
+.csp-avatar-preview{width:35px;height:35px;flex:0 0 35px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:#eee;color:#555;font-size:12px;font-weight:600}
+.csp-avatar-preview img{width:100%;height:100%;object-fit:cover}
+.csp-avatar-pick>span:nth-child(2){display:flex;flex:1;min-width:0;flex-direction:column;gap:3px}
+.csp-avatar-pick b{font-size:12px;font-weight:500}
+.csp-avatar-pick small{font-size:10px;color:#999}
+.csp-avatar-pick>svg{color:#888}
+.csp-clear-assets{display:flex;align-items:center;gap:5px;align-self:flex-end;font-size:10px;color:#888;padding:5px}
+.csp-wallpaper-pick{display:block;width:100%;min-height:104px;overflow:hidden;border:1px dashed #ddd;border-radius:13px;background:#fafafa;cursor:pointer}
+.csp-wallpaper-pick>img{display:block;width:100%;height:140px;object-fit:cover}
+.csp-wallpaper-placeholder{height:104px;display:flex;align-items:center;justify-content:center;gap:8px;color:#888;font-size:11px}
+.csp-wallpaper-actions{display:flex;justify-content:flex-end;gap:15px;padding-top:8px}
+.csp-wallpaper-actions button{font-size:10px;color:#777;padding:7px 2px}
+.csp-wallpaper-actions button:last-child{color:#999}
