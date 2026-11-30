@@ -50,7 +50,7 @@ export async function streamChatReply(config:ChatApiConfig,messages:{role:'syste
   for(const url of endpoints(config.baseUrl)){
     try{
       if(runtime.available&&runtime.platform==='android'){
-        const nativeResponse=await nativeChatRequest(url,headers,requestBody,signal,onDelta);
+        const nativeResponse=await nativeChatRequest(url,headers,requestBody,signal,delta=>onDelta({text:delta.text,reasoning:delta.reasoning,usage:readUsage({usage:delta.usage})}));
         if(!nativeResponse)throw new Error('Android 原生网络请求没有返回结果，请重启应用后重试');
         if(nativeResponse.status===404||nativeResponse.status===405)continue;
         if(nativeResponse.status<200||nativeResponse.status>=300)throw new Error('HTTP '+nativeResponse.status+'：'+(nativeResponse.body||'').slice(0,320));
