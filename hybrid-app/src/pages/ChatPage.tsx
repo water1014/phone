@@ -127,13 +127,19 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
   },[messages]);
 
   useEffect(()=>{
-    let cancelled=false;const urls:string[]=[];
-    void Promise.all([readChatAsset('my-avatar'),readChatAsset('partner-avatar'),readChatAsset('chat-wallpaper')]).then(([mine,partner,wallpaper])=>{
-      if(cancelled)return;
-      const make=(blob:Blob|null)=>{if(!blob)return '';const url=URL.createObjectURL(blob);urls.push(url);return url;};
-      setChatAssets({myAvatar:make(mine),partnerAvatar:make(partner),wallpaper:make(wallpaper)});
-    }).catch(()=>{});
-    return()=>{cancelled=true;urls.forEach(URL.revokeObjectURL);};
+    let cancelled=false;let urls:string[]=[];
+    const loadAssets=async()=>{
+      try{
+        const [mine,partner,wallpaper]=await Promise.all([readChatAsset('my-avatar'),readChatAsset('partner-avatar'),readChatAsset('chat-wallpaper')]);
+        if(cancelled)return;
+        urls.forEach(URL.revokeObjectURL);urls=[];
+        const make=(blob:Blob|null)=>{if(!blob)return '';const url=URL.createObjectURL(blob);urls.push(url);return url;};
+        setChatAssets({myAvatar:make(mine),partnerAvatar:make(partner),wallpaper:make(wallpaper)});
+      }catch{/* optional profile and wallpaper assets */}
+    };
+    void loadAssets();
+    window.addEventListener('xiaowo:chat-profile-assets',loadAssets);
+    return()=>{cancelled=true;window.removeEventListener('xiaowo:chat-profile-assets',loadAssets);urls.forEach(URL.revokeObjectURL);};
   },[]);
   useEffect(() => {
     let cancelled=false;
