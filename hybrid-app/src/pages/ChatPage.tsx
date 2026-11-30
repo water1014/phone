@@ -471,7 +471,8 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
       const toPortableDataUrl=async(value:string|undefined):Promise<string|undefined>=>{
         if(!value)return undefined;
         if(value.startsWith('data:'))return value;
-        if(!value.startsWith('blob:'))return value;
+        if(/^https?:\\/\\//i.test(value))return value;
+        if(!/^(blob:|file:|content:)/i.test(value))return undefined;
         const response=await fetch(value);
         if(!response.ok)throw new Error('读取本机附件失败');
         const blob=await response.blob();
@@ -499,7 +500,7 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
           try{
             const portableValue=await toPortableDataUrl(value);
             if(portableValue)next[field]=portableValue;
-            else if(value.startsWith('blob:')||value.startsWith('file:')){next[field]=undefined;missing++;}
+            else{next[field]=undefined;missing++;}
           }catch{next[field]=undefined;missing++;}
         }
         return {...next,generatedAttachments:generatedAttachments.length?generatedAttachments:undefined,__backupMissingFiles:missing} as ChatMessage & {__backupMissingFiles:number};
@@ -520,7 +521,15 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
       const existingById=new Map(messages.map(item=>[item.id,item]));
       const knownIds=new Set(existingById.keys());
       const seenIncoming=new Map<string,any>();
-      const fingerprint=(item:any)=>JSON.stringify([item.role,item.time||'',item.text||'',item.imagePath||'',item.stickerUrl||'',item.audioPath||'',item.attachmentName||'']);
+      const fingerprint=(item:any)=>{
+        const portableIdentity=(value:any)=>{
+          if(typeof value!=='string'||!value)return '';
+          if(value.startsWith('data:'))return value.slice(0,48)+'|'+value.length+'|'+value.slice(-32);
+          return value;
+        };
+        const generated=Array.isArray(item.generatedAttachments)?item.generatedAttachments.map((file:any)=>[file?.name||'',file?.size||0,file?.mime||'',portableIdentity(file?.dataUrl)]):[];
+        return JSON.stringify([item.role,item.time||'',item.text||'',portableIdentity(item.imagePath),portableIdentity(item.stickerUrl),portableIdentity(item.audioPath),item.attachmentName||'',item.attachmentSize||0,portableIdentity(item.attachmentPath),generated]);
+      };
       const knownFingerprints=new Set(messages.map(fingerprint));
       let missingAttachments=0;
       let duplicateCount=0;
