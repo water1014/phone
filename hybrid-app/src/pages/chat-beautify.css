@@ -99,3 +99,10 @@
   .beautify-actions button{font-size:10px}
   .beautify-import-button b{font-size:11px}
 }
+
+.beautify-guide{display:flex;flex-direction:column;gap:8px;color:#666;font-size:11px;line-height:1.7}
+.beautify-guide p{margin:0}
+.beautify-guide b{color:#333;font-weight:600}
+.beautify-guide pre{box-sizing:border-box;max-width:100%;margin:0;padding:11px;overflow-x:auto;border:1px solid #e8e8e8;border-radius:10px;background:#f7f7f7;color:#333;font:10px/1.65 ui-monospace,SFMono-Regular,monospace;white-space:pre}
+.beautify-guide ul,.beautify-guide ol{display:flex;flex-direction:column;gap:5px;margin:0;padding-left:19px}
+.beautify-guide code{padding:1px 4px;border-radius:4px;background:#f0f0f0;color:#444;font:10px ui-monospace,SFMono-Regular,monospace;overflow-wrap:anywhere}
