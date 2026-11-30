@@ -434,7 +434,6 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
       const persona=[activeContact?.bio?.trim()?('简介：'+activeContact.bio.trim()):'',activeContact?.prompt?.trim()?('角色设定：'+activeContact.prompt.trim()):''].filter(Boolean).join('\n\n');
       if(persona)requestMessages.push({role:'system',content:'当前聊天联系人的资料与角色设定：\n'+persona});
       const wantsFile=/(生成|制作|做成|整理成|导出|发给我|给我|做一个|创建).{0,24}(文件|文档|表格|PPT|幻灯片|PDF|Word|Excel|网页|HTML|DOCX|XLSX|PPTX)|\.(docx|xlsx|pptx|pdf|html|csv)\b/i.test(text);
-      const wantsHtmlFile=wantsFile&&/(html|网页)/i.test(text);
       if(wantsFile)requestMessages.push({role:'system',content:'【文件交付协议】用户要的是可下载的真实文件，不是聊天里展示源码。优先使用 ```file filename="文件名.html" 这种专用文件块；HTML 请给出完整、可直接打开的 HTML 文档。若你输出普通 ```html 代码块，小窝也会尝试识别并转换成附件。正文只写简短说明，绝对不要把完整源码重复贴在正文。支持 docx、xlsx、pptx、pdf、html、txt、md、csv、json、xml、css、js、py、svg 等。'});
       for(const item of recentMessages){
         const quoted=item.replyToText?'[引用消息：'+(item.replyToMine?'我':(prefs.partnerName||'宋祁'))+'：'+item.replyToText+']\n':'';
@@ -468,14 +467,14 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
         if(delta.usage)streamedUsage=delta.usage;
         setMessages(old=>old.map(item=>item.id===assistantId?{
           ...item,
-          text:stripChatFileBlocksForDisplay(streamedText,wantsHtmlFile?'html':undefined),
+          text:stripChatFileBlocksForDisplay(streamedText,wantsFile?'html':undefined),
           reasoning:streamedReasoning
         }:item));
         if(stickToLatestRef.current)listRef.current?.scrollTo({top:listRef.current.scrollHeight,behavior:'auto'});
       });
       if(streamedUsage)setMessages(old=>old.map(item=>item.id===assistantId?{...item,...streamedUsage}:item));
-      const fileBlocks=extractChatFileBlocks(streamedText,wantsHtmlFile?'html':undefined);
-      if(fileBlocks.length){try{const generatedAttachments=await buildChatFiles(fileBlocks);const displayText=stripChatFileBlocks(streamedText,wantsHtmlFile?'html':undefined).trim();setMessages(old=>old.map(item=>item.id===assistantId?{...item,text:displayText||'文件已制作完成。',generatedAttachments}:item))}catch(fileError){setMessages(old=>old.map(item=>item.id===assistantId?{...item,text:item.text+'\n\n（文件生成失败：'+(fileError instanceof Error?fileError.message:String(fileError))+'）'}:item))}}
+      const fileBlocks=extractChatFileBlocks(streamedText,wantsFile?'html':undefined);
+      if(fileBlocks.length){try{const generatedAttachments=await buildChatFiles(fileBlocks);const displayText=stripChatFileBlocks(streamedText,wantsFile?'html':undefined).trim();setMessages(old=>old.map(item=>item.id===assistantId?{...item,text:displayText||'文件已制作完成。',generatedAttachments}:item))}catch(fileError){setMessages(old=>old.map(item=>item.id===assistantId?{...item,text:item.text+'\n\n（文件生成失败：'+(fileError instanceof Error?fileError.message:String(fileError))+'）'}:item))}}
       setMessages(old=>old.map(item=>item.id===assistantId&&!item.text.trim()?{...item,text:'（接口已完成响应，但没有返回文本内容）'}:item));
     }catch(error){
       const message=controller.signal.aborted?'已停止生成':(error instanceof Error?error.message:'未知错误');
