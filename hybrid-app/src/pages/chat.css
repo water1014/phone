@@ -139,3 +139,5 @@
   .chat-message-list{padding-left:12px;padding-right:12px}
   .chat-composer{padding-left:10px;padding-right:10px}
 }
+
+/* Rebuild trigger: include the matching streamed-scroll fix from ChatPage.tsx. */
