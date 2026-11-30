@@ -19,7 +19,7 @@ const defaults:Record<Provider,{baseUrl:string;model:string}>={
 const blank:Config={provider:'deepseek',...defaults.deepseek,apiKey:'',customHeaders:'',temperature:1,maxHistory:40,stream:true};
 const emptyExtra:ExtraApi={baseUrl:'',apiKey:'',model:''};
 type Props={onBack:()=>void};
-function modelsUrl(base:string){const clean=base.trim().replace(/\\/+$/,'');return clean.endsWith('/v1')?clean+'/models':clean+'/v1/models';}
+function modelsUrl(base:string){const clean=base.trim().replace(/\/+$/,'');return clean.endsWith('/v1')?clean+'/models':clean+'/v1/models';}
 async function fetchModels(api:ExtraApi,headersText=''):Promise<string[]>{
   if(!api.baseUrl.trim())throw new Error('请先填写接口地址');
   const headers:Record<string,string>={Accept:'application/json'};
