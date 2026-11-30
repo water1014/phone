@@ -92,6 +92,10 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
   const [actionMessageId, setActionMessageId] = useState<string | null>(null);
   const [replyingTo, setReplyingTo] = useState<ChatMessage | null>(null);
   const [expandedDetails, setExpandedDetails] = useState<Record<string, boolean>>({});
+  const [batchMode,setBatchMode]=useState(false);
+  const [selectedMessageIds,setSelectedMessageIds]=useState<string[]>([]);
+  const [favoritesOnly,setFavoritesOnly]=useState(false);
+  const backupInputRef=useRef<HTMLInputElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const stickToLatestRef = useRef(true);
@@ -125,6 +129,14 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
   useEffect(() => {
     if (archiveLoaded) void writeChatArchive(messages,conversationId);
   }, [messages, archiveLoaded, conversationId]);
+  useEffect(()=>{
+    const key='xiaowo.chat.draft.'+conversationId;
+    setDraft(localStorage.getItem(key)||'');
+  },[conversationId]);
+  useEffect(()=>{
+    const key='xiaowo.chat.draft.'+conversationId;
+    if(draft.trim())localStorage.setItem(key,draft);else localStorage.removeItem(key);
+  },[draft,conversationId]);
   useEffect(()=>{const update=(event:Event)=>setPrefs((event as CustomEvent<ChatPrefs>).detail||loadPrefs());window.addEventListener('xiaowo:chat-preferences',update);return()=>window.removeEventListener('xiaowo:chat-preferences',update);},[]);
   useEffect(()=>{
     let cancelled=false;
@@ -201,10 +213,11 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
   }
 
   const visible = useMemo(() => messages.filter(message => {
-    const matchesText = !query.trim() || message.text.toLowerCase().includes(query.trim().toLowerCase());
+    const searchText=[message.text,message.attachmentName||'',...(message.generatedAttachments||[]).map(file=>file.name)].join(' ').toLowerCase();
+    const matchesText = !query.trim() || searchText.includes(query.trim().toLowerCase());
     const matchesDate = !dateFilter || message.time.startsWith(dateFilter);
-    return matchesText && matchesDate;
-  }), [messages, query, dateFilter]);
+    return matchesText && matchesDate && (!favoritesOnly||!!message.favorite);
+  }), [messages, query, dateFilter, favoritesOnly]);
 
   function startMessagePress(id: string) {
     if (touchTimer.current !== null) window.clearTimeout(touchTimer.current);
@@ -422,6 +435,52 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
     setActionMessageId(null);
     notify('消息已从本机记录删除');
   }
+  function toggleReaction(message:ChatMessage,emoji:string){
+    setMessages(old=>old.map(item=>item.id===message.id?{...item,reactions:item.reactions?.includes(emoji)?item.reactions.filter(value=>value!==emoji):[...(item.reactions||[]),emoji]}:item));
+    setActionMessageId(null);
+  }
+  function toggleFavorite(message:ChatMessage){
+    setMessages(old=>old.map(item=>item.id===message.id?{...item,favorite:!item.favorite}:item));
+    setActionMessageId(null);notify(message.favorite?'已取消收藏':'已收藏这条消息');
+  }
+  function editMessageNote(message:ChatMessage){
+    const value=window.prompt('给这条消息添加备注（留空可清除）',message.note||'');
+    if(value===null)return;
+    setMessages(old=>old.map(item=>item.id===message.id?{...item,note:value.trim()||undefined}:item));
+    setActionMessageId(null);notify(value.trim()?'备注已保存':'备注已清除');
+  }
+  function togglePinned(message:ChatMessage){
+    setMessages(old=>old.map(item=>item.id===message.id?{...item,pinned:!item.pinned}:item));
+    setActionMessageId(null);notify(message.pinned?'已取消置顶':'已置顶这条消息');
+  }
+  function toggleSelected(id:string){setSelectedMessageIds(old=>old.includes(id)?old.filter(value=>value!==id):[...old,id]);}
+  function deleteSelected(){
+    if(!selectedMessageIds.length)return;
+    if(!window.confirm('确定从本机聊天记录中删除选中的 '+selectedMessageIds.length+' 条消息吗？'))return;
+    setMessages(old=>old.filter(item=>!selectedMessageIds.includes(item.id)));
+    setSelectedMessageIds([]);setBatchMode(false);notify('已删除所选消息');
+  }
+  function downloadTextFile(name:string,content:string,mime='text/plain;charset=utf-8'){
+    const blob=new Blob([content],{type:mime});const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download=name;document.body.appendChild(link);link.click();link.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1500);
+  }
+  function exportChat(selectedOnly=false){
+    const rows=selectedOnly?messages.filter(item=>selectedMessageIds.includes(item.id)):messages;
+    const payload={format:'xiaowo-chat-backup',version:1,conversationId,exportedAt:new Date().toISOString(),messages:rows};
+    downloadTextFile('小窝聊天备份-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify(payload,null,2),'application/json;charset=utf-8');
+    notify('已导出 '+rows.length+' 条原始消息');
+  }
+  async function importChatBackup(file:File){
+    try{
+      const parsed=JSON.parse(await file.text());
+      const incoming=Array.isArray(parsed)?parsed:parsed?.messages;
+      if(!Array.isArray(incoming)||!incoming.every(item=>item&&typeof item.id==='string'&&typeof item.text==='string'&&['user','assistant'].includes(item.role)))throw new Error('文件不是有效的小窝聊天备份');
+      const known=new Set(messages.map(item=>item.id));
+      const additions=incoming.filter(item=>!known.has(item.id)).map(item=>({...item,time:typeof item.time==='string'?item.time:new Date().toISOString()}));
+      setMessages(old=>[...old,...additions].sort((a,b)=>a.time.localeCompare(b.time)));
+      notify('已导入 '+additions.length+' 条新消息，原有记录已保留');
+    }catch(error){notify(error instanceof Error?error.message:'导入失败');}
+  }
+  function toggleCollapsed(message:ChatMessage){setMessages(old=>old.map(item=>item.id===message.id?{...item,expanded:!item.expanded}:item));}
   function quickReply(value: string) {
     setDraft(value);
     inputRef.current?.focus();
@@ -456,12 +515,18 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
           <button onClick={() => { setSearching(true); setShowMore(false); }}><Search size={16}/>搜索聊天记录</button>
           <button onClick={() => { setShowMore(false); onCreateConversation(); }}><Plus size={16}/>新建聊天窗口</button>
           <button onClick={() => { setShowMore(false); onOpenArchive(); }}><MessageSquareText size={16}/>聊天窗口与旧记录</button>
+          <button onClick={() => { setFavoritesOnly(value=>!value); setShowMore(false); }}><span>★</span>{favoritesOnly?'显示全部消息':'只看收藏消息'}</button>
+          <button onClick={() => { setBatchMode(true); setSelectedMessageIds([]); setShowMore(false); }}><span>☑</span>批量管理消息</button>
+          <button onClick={() => { exportChat(false); setShowMore(false); }}><span>⇩</span>导出聊天备份</button>
+          <button onClick={() => { backupInputRef.current?.click(); setShowMore(false); }}><span>⇧</span>导入聊天备份</button>
           <button onClick={() => { setDateFilter(dateFilter ? '' : new Date().toISOString().slice(0,10)); setShowMore(false); }}><CalendarDays size={16}/>{dateFilter ? '显示全部日期' : '查看今天的消息'}</button>
           <button onClick={() => { setShowMore(false); onOpenSettings(); }}><Settings2 size={16}/>聊天设置</button>
         </div>}
       </div>
     </header>
     {dateFilter && <div className="chat-date-filter"><CalendarDays size={14}/><span>日期筛选：{dateFilter}</span><button onClick={() => setDateFilter('')}><X size={14}/></button></div>}
+    {messages.some(item=>item.pinned)&&<div className="chat-pinned-strip"><span>置顶</span><button onClick={()=>{const item=messages.find(value=>value.pinned);if(item){setQuery('');setDateFilter('');listRef.current?.scrollTo({top:0,behavior:'smooth'});}}}>{messages.filter(item=>item.pinned).length} 条置顶消息</button></div>}
+    {batchMode&&<div className="chat-batch-toolbar"><span>已选 {selectedMessageIds.length} 条</span><button onClick={()=>setSelectedMessageIds(visible.map(item=>item.id))}>全选当前结果</button><button onClick={()=>exportChat(true)}>导出所选</button><button onClick={deleteSelected}>删除所选</button><button onClick={()=>{setBatchMode(false);setSelectedMessageIds([])}}>完成</button></div>}
     <div className="chat-message-area" ref={listRef}>
       {!archiveLoaded ? <div className="chat-empty-state"><strong>正在读取本机聊天记录…</strong><span>不会压缩或清理已有历史</span></div> : visible.length === 0 ? <div className="chat-empty-state">
         <div className="chat-empty-mark"><MessageSquareText size={23}/></div>
@@ -478,34 +543,41 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
           const compactPrevious = !!previous && previous.role === message.role && prefs.compact;
           return <div className={'chat-message-group msg-bubble-wrapper '+legacyGroupState+(compactPrevious?' compact-previous':'')} key={message.id}>
             {dayChanged && <div className="chat-time-divider">{new Date(message.time).toLocaleDateString('zh-CN', { month: 'long', day: 'numeric' })}</div>}
-            <div className={'chat-message-row mes ' + (!samePrevious?'first_mes ':'') + (!sameNext?'last_mes ':'') + (message.role === 'user' ? 'mine msg-me' : 'partner msg-them')} data-is-user={message.role === 'user' ? 'true' : 'false'} onContextMenu={event => {event.preventDefault();setActionMessageId(message.id);}}>
+            <div className={'chat-message-row mes ' + (!samePrevious?'first_mes ':'') + (!sameNext?'last_mes ':'') + (message.role === 'user' ? 'mine msg-me' : 'partner msg-them')+(selectedMessageIds.includes(message.id)?' is-selected':'')} data-is-user={message.role === 'user' ? 'true' : 'false'} onContextMenu={event => {event.preventDefault();setActionMessageId(message.id);}}>
               {message.role === 'assistant' && <div className={'chat-message-avatar mesAvatarWrapper msg-avatar-them-container'+(!prefs.showAvatar?' chat-avatar-disabled':'')} aria-hidden="true">祁</div>}
               <div className="chat-message-content msg-content-stack">
                 {message.role==='assistant'&&prefs.showName&&<label className="chat-message-name mes_name msg-name-custom">{prefs.partnerName||'宋祁'}</label>}
                 {prefs.showReasoning && message.reasoning?.trim() && <div className={'chat-reasoning chat-reasoning-outside-bubble mes_reasoning nuo-thinking-wrap'+(expandedDetails[message.id]?' is-open':'')} style={{background:'transparent',border:0,boxShadow:'none',padding:0,borderRadius:0}}><button onClick={()=>setExpandedDetails(old=>({...old,[message.id]:!old[message.id]}))}><span className="nuo-thinking-label">{'Thinking'}</span><span className="nuo-thinking-arrow">{expandedDetails[message.id]?'−':'+'}</span></button>{expandedDetails[message.id]&&<div className="nuo-thinking-panel"><p className="nuo-thinking-panel-text">{message.reasoning}</p></div>}</div>}
                 {message.replyToText && <div className={'msg-reply-block-detached '+(message.role==='user'?'msg-reply-detached-me':'msg-reply-detached-them')}><span className="msg-reply-detached-name">{message.role==='user'?'你':'宋祁'}</span><span className="msg-reply-detached-text">{message.replyToText}</span></div>}
+                {message.note&&<div className="chat-message-note">备注：{message.note}</div>}
                 {message.toolCalls?.length ? <div className="chat-tool-record"><button onClick={()=>setExpandedDetails(old=>({...old,[message.id+':tools']:!old[message.id+':tools']}))}><span>工具调用记录 · {message.toolCalls.length}</span><span>{expandedDetails[message.id+':tools']?'−':'+'}</span></button>{expandedDetails[message.id+':tools']&&message.toolCalls.map((tool,index)=><div className="chat-tool-item" key={index}><b>{tool.name}</b><span>{tool.summary || tool.status || '已记录'}</span></div>)}</div> : null}
                 {(() => {
                   const segments = replySegments(message.text,message.role==='assistant'?(message.replyLayoutOverride ?? prefs.replyLayout):0);
                   const bubbleClass = 'chat-bubble mes_block ' + (message.role === 'user' ? 'mine-bubble bubble-me-custom bubble-deco-me' : 'partner-bubble bubble-them-custom bubble-deco-them') + (message.role === 'assistant' && !prefs.showBubbles ? ' no-bubble' : '');
-                  return segments.map((part,index) => <div key={index} className={bubbleClass + (segments.length>1 ? ' chat-bubble-segment chat-bubble-segment-'+(index===0?'first':index===segments.length-1?'last':'middle') : '')} onTouchStart={() => startMessagePress(message.id)} onTouchEnd={cancelMessagePress} onTouchMove={cancelMessagePress} onTouchCancel={cancelMessagePress}>
+                  const longText=message.text.length>900;
+                  const displaySegments=longText&&!message.expanded?[message.text.slice(0,900)+'…']:segments;
+                  return displaySegments.map((part,index) => <div key={index} className={bubbleClass + (segments.length>1 ? ' chat-bubble-segment chat-bubble-segment-'+(index===0?'first':index===segments.length-1?'last':'middle') : '')} onTouchStart={() => startMessagePress(message.id)} onTouchEnd={cancelMessagePress} onTouchMove={cancelMessagePress} onTouchCancel={cancelMessagePress}>
                     {index===0 && (message.imagePath||message.stickerUrl)?.startsWith('data:image/') && <img className={'chat-message-image mes_img msg-image-wrapper'+(message.stickerUrl?' chat-message-sticker':'')} src={message.imagePath||message.stickerUrl} alt={message.stickerUrl?'聊天贴纸':'聊天图片'} onClick={()=>setImagePreview({src:message.imagePath||message.stickerUrl||'',alt:message.stickerUrl?'聊天贴纸':'聊天图片'})}/>}
                     {index===0 && message.attachmentPath?.startsWith('data:') && <a className="chat-message-file" href={message.attachmentPath} download={message.attachmentName||'附件'}><FilePlus2 size={19}/><span>{message.attachmentName||'附件'}<small>{formatFileSize(message.attachmentSize||0)}</small></span></a>}
                     {index===0 && message.generatedAttachments?.map((file,fileIndex)=><button type="button" className="chat-message-file chat-generated-file" key={fileIndex} onClick={()=>void saveGeneratedAttachment(file)}><FilePlus2 size={19}/><span>{file.name}<small>{formatFileSize(file.size)} · 点击保存</small></span></button>)}
                     <p className="mes_text">{part}</p>
+                    {longText&&<button className="chat-expand-message" onClick={()=>toggleCollapsed(message)}>{message.expanded?'收起全文':'展开全文'}</button>}
                   </div>);
                 })()}
+                {!!message.reactions?.length&&<div className="chat-message-reactions">{message.reactions.map(emoji=><button key={emoji} onClick={()=>toggleReaction(message,emoji)}>{emoji}</button>)}</div>}
                 {prefs.showTime&&<time className="chat-message-time mes_timer">{formatTime(message.time)}</time>}
               </div>
               {message.role === 'user' && <div className={'chat-message-avatar user-avatar mesAvatarWrapper msg-avatar-me-container'+(!prefs.showAvatar?' chat-avatar-disabled':'')} aria-hidden="true">我</div>}
             </div>
-            {actionMessageId===message.id && <div className={'chat-message-actions mes_buttons '+(message.role==='user'?'mine-actions':'partner-actions')}><button onClick={()=>quoteMessage(message)}>引用</button>{message.role==='assistant'&&<button onClick={()=>toggleMessageLayout(message)}>{(message.replyLayoutOverride ?? prefs.replyLayout)===1?'长段':'分句'}</button>}<button onClick={()=>copyMessage(message)}>复制</button>{message.role==='user'&&<button onClick={()=>editMessage(message)}>编辑</button>}<button onClick={()=>deleteMessage(message)}>删除</button><button onClick={()=>setActionMessageId(null)}>关闭</button></div>}
+            {batchMode&&<label className="chat-batch-check"><input type="checkbox" checked={selectedMessageIds.includes(message.id)} onChange={()=>toggleSelected(message.id)}/>选择</label>}
+            {actionMessageId===message.id && <div className={'chat-message-actions mes_buttons '+(message.role==='user'?'mine-actions':'partner-actions')}><button onClick={()=>quoteMessage(message)}>引用</button>{message.role==='assistant'&&<button onClick={()=>toggleMessageLayout(message)}>{(message.replyLayoutOverride ?? prefs.replyLayout)===1?'长段':'分句'}</button>}<button onClick={()=>copyMessage(message)}>复制</button><button onClick={()=>toggleReaction(message,'❤️')}>❤️</button><button onClick={()=>toggleReaction(message,'👍')}>👍</button><button onClick={()=>toggleFavorite(message)}>{message.favorite?'取消收藏':'收藏'}</button><button onClick={()=>editMessageNote(message)}>备注</button><button onClick={()=>togglePinned(message)}>{message.pinned?'取消置顶':'置顶'}</button>{message.role==='user'&&<button onClick={()=>editMessage(message)}>编辑</button>}<button onClick={()=>{setBatchMode(true);setSelectedMessageIds(old=>old.includes(message.id)?old:[...old,message.id]);setActionMessageId(null)}}>多选</button><button onClick={()=>deleteMessage(message)}>删除</button><button onClick={()=>setActionMessageId(null)}>关闭</button></div>}
           </div>;
         })}
       </div>}
       {showJumpLatest&&<button className="chat-jump-latest" onClick={jumpToLatest} aria-label="回到最新消息"><ChevronDown size={20}/></button>}
     </div>
     <footer className="chat-composer input-area-custom">
+      <input ref={backupInputRef} className="chat-hidden-file-input" type="file" accept=".json,application/json" onChange={event=>{const file=event.currentTarget.files?.[0];if(file)void importChatBackup(file);event.currentTarget.value='';}}/>
       <input ref={imageInputRef} className="chat-hidden-file-input" type="file" accept="image/*" onChange={e=>{const file=e.currentTarget.files?.[0];if(file)void handlePickedFile(file,'image');e.currentTarget.value='';}}/>
       <input ref={stickerInputRef} className="chat-hidden-file-input" type="file" accept="image/*" multiple onChange={e=>{const files=Array.from(e.currentTarget.files||[]);void addStickers(files);e.currentTarget.value='';}}/>
       <input ref={fileInputRef} className="chat-hidden-file-input" type="file" onChange={e=>{const file=e.currentTarget.files?.[0];if(file)void handlePickedFile(file,'file');e.currentTarget.value='';}}/>
@@ -533,7 +605,7 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
         <textarea className="input-box-custom" ref={inputRef} rows={1} value={draft} placeholder="说点什么吧…" onChange={e => {setDraft(e.target.value);resizeComposer(e.currentTarget);}} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && prefs.enterSend) { e.preventDefault(); send(); } }}/>
         <button className="chat-send-button" aria-label={sending?"停止生成":"发送"} onClick={()=>sending?abortRef.current?.abort():void send()} disabled={!sending&&!archiveLoaded}>{sending?<Pause size={19}/>:<ArrowUp size={21}/>}</button>
       </div>
-      <div className="chat-composer-hint">Enter 发送 · Shift + Enter 换行</div>
+      <div className="chat-composer-hint">{draft.trim()?'草稿已自动保存 · ':''}Enter 发送 · Shift + Enter 换行</div>
     </footer>
     {actionMessageId && <button className="chat-action-dismiss" aria-label="关闭消息操作" onClick={()=>setActionMessageId(null)}/>}
     {showMore && <button className="chat-menu-dismiss" aria-label="关闭菜单" onClick={() => setShowMore(false)}/>}

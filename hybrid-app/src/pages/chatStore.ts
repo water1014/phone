@@ -26,6 +26,11 @@ export type StoredChatMessage = {
   replyToMine?: boolean;
   replyLayoutOverride?: number;
   toolCalls?: {name:string;summary?:string;status?:string}[];
+  reactions?: string[];
+  favorite?: boolean;
+  note?: string;
+  pinned?: boolean;
+  expanded?: boolean;
 };
 
 const DB_NAME = 'xiaowo-chat-archive';
