@@ -11,38 +11,6 @@ function splitSelectors(value: string): string[] {
   parts.push(value.slice(start).trim()); return parts.filter(Boolean);
 }
 
-function scopeDocumentRootTokens(selector: string): string {
-  let output = '';
-  let quote = '';
-  let bracketDepth = 0;
-  for (let index = 0; index < selector.length;) {
-    const char = selector[index];
-    if (quote) {
-      output += char;
-      if (char === quote && selector[index - 1] !== '\\') quote = '';
-      index++;
-      continue;
-    }
-    if (char === '\"' || char === "'") { quote = char; output += char; index++; continue; }
-    if (char === '[') bracketDepth++;
-    if (char === ']') bracketDepth = Math.max(0, bracketDepth - 1);
-    if (bracketDepth === 0) {
-      if (selector.startsWith(':root', index) && !/[\w-]/.test(selector[index + 5] || '')) {
-        output += '.chat-page'; index += 5; continue;
-      }
-      const previous = selector[index - 1] || '';
-      const atTypeSelectorStart = index === 0 || /[\s>+~,(]/.test(previous);
-      const rootName = selector.startsWith('html', index) ? 'html' : selector.startsWith('body', index) ? 'body' : '';
-      if (atTypeSelectorStart && rootName && !/[\w-]/.test(selector[index + rootName.length] || '')) {
-        output += '.chat-page'; index += rootName.length; continue;
-      }
-    }
-    output += char; index++;
-  }
-  return output;
-}
-
-
 export function scopeChatCss(source: string): string {
   const cleanSource = source.replace(/^[\uFEFF\u200B-\u200F\u202A-\u202E\u2060-\u206F]+/, '');
   const sheet = new CSSStyleSheet();
