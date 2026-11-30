@@ -32,3 +32,15 @@
 .chat-replying-preview b{font-size:10px;color:#555}
 .chat-replying-preview small{font-size:10px;color:#999;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:260px}
 .chat-replying-preview button{width:28px;height:28px;display:grid;place-items:center;color:#888;flex-shrink:0}
+
+/* Comfortable mobile spacing */
+
+.chat-header{height:68px;padding-left:14px;padding-right:14px;gap:9px}
+.chat-message-list{padding:16px 16px 28px}
+.chat-message-group{margin-bottom:16px}
+.chat-message-row{gap:9px}
+.chat-bubble{padding:11px 13px 8px}
+.chat-bubble p{line-height:1.72}
+.chat-composer{padding:12px 15px calc(13px + env(safe-area-inset-bottom))}
+.chat-quick-replies{margin-bottom:10px}
+@media(max-width:380px){.chat-message-list{padding:13px 12px 24px}.chat-composer{padding-left:11px;padding-right:11px}}

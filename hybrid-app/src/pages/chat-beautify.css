@@ -21,3 +21,10 @@
 .beautify-color-item input::-webkit-color-swatch-wrapper{padding:0}
 .beautify-color-item input::-webkit-color-swatch{border:1px solid #ddd;border-radius:50%}
 @media(max-width:360px){.beautify-color-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Comfortable mobile spacing */
+
+.beautify-header{height:70px;padding-left:17px;padding-right:17px}
+.beautify-scroll{padding:17px 16px calc(30px + env(safe-area-inset-bottom))}
+.beautify-preview-card,.beautify-section{padding:16px;margin-bottom:14px;border-radius:16px}
+@media(max-width:380px){.beautify-scroll{padding-left:13px;padding-right:13px}}

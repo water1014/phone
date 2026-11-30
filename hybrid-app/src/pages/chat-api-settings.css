@@ -28,3 +28,11 @@
 .capi-save{height:48px;display:flex;align-items:center;justify-content:center;gap:8px;border-radius:14px;background:#222;color:#fff;font-size:12px;font-weight:600}
 .capi-save:disabled{opacity:.5}
 .capi-loading{margin:auto;color:#888;font-size:12px}
+
+/* Comfortable mobile spacing */
+
+.capi-header{height:72px;padding-left:17px;padding-right:17px}
+.capi-scroll{padding:17px 16px calc(30px + env(safe-area-inset-bottom));gap:14px}
+.capi-card{padding:17px;border-radius:16px}
+.capi-save{min-height:48px;margin-top:3px}
+@media(max-width:380px){.capi-scroll{padding-left:13px;padding-right:13px}.capi-card{padding:14px}}
