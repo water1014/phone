@@ -54,3 +54,20 @@
 .chat-message-row.partner .chat-message-time{color:#aaa}
 .chat-message-content .chat-bubble time{display:none}
 @media(max-width:360px){.chat-message-content{max-width:82%}}
+
+/* Chat surface refinements */
+.chat-person{position:relative;align-items:center;text-align:center;gap:0}
+.chat-person strong{max-width:42vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chat-person span:not(.chat-header-avatar){justify-content:center}
+.chat-header-avatar{width:26px;height:26px;display:grid;place-items:center;margin-bottom:3px;border-radius:50%;background:#e8e8e8;color:#555;font-size:12px;font-weight:600}
+.chat-message-area{position:relative}
+.chat-jump-latest{position:absolute;right:17px;bottom:17px;width:42px;height:42px;display:grid;place-items:center;border:1px solid #e8e8e8;border-radius:50%;background:#fff;color:#555;box-shadow:0 4px 16px #00000012;z-index:3}
+.chat-jump-latest:active{transform:translateY(1px);background:#f4f4f4}
+.chat-input-shell textarea{overflow-y:auto;scrollbar-width:thin;transition:height .12s ease}
+.chat-input-shell textarea:focus{outline:none}
+.chat-emoji-button{display:none!important}
+.chat-input-shell{align-items:flex-end}
+.chat-send-button{transition:background .15s,transform .15s}
+.chat-send-button:active{transform:scale(.94)}
+.chat-attach-menu{z-index:12}
+.chat-composer-hint{display:none}

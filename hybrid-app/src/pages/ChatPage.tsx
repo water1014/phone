@@ -8,7 +8,7 @@ import { captureChatMemory, migrateFlutterMemories, searchChatMemories } from '.
 import { loadChatApiConfig, streamChatReply } from './chatApi';
 import {
   ArrowUp, Pause, CalendarDays, FilePlus2, ImagePlus, Menu, MoreHorizontal,
-  Search, Settings2, Smile, X, Plus, MessageSquareText
+  Search, Settings2, Smile, X, Plus, MessageSquareText, ChevronDown
 } from 'lucide-react';
 import './chat.css';
 
@@ -67,6 +67,7 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [archiveLoaded, setArchiveLoaded] = useState(false);
   const [sending,setSending]=useState(false);
+  const [showJumpLatest,setShowJumpLatest]=useState(false);
   const [prefs,setPrefs]=useState<ChatPrefs>(loadPrefs);
   const [draft, setDraft] = useState('');
   const [searching, setSearching] = useState(false);
@@ -80,6 +81,7 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
   const [expandedDetails, setExpandedDetails] = useState<Record<string, boolean>>({});
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const stickToLatestRef = useRef(true);
   const touchTimer = useRef<number | null>(null);
   const abortRef = useRef<AbortController | null>(null);
 
@@ -144,7 +146,31 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
     return()=>{cancelled=true};
   },[]);
   useEffect(()=>{const css=prefs.customChatCss||'';if(!css.trim())return;const style=document.createElement('style');style.dataset.xiaowoChatTheme='true';style.textContent=scopeChatCss(css);document.head.appendChild(style);return()=>style.remove();},[prefs.customChatCss]);
-  useEffect(() => { listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: 'smooth' }); }, [messages.length]);
+  useEffect(() => {
+    const element=listRef.current;
+    if(!element)return;
+    const onScroll=()=>{
+      const distance=element.scrollHeight-element.scrollTop-element.clientHeight;
+      const near=distance<110;
+      stickToLatestRef.current=near;
+      setShowJumpLatest(!near&&messages.length>0);
+    };
+    element.addEventListener('scroll',onScroll,{passive:true});
+    onScroll();
+    return()=>element.removeEventListener('scroll',onScroll);
+  },[messages.length,archiveLoaded]);
+  useEffect(() => {
+    if(stickToLatestRef.current) listRef.current?.scrollTo({top:listRef.current.scrollHeight,behavior:'smooth'});
+  },[messages.length,archiveLoaded]);
+  function jumpToLatest(){
+    stickToLatestRef.current=true;
+    setShowJumpLatest(false);
+    listRef.current?.scrollTo({top:listRef.current.scrollHeight,behavior:'smooth'});
+  }
+  function resizeComposer(target:HTMLTextAreaElement){
+    target.style.height='auto';
+    target.style.height=Math.min(target.scrollHeight,116)+'px';
+  }
 
   const visible = useMemo(() => messages.filter(message => {
     const matchesText = !query.trim() || message.text.toLowerCase().includes(query.trim().toLowerCase());
@@ -174,6 +200,7 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
     setMessages(old=>[...old,userMessage,assistantMessage]);
     captureChatMemory(text,conversationId,userMessage.time);
     setDraft('');
+    if(inputRef.current)inputRef.current.style.height='auto';
     setShowAttach(false);
     setReplyingTo(null);
     setSending(true);
@@ -231,7 +258,7 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
           text:item.text+delta.text,
           reasoning:(item.reasoning||'')+delta.reasoning
         }:item));
-        listRef.current?.scrollTo({top:listRef.current.scrollHeight,behavior:'auto'});
+        if(stickToLatestRef.current)listRef.current?.scrollTo({top:listRef.current.scrollHeight,behavior:'auto'});
       });
       setMessages(old=>old.map(item=>item.id===assistantId&&!item.text.trim()?{...item,text:'（接口已完成响应，但没有返回文本内容）'}:item));
     }catch(error){
@@ -288,7 +315,7 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
   return <section className="chat-page" style={{'--chat-font-size':`${prefs.fontSize}px`,'--chat-bubble-radius':`${prefs.bubbleRadius}px`,'--chat-message-gap':`${prefs.chatSpacing ?? 13}px`,'--chat-page-color':prefs.chatPageColor || '#FAFAFA','--chat-header-color':prefs.chatHeaderColor || '#FAFAFA','--chat-composer-color':prefs.chatComposerColor || '#FAFAFA','--chat-input-color':prefs.chatInputColor || '#FFFFFF','--chat-border-color':prefs.chatBorderColor || '#E7E7E7','--my-bubble-color':prefs.myBubbleColor || '#333333','--partner-bubble-color':prefs.partnerBubbleColor || '#F1F1F1','--my-text-color':prefs.myTextColor || '#FFFFFF','--partner-text-color':prefs.partnerTextColor || '#222222','--my-bubble-opacity':prefs.myBubbleOpacity ?? 1,'--partner-bubble-opacity':prefs.partnerBubbleOpacity ?? 1,'--chat-input-radius':`${prefs.chatInputRadius ?? 23}px`} as CSSProperties}>
     <header className="chat-header">
       <button className="chat-header-button" aria-label="打开侧栏" onClick={onOpenDrawer}><Menu size={22}/></button>
-      <div className="chat-person"><strong>宋祁</strong><span><i/>在这里陪你</span></div>
+      <div className="chat-person">{prefs.showAvatar&&<span className="chat-header-avatar">{(prefs.partnerName||'宋祁').trim().slice(0,1)}</span>}<strong>{prefs.partnerName||'宋祁'}</strong><span><i/>在这里陪你</span></div>
       {searching && <input className="chat-search-input" autoFocus value={query} onChange={e => setQuery(e.target.value)} placeholder="搜索聊天记录"/>}
       <button className="chat-header-button" aria-label="搜索聊天" onClick={() => { setSearching(v => !v); setQuery(''); }}><Search size={20}/></button>
       <div className="chat-more-wrap">
@@ -342,11 +369,10 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
           {showAttach && <div className="chat-attach-menu">
             <button onClick={() => notify('图片选择功能将在原生文件能力迁移时接入。')}><ImagePlus size={18}/>图片</button>
             <button onClick={() => notify('文件选择功能将在原生文件能力迁移时接入。')}><FilePlus2 size={18}/>文件</button>
-            <button onClick={() => notify('表情包面板正在迁移。')}><Smile size={18}/>表情</button>
+            <button onClick={() => notify('表情包面板正在迁移。')}><Smile size={18}/>表情与贴纸</button>
           </div>}
         </div>
-        <textarea ref={inputRef} rows={1} value={draft} placeholder="说点什么吧…" onChange={e => setDraft(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && prefs.enterSend) { e.preventDefault(); send(); } }}/>
-        <button className="chat-emoji-button" aria-label="表情" onClick={() => notify('表情面板正在迁移。')}><Smile size={21}/></button>
+        <textarea ref={inputRef} rows={1} value={draft} placeholder="说点什么吧…" onChange={e => {setDraft(e.target.value);resizeComposer(e.currentTarget);}} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && prefs.enterSend) { e.preventDefault(); send(); } }}/>
         <button className="chat-send-button" aria-label={sending?"停止生成":"发送"} onClick={()=>sending?abortRef.current?.abort():void send()} disabled={!sending&&!archiveLoaded}>{sending?<Pause size={19}/>:<ArrowUp size={21}/>}</button>
       </div>
       <div className="chat-composer-hint">Enter 发送 · Shift + Enter 换行</div>
