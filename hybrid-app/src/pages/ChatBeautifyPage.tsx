@@ -5,7 +5,7 @@ import { scopeChatCss } from './chatCss';
 import './chat-beautify.css';
 
 type ThemePrefs = {
-  customChatCss?: string; chatThemeName?: string; chatPageColor?: string;
+  customChatCss?: string; chatThemeName?: string; customChatCssEnabled?: boolean; chatPageColor?: string;
   chatHeaderColor?: string; chatComposerColor?: string; chatInputColor?: string;
   chatBorderColor?: string; myBubbleColor?: string; partnerBubbleColor?: string;
   myTextColor?: string; partnerTextColor?: string; fontSize?: number;
@@ -42,15 +42,16 @@ export function ChatBeautifyPage({ onBack }: Props) {
   const [busy, setBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const activeCss = prefs.customChatCss || '';
+  const cssEnabled = prefs.customChatCssEnabled !== false;
 
   useEffect(() => {
-    if (!activeCss.trim()) return;
+    if (!activeCss.trim() || !cssEnabled) return;
     const style = document.createElement('style');
     style.dataset.xiaowoBeautifyPreview = 'true';
     style.textContent = scopeChatCss(activeCss);
     document.head.appendChild(style);
     return () => style.remove();
-  }, [activeCss]);
+  }, [activeCss, cssEnabled]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape' && editing) setEditing(false); };
@@ -88,7 +89,7 @@ export function ChatBeautifyPage({ onBack }: Props) {
       const adaptedSheet = new CSSStyleSheet();
       adaptedSheet.replaceSync(adapted);
       setCss(text);
-      update({ customChatCss: text, chatThemeName: file.name.replace(/\.css$/i, '') }, 'CSS 已导入，已清理隐藏字符并适配小窝聊天页');
+      update({ customChatCss: text, customChatCssEnabled: true, chatThemeName: file.name.replace(/\.css$/i, '') }, 'CSS 已导入并启用');
     } catch (error) {
       setNotice('导入失败：' + (error instanceof Error ? error.message : 'CSS 格式有误'));
     } finally { setBusy(false); if (fileRef.current) fileRef.current.value = ''; }
@@ -98,13 +99,13 @@ export function ChatBeautifyPage({ onBack }: Props) {
       const sheet = new CSSStyleSheet();
       sheet.replaceSync(css);
       scopeChatCss(css);
-      update({ customChatCss: css, chatThemeName: '自定义 CSS' }, 'CSS 已保存并应用');
+      update({ customChatCss: css, customChatCssEnabled: true, chatThemeName: '自定义 CSS' }, 'CSS 已保存并应用');
       setEditing(false);
     } catch (error) { setNotice('CSS 语法有误：' + (error instanceof Error ? error.message : '请检查代码')); }
   }
   function reset() {
     setCss('');
-    update({ customChatCss: '', chatThemeName: '雾白' }, '已清除自定义 CSS，恢复黑白默认样式');
+    update({ customChatCss: '', customChatCssEnabled: true, chatThemeName: '雾白', chatPageColor:'#FAFAFA', chatHeaderColor:'#FAFAFA', chatComposerColor:'#FAFAFA', chatInputColor:'#FFFFFF', chatBorderColor:'#E7E7E7', myBubbleColor:'#333333', partnerBubbleColor:'#F1F1F1', myTextColor:'#FFFFFF', partnerTextColor:'#222222', fontSize:14, bubbleRadius:19, chatInputRadius:23, chatSpacing:13, myBubbleOpacity:1, partnerBubbleOpacity:1 }, '已恢复雾白默认主题');
   }
   return <section className="beautify-page">
     <header className="beautify-header">
@@ -114,7 +115,7 @@ export function ChatBeautifyPage({ onBack }: Props) {
     </header>
     <div className="beautify-scroll">
       <section className="beautify-preview-card">
-        <div className="beautify-card-heading"><div><b>实时预览</b><small>主题应用在聊天页面，不只是预览卡片</small></div><span className={activeCss ? 'beautify-status active' : 'beautify-status'}>{activeCss ? '已载入 CSS' : '默认样式'}</span></div>
+        <div className="beautify-card-heading"><div><b>实时预览</b><small>主题应用在聊天页面，不只是预览卡片</small></div><span className={activeCss && cssEnabled ? 'beautify-status active' : 'beautify-status'}>{activeCss ? (cssEnabled ? '已启用 CSS' : 'CSS 已暂停') : '默认样式'}</span></div>
         <div className="beautify-phone-preview chat-page" style={{"--chat-font-size":`${prefs.fontSize ?? 14}px`,"--chat-bubble-radius":`${prefs.bubbleRadius ?? 19}px`,"--chat-message-gap":`${prefs.chatSpacing ?? 13}px`,"--chat-page-color":prefs.chatPageColor || '#FAFAFA',"--chat-header-color":prefs.chatHeaderColor || '#FAFAFA',"--chat-composer-color":prefs.chatComposerColor || '#FAFAFA',"--chat-input-color":prefs.chatInputColor || '#FFFFFF',"--chat-border-color":prefs.chatBorderColor || '#E7E7E7',"--my-bubble-color":prefs.myBubbleColor || '#333333',"--partner-bubble-color":prefs.partnerBubbleColor || '#F1F1F1',"--my-text-color":prefs.myTextColor || '#FFFFFF',"--partner-text-color":prefs.partnerTextColor || '#222222',"--my-bubble-opacity":prefs.myBubbleOpacity ?? 1,"--partner-bubble-opacity":prefs.partnerBubbleOpacity ?? 1,"--chat-input-radius":`${prefs.chatInputRadius ?? 23}px`} as CSSProperties}>
           <header className="bp-header chat-header chat-header-custom">
             <button className="chat-header-button header-btn-back" aria-label="打开侧栏">‹</button>
@@ -170,7 +171,7 @@ export function ChatBeautifyPage({ onBack }: Props) {
           <button className="beautify-import-button" onClick={() => fileRef.current?.click()} disabled={busy}><Upload size={19}/><span><b>{busy ? '正在读取主题…' : '选择 CSS 文件'}</b><small>从手机文件中导入 .css</small></span></button>
           <button onClick={() => downloadCss(activeCss || DEFAULT_CSS, (prefs.chatThemeName || 'xiaowo-chat-theme') + '.css')}><Download size={17}/>导出 CSS</button>
         </div>
-        <div className="beautify-file-state"><span className={activeCss ? 'file-dot active' : 'file-dot'}/><span>{activeCss ? (prefs.chatThemeName || '自定义主题') + ' · ' + activeCss.length.toLocaleString() + ' 字符' : '尚未导入主题文件'}</span><button onClick={() => { setCss(activeCss); setEditing(true); }}>编辑 CSS</button></div>
+        <div className="beautify-file-state"><span className={activeCss && cssEnabled ? 'file-dot active' : 'file-dot'}/><span>{activeCss ? (prefs.chatThemeName || '自定义主题') + ' · ' + activeCss.length.toLocaleString() + ' 字符' + (cssEnabled ? ' · 已启用' : ' · 已暂停') : '尚未导入主题文件'}</span>{activeCss && <button onClick={() => update({customChatCssEnabled:!cssEnabled}, cssEnabled ? '已暂停 CSS，基础样式仍可使用' : '已重新启用 CSS 主题')}>{cssEnabled ? '暂停主题' : '启用主题'}</button>}<button onClick={() => { setCss(activeCss); setEditing(true); }}>编辑 CSS</button></div>
         <p className="beautify-help">CSS 原文件会完整保存在本机，聊天时自动适配糯叽机的消息、头像、思考过程、顶栏和输入区选择器。主题中依赖糯叽机专属功能或外部图片的部分，若小窝没有对应组件则不会生效。</p>
       </section>
       <section className="beautify-section">
