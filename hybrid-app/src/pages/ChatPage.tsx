@@ -465,10 +465,24 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
   }
   async function exportChat(selectedOnly=false){
     try{
-      // readChatArchive hydrates IndexedDB-backed generated files into portable data URLs.
+      // Hydrate generated-file blobs, then make every local blob URL portable before export.
       const archived=await readChatArchive(conversationId);
       const archivedById=new Map(archived.map(item=>[item.id,item]));
-      const portable=messages.map(message=>{
+      const toPortableDataUrl=async(value:string|undefined):Promise<string|undefined>=>{
+        if(!value)return undefined;
+        if(value.startsWith('data:'))return value;
+        if(!value.startsWith('blob:'))return value;
+        const response=await fetch(value);
+        if(!response.ok)throw new Error('读取本机附件失败');
+        const blob=await response.blob();
+        return await new Promise<string>((resolve,reject)=>{
+          const reader=new FileReader();
+          reader.onload=()=>typeof reader.result==='string'?resolve(reader.result):reject(new Error('附件转换失败'));
+          reader.onerror=()=>reject(reader.error||new Error('附件读取失败'));
+          reader.readAsDataURL(blob);
+        });
+      };
+      const portable=await Promise.all(messages.map(async message=>{
         const stored=archivedById.get(message.id);
         const storedFiles=stored?.generatedAttachments||[];
         let missing=0;
@@ -478,14 +492,24 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
           const {blobKey: _blobKey,...portableFile}=file;
           return [{...portableFile,dataUrl}];
         });
-        return {...message,generatedAttachments:generatedAttachments.length?generatedAttachments:undefined,__backupMissingFiles:missing} as ChatMessage & {__backupMissingFiles:number};
-      });
+        const next={...message} as ChatMessage;
+        for(const field of ['imagePath','stickerUrl','audioPath','attachmentPath'] as const){
+          const value=message[field];
+          if(typeof value!=='string'||!value)continue;
+          try{
+            const portableValue=await toPortableDataUrl(value);
+            if(portableValue)next[field]=portableValue;
+            else if(value.startsWith('blob:')||value.startsWith('file:')){next[field]=undefined;missing++;}
+          }catch{next[field]=undefined;missing++;}
+        }
+        return {...next,generatedAttachments:generatedAttachments.length?generatedAttachments:undefined,__backupMissingFiles:missing} as ChatMessage & {__backupMissingFiles:number};
+      }));
       const selected=selectedOnly?portable.filter(item=>selectedMessageIds.includes(item.id)):portable;
       const missingAttachments=selected.reduce((sum,item)=>sum+item.__backupMissingFiles,0);
       const rows=selected.map(({__backupMissingFiles,...item})=>item);
-      const payload={format:'xiaowo-chat-backup',version:2,attachmentsIncluded:true,conversationId,exportedAt:new Date().toISOString(),missingAttachments,messages:rows};
+      const payload={format:'xiaowo-chat-backup',version:3,attachmentsIncluded:true,conversationId,exportedAt:new Date().toISOString(),missingAttachments,messages:rows};
       downloadTextFile('小窝聊天备份-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify(payload,null,2),'application/json;charset=utf-8');
-      notify('已导出 '+rows.length+' 条原始消息'+(missingAttachments?'；有 '+missingAttachments+' 个附件因本机原文件缺失未能打包':'，附件数据已一并打包'));
+      notify('已导出 '+rows.length+' 条原始消息'+(missingAttachments?'；有 '+missingAttachments+' 个附件因原文件不可读取未能打包':'，本机图片、音频、文件及生成附件已一并打包'));
     }catch(error){notify(error instanceof Error?error.message:'导出失败');}
   }
   async function importChatBackup(file:File){
@@ -493,21 +517,48 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
       const parsed=JSON.parse(await file.text());
       const incoming=Array.isArray(parsed)?parsed:parsed?.messages;
       if(!Array.isArray(incoming)||!incoming.every(item=>item&&typeof item.id==='string'&&typeof item.text==='string'&&['user','assistant'].includes(item.role)))throw new Error('文件不是有效的小窝聊天备份');
-      const known=new Set(messages.map(item=>item.id));
+      const existingById=new Map(messages.map(item=>[item.id,item]));
+      const knownIds=new Set(existingById.keys());
+      const seenIncoming=new Map<string,any>();
+      const fingerprint=(item:any)=>JSON.stringify([item.role,item.time||'',item.text||'',item.imagePath||'',item.stickerUrl||'',item.audioPath||'',item.attachmentName||'']);
+      const knownFingerprints=new Set(messages.map(fingerprint));
       let missingAttachments=0;
-      const additions=incoming.filter(item=>!known.has(item.id)).map(item=>{
-        const generatedAttachments=Array.isArray(item.generatedAttachments)?item.generatedAttachments.flatMap((file:any)=>{
-          if(!file||typeof file.name!=='string'||typeof file.mime!=='string')return [];
-          // Blob keys belong to the source device. Recreate local IndexedDB blobs from embedded data.
-          const {blobKey: _sourceBlobKey,...portableFile}=file;
+      let duplicateCount=0;
+      const additions:ChatMessage[]=[];
+      for(const item of incoming){
+        const priorIncoming=seenIncoming.get(item.id);
+        if(priorIncoming){
+          if(fingerprint(priorIncoming)===fingerprint(item)){duplicateCount++;continue;}
+        }
+        const existing=existingById.get(item.id);
+        if(existing&&fingerprint(existing)===fingerprint(item)){duplicateCount++;seenIncoming.set(item.id,item);continue;}
+        if(knownFingerprints.has(fingerprint(item))){duplicateCount++;seenIncoming.set(item.id,item);continue;}
+        let id=String(item.id);
+        if(knownIds.has(id)){
+          id=typeof crypto!=='undefined'&&'randomUUID' in crypto?crypto.randomUUID():'import-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10);
+        }
+        knownIds.add(id);
+        seenIncoming.set(item.id,item);
+        const {generatedAttachments: _oldAttachments,...rawMessage}=item;
+        const message={...rawMessage,id} as ChatMessage;
+        for(const field of ['imagePath','stickerUrl','audioPath','attachmentPath'] as const){
+          const value=message[field];
+          if(typeof value==='string'&&(value.startsWith('blob:')||value.startsWith('file:'))){message[field]=undefined;missingAttachments++;}
+        }
+        const generatedAttachments=Array.isArray(item.generatedAttachments)?item.generatedAttachments.flatMap((attachment:any)=>{
+          if(!attachment||typeof attachment.name!=='string'||typeof attachment.mime!=='string')return [];
+          // Blob keys are device-local. Only embedded data URLs can be restored on another device.
+          const {blobKey: _sourceBlobKey,...portableFile}=attachment;
           if(typeof portableFile.dataUrl!=='string'||!portableFile.dataUrl.startsWith('data:')){missingAttachments++;return [];}
           return [portableFile];
         }):undefined;
-        const {generatedAttachments: _oldAttachments,...message}=item;
-        return {...message,generatedAttachments:generatedAttachments?.length?generatedAttachments:undefined,time:typeof item.time==='string'?item.time:new Date().toISOString()} as ChatMessage;
-      });
+        message.generatedAttachments=generatedAttachments?.length?generatedAttachments:undefined;
+        message.time=typeof item.time==='string'?item.time:new Date().toISOString();
+        additions.push(message);
+        knownFingerprints.add(fingerprint(message));
+      }
       setMessages(old=>[...old,...additions].sort((a,b)=>a.time.localeCompare(b.time)));
-      notify('已导入 '+additions.length+' 条新消息，原有记录已保留'+(missingAttachments?'；有 '+missingAttachments+' 个附件缺少原始数据，未恢复':'，附件将重新写入本机存储'));
+      notify('已导入 '+additions.length+' 条新消息，跳过 '+duplicateCount+' 条重复记录，原有记录已保留'+(missingAttachments?'；有 '+missingAttachments+' 个附件缺少可恢复的原始数据':'，可携带附件将重新写入本机存储'));
     }catch(error){notify(error instanceof Error?error.message:'导入失败');}
   }
   function toggleCollapsed(message:ChatMessage){setMessages(old=>old.map(item=>item.id===message.id?{...item,expanded:!item.expanded}:item));}
