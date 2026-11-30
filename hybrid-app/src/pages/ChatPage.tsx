@@ -181,7 +181,8 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
     abortRef.current=controller;
     try{
       const config=await loadChatApiConfig();
-      const recentMessages=history.slice(-40);
+      const recentLimit=Math.max(0,Math.min(100,config.maxHistory??40));
+      const recentMessages=recentLimit===0?history.slice(-1):history.slice(-(recentLimit+1));
       const requestMessages:{role:'system'|'user'|'assistant';content:string}[]=[];
       const triggers=new Set(['always',prefs.narratorEnabled===false?'narrator_off':'narrator_on',prefs.replyLayout===1?'reply_chat':'reply_long']);
       let managed:any[]=[];

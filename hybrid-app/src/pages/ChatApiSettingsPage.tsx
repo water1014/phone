@@ -1,34 +1,72 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, Eye, EyeOff, LockKeyhole, Save } from 'lucide-react';
-import { loadChatApiConfig, streamChatReply, type ChatApiConfig, type ChatApiProvider } from './chatApi';
-import { writeSecureValue } from '../native';
+import { ArrowLeft, Eye, EyeOff, LockKeyhole, Save, RefreshCw, Plus, Trash2 } from 'lucide-react';
+import { loadChatApiConfig, type ChatApiConfig, type ChatApiProvider } from './chatApi';
+import { readSecureValue, writeSecureValue } from '../native';
 import './chat-api-settings.css';
 
 type Provider = ChatApiProvider;
 type Config = ChatApiConfig;
+type ExtraApi = { baseUrl:string; apiKey:string; model:string };
+type Preset = { id:string; name:string; config:Config };
 const KEY='xiaowo.chat.api.config.v1';
+const EXTRA_KEY='xiaowo.chat.api.extra.v1';
+const PRESET_KEY='chat.api.presets';
 const defaults:Record<Provider,{baseUrl:string;model:string}>={
   deepseek:{baseUrl:'https://api.deepseek.com',model:'deepseek-reasoner'},
   opencode:{baseUrl:'https://opencode.ai/inference/go/openai',model:'deepseek-v4.1-flash'},
   openai:{baseUrl:'',model:''}
 };
-const blank:Config={provider:'deepseek',...defaults.deepseek,apiKey:'',customHeaders:''};
+const blank:Config={provider:'deepseek',...defaults.deepseek,apiKey:'',customHeaders:'',temperature:1,maxHistory:40,stream:true};
+const emptyExtra:ExtraApi={baseUrl:'',apiKey:'',model:''};
 type Props={onBack:()=>void};
+function modelsUrl(base:string){const clean=base.trim().replace(/\\/+$/,'');return clean.endsWith('/v1')?clean+'/models':clean+'/v1/models';}
+async function fetchModels(api:ExtraApi,headersText=''):Promise<string[]>{
+  if(!api.baseUrl.trim())throw new Error('请先填写接口地址');
+  const headers:Record<string,string>={Accept:'application/json'};
+  if(api.apiKey.trim())headers.Authorization='Bearer '+api.apiKey.trim();
+  if(headersText.trim()){
+    const parsed=JSON.parse(headersText);
+    if(!parsed||Array.isArray(parsed)||typeof parsed!=='object')throw new Error('请求头必须是 JSON 对象');
+    Object.assign(headers,parsed);
+  }
+  const response=await fetch(modelsUrl(api.baseUrl),{headers});
+  if(!response.ok)throw new Error('HTTP '+response.status+'：'+(await response.text()).slice(0,240));
+  const data=await response.json() as any;
+  const list=Array.isArray(data?.data)?data.data:Array.isArray(data?.models)?data.models:[];
+  return list.map((item:any)=>String(item?.id||item?.name||'')).filter(Boolean).sort((a:string,b:string)=>a.localeCompare(b));
+}
 export function ChatApiSettingsPage({onBack}:Props){
   const [config,setConfig]=useState<Config>(blank);
+  const [secondary,setSecondary]=useState<ExtraApi>(emptyExtra);
+  const [embedding,setEmbedding]=useState<ExtraApi>(emptyExtra);
+  const [presets,setPresets]=useState<Preset[]>([]);
+  const [presetName,setPresetName]=useState('');
+  const [selectedPreset,setSelectedPreset]=useState('');
+  const [models,setModels]=useState<string[]>([]);
+  const [secondaryModels,setSecondaryModels]=useState<string[]>([]);
+  const [embeddingModels,setEmbeddingModels]=useState<string[]>([]);
+  const [modelBusy,setModelBusy]=useState('');
   const [loading,setLoading]=useState(true);
   const [saving,setSaving]=useState(false);
   const [showKey,setShowKey]=useState(false);
+  const [showSecondaryKey,setShowSecondaryKey]=useState(false);
+  const [showEmbeddingKey,setShowEmbeddingKey]=useState(false);
   const [error,setError]=useState('');
   const [notice,setNotice]=useState('');
-  const [testing,setTesting]=useState(false);
   const [testResult,setTestResult]=useState('');
+  const [testing,setTesting]=useState(false);
   useEffect(()=>{
     let live=true;
     void (async()=>{
-      const stored=await loadChatApiConfig();
+      const [stored,extraRaw,presetRaw]=await Promise.all([
+        loadChatApiConfig(),
+        readSecureValue('chat.api.extra'),
+        readSecureValue(PRESET_KEY)
+      ]);
       if(!live)return;
       setConfig(stored);
+      try{const parsed=JSON.parse(extraRaw||'{}');setSecondary({...emptyExtra,...parsed.secondary});setEmbedding({...emptyExtra,...parsed.embedding})}catch{}
+      try{const parsed=JSON.parse(presetRaw||'[]');if(Array.isArray(parsed))setPresets(parsed)}catch{}
       setLoading(false);
     })();
     return()=>{live=false};
@@ -41,8 +79,8 @@ export function ChatApiSettingsPage({onBack}:Props){
   }
   async function save(){
     setError('');setNotice('');
-    if(!config.baseUrl.trim()){setError('请填写接口地址');return}
-    if(!config.model.trim()){setError('请填写模型名称');return}
+    if(!config.baseUrl.trim()){setError('请填写主 API 接口地址');return}
+    if(!config.model.trim()){setError('请填写主 API 模型名称');return}
     if(config.customHeaders.trim()){
       try{const parsed=JSON.parse(config.customHeaders);if(!parsed||Array.isArray(parsed)||typeof parsed!=='object')throw new Error()}
       catch{setError('自定义请求头必须是 JSON 对象');return}
@@ -51,52 +89,102 @@ export function ChatApiSettingsPage({onBack}:Props){
     if(!hasAuth){setError('请填写 API Key，或在自定义请求头中配置认证信息');return}
     setSaving(true);
     try{
-      localStorage.setItem(KEY,JSON.stringify({provider:config.provider,baseUrl:config.baseUrl.trim(),model:config.model.trim()}));
-      const keySaved=await writeSecureValue('chat.api.key',config.apiKey.trim());
-      const headersSaved=await writeSecureValue('chat.api.headers',config.customHeaders.trim());
-      if(!keySaved||!headersSaved){
+      localStorage.setItem(KEY,JSON.stringify({provider:config.provider,baseUrl:config.baseUrl.trim(),model:config.model.trim(),temperature:config.temperature,maxHistory:config.maxHistory,stream:config.stream}));
+      const [keySaved,headersSaved,extraSaved]=await Promise.all([
+        writeSecureValue('chat.api.key',config.apiKey.trim()),
+        writeSecureValue('chat.api.headers',config.customHeaders.trim()),
+        writeSecureValue('chat.api.extra',JSON.stringify({secondary,embedding}))
+      ]);
+      if(!keySaved||!headersSaved||!extraSaved){
         sessionStorage.setItem('xiaowo.chat.api.preview-secret',config.apiKey.trim());
         sessionStorage.setItem('xiaowo.chat.api.preview-headers',config.customHeaders.trim());
-        setNotice('网页预览已暂存配置。安装到 Android 后，密钥会由系统安全存储保护。');
-      }else setNotice('接口配置已保存，密钥由 Android Keystore 加密保护。');
+        setNotice('网页预览已暂存主 API 密钥。副 API / Embedding 密钥需在 Android 安装版使用安全存储。');
+      }else setNotice('主 API、副 API 与 Embedding 配置已保存，密钥由 Android Keystore 加密保护。');
       window.dispatchEvent(new CustomEvent('xiaowo:chat-api-updated'));
     }catch(e){setError(e instanceof Error?e.message:'保存失败')}
     finally{setSaving(false)}
   }
   async function testConnection(){
     setError('');setNotice('');setTestResult('');setTesting(true);
-    const controller=new AbortController();
-    const timeout=window.setTimeout(()=>controller.abort(),45000);
-    let answer='';
+    const controller=new AbortController();const timeout=window.setTimeout(()=>controller.abort(),45000);let answer='';
     try{
-      await streamChatReply(config,[{role:'user',content:'请只回复：连接成功'}],controller.signal,delta=>{answer+=delta.text;});
-      setTestResult(answer.trim()?('连接成功：'+answer.trim().slice(0,160)):'接口请求成功，但没有收到文本内容。请确认模型名称和服务商返回格式。');
-    }catch(e){
-      const message=e instanceof Error?e.message:String(e);
-      setTestResult(controller.signal.aborted?'连接测试超时（45 秒），请检查网络或服务商状态。':message);
-    }finally{window.clearTimeout(timeout);setTesting(false);}
+      const {streamChatReply}=await import('./chatApi');
+      await streamChatReply(config,[{role:'user',content:'请只回复：连接成功'}],controller.signal,delta=>{answer+=delta.text});
+      setTestResult(answer.trim()?('连接成功：'+answer.trim().slice(0,160)):'接口请求成功，但没有收到文本内容。');
+    }catch(e){setTestResult(controller.signal.aborted?'连接测试超时（45 秒）。':e instanceof Error?e.message:String(e))}
+    finally{window.clearTimeout(timeout);setTesting(false)}
+  }
+  async function pullModels(which:'main'|'secondary'|'embedding'){
+    setModelBusy(which);setError('');setNotice('');
+    try{
+      const source=which==='main'?{baseUrl:config.baseUrl,apiKey:config.apiKey,model:config.model}:which==='secondary'?secondary:embedding;
+      const result=await fetchModels(source,which==='main'?config.customHeaders:'');
+      if(which==='main')setModels(result);else if(which==='secondary')setSecondaryModels(result);else setEmbeddingModels(result);
+      if(!result.length)setNotice('接口可访问，但没有返回标准模型列表。可以继续手动填写模型 ID。');
+      else setNotice('已获取 '+result.length+' 个模型，点选即可填入。');
+    }catch(e){setError('模型列表获取失败：'+(e instanceof Error?e.message:String(e))+'。部分服务商不开放 /models 或有跨域限制，可手动填写模型 ID。')}
+    finally{setModelBusy('')}
+  }
+  async function savePreset(){
+    const name=presetName.trim();if(!name){setError('先给预设起个名字');return}
+    const next=[{id:'preset-'+Date.now(),name,config:{...config}},...presets];
+    setPresets(next);setPresetName('');
+    const ok=await writeSecureValue(PRESET_KEY,JSON.stringify(next));
+    if(!ok){setError('预设密钥无法安全保存，请在 Android 安装版中操作');return}
+    setNotice('预设已保存（包含密钥和请求头，加密保存在本机）。');
+  }
+  async function loadPreset(){
+    const item=presets.find(p=>p.id===selectedPreset);if(!item)return;
+    setConfig({...item.config});setModels([]);setNotice('已载入预设，检查后点击保存接口配置即可生效。');
+  }
+  async function deletePreset(){
+    const next=presets.filter(p=>p.id!==selectedPreset);setPresets(next);setSelectedPreset('');
+    const ok=await writeSecureValue(PRESET_KEY,JSON.stringify(next));
+    if(!ok)setError('预设删除未能写入安全存储');else setNotice('预设已删除。');
   }
   if(loading)return <section className="chat-api-page"><div className="capi-loading">正在读取接口配置…</div></section>;
   return <section className="chat-api-page">
-    <header className="capi-header"><button onClick={onBack} aria-label="返回"><ArrowLeft size={21}/></button><div><h1>聊天接口</h1><p>连接模型服务，密钥仅保存在本机</p></div></header>
+    <header className="capi-header"><button onClick={onBack} aria-label="返回"><ArrowLeft size={21}/></button><div><h1>模型与 API</h1><p>主模型、辅助模型和生成参数</p></div></header>
     <div className="capi-scroll">
-      <section className="capi-card"><h2>服务商</h2>
-        <div className="capi-provider-grid">
-          {([['deepseek','DeepSeek 官方'],['opencode','OpenCode Go'],['openai','OpenAI 兼容']] as [Provider,string][]).map(([id,label])=><button key={id} className={config.provider===id?'active':''} onClick={()=>selectProvider(id)}>{label}</button>)}
-        </div>
+      <section className="capi-card"><h2>01 · 主 API</h2>
+        <div className="capi-provider-grid">{([['deepseek','DeepSeek 官方'],['opencode','OpenCode Go'],['openai','OpenAI 兼容']] as [Provider,string][]).map(([id,label])=><button key={id} className={config.provider===id?'active':''} onClick={()=>selectProvider(id)}>{label}</button>)}</div>
         <label className="capi-field"><span>接口地址</span><input value={config.baseUrl} onChange={e=>setConfig(old=>({...old,baseUrl:e.target.value}))} placeholder="https://…"/></label>
-        <label className="capi-field"><span>模型名称</span><input value={config.model} onChange={e=>setConfig(old=>({...old,model:e.target.value}))} placeholder="例如 deepseek-reasoner"/></label>
-        {config.provider==='deepseek'&&<div className="capi-model-picks"><button onClick={()=>setConfig(old=>({...old,model:'deepseek-chat'}))}>普通对话模型</button><button onClick={()=>setConfig(old=>({...old,model:'deepseek-reasoner'}))}>推理模型</button><small>推理模型会在服务商支持时返回 reasoning 内容。</small></div>}
-        <label className="capi-field"><span>API Key</span><div className="capi-key"><input type={showKey?'text':'password'} value={config.apiKey} onChange={e=>setConfig(old=>({...old,apiKey:e.target.value}))} placeholder="填写 API Key"/><button onClick={()=>setShowKey(v=>!v)} aria-label="显示或隐藏密钥">{showKey?<EyeOff size={17}/>:<Eye size={17}/>}</button></div></label>
-        <label className="capi-field"><span>自定义请求头（JSON，可留空）</span><textarea rows={4} value={config.customHeaders} onChange={e=>setConfig(old=>({...old,customHeaders:e.target.value}))} placeholder={'{"X-Custom-Header":"value"}'}/></label>
+        <label className="capi-field"><span>API Key</span><div className="capi-key"><input type={showKey?'text':'password'} value={config.apiKey} onChange={e=>setConfig(old=>({...old,apiKey:e.target.value}))} placeholder="填写 API Key"/><button onClick={()=>setShowKey(v=>!v)}>{showKey?<EyeOff size={17}/>:<Eye size={17}/>}</button></div></label>
+        <label className="capi-field"><span>模型 ID</span><input value={config.model} onChange={e=>setConfig(old=>({...old,model:e.target.value}))} placeholder="手动填写模型 ID"/></label>
+        <div className="capi-inline-actions"><button onClick={()=>void pullModels('main')} disabled={!!modelBusy}><RefreshCw size={14}/> {modelBusy==='main'?'正在获取…':'拉取模型列表'}</button><span>获取失败仍可手动填写</span></div>
+        {models.length>0&&<div className="capi-model-list">{models.map(model=><button key={model} className={config.model===model?'selected':''} onClick={()=>setConfig(old=>({...old,model}))}>{model}</button>)}</div>}
+        <label className="capi-field"><span>自定义请求头（JSON）</span><textarea rows={4} value={config.customHeaders} onChange={e=>setConfig(old=>({...old,customHeaders:e.target.value}))} placeholder={'{"X-Custom-Header":"value"}'}/></label>
+        <div className="capi-security"><LockKeyhole size={15}/><span>主 API Key 与自定义请求头使用 Android Keystore 加密保存。</span></div>
       </section>
-      <section className="capi-card"><h2>连接说明</h2>
-        <p>{config.provider==='opencode'?'OpenCode Go 默认使用官方 OpenAI 兼容入口 /inference/go/openai/v1/chat/completions，并自动附带稳定的 x-opencode-session。测试连接会发送一条简短消息，验证当前模型是否真正可用。':config.provider==='deepseek'?'默认使用 DeepSeek 推理模型 deepseek-reasoner，也可以切换为 deepseek-chat。':'可填写任何兼容 /v1/chat/completions 的服务地址，并通过自定义请求头适配第三方服务。'}</p>
-        <div className="capi-security"><LockKeyhole size={15}/><span>API Key 和自定义请求头通过 Android Keystore 加密保存，不写入普通聊天记录。</span></div>
+      <section className="capi-card"><h2>02 · API 预设</h2><p className="capi-help">保存整套主 API 配置，切换服务商时不必重复填写。预设密钥单独加密保存。</p>
+        <label className="capi-field"><span>预设名称</span><input value={presetName} onChange={e=>setPresetName(e.target.value)} placeholder="例如：OpenCode Go 主力"/></label>
+        <button className="capi-wide-button" onClick={()=>void savePreset()}><Plus size={15}/>保存当前配置为预设</button>
+        {presets.length>0&&<><label className="capi-field"><span>已保存预设</span><select value={selectedPreset} onChange={e=>setSelectedPreset(e.target.value)}><option value="">选择一个预设</option>{presets.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label><div className="capi-inline-actions"><button onClick={()=>void loadPreset()} disabled={!selectedPreset}>载入预设</button><button onClick={()=>void deletePreset()} disabled={!selectedPreset} className="danger"><Trash2 size={14}/>删除</button></div></>}
       </section>
+      <section className="capi-card"><h2>03 · 生成参数</h2>
+        <label className="capi-field"><span>Temperature（0–2）</span><input type="number" min="0" max="2" step="0.1" value={config.temperature??1} onChange={e=>setConfig(old=>({...old,temperature:Math.max(0,Math.min(2,Number(e.target.value)))}))}/></label>
+        <label className="capi-field"><span>发送历史消息数量（0–100）</span><input type="number" min="0" max="100" step="1" value={config.maxHistory??40} onChange={e=>setConfig(old=>({...old,maxHistory:Math.max(0,Math.min(100,Math.floor(Number(e.target.value)||0)))}))}/></label>
+        <label className="capi-check"><input type="checkbox" checked={config.stream!==false} onChange={e=>setConfig(old=>({...old,stream:e.target.checked}))}/>流式输出</label>
+        <p className="capi-help">历史消息数量只限制本次发送给模型的上下文，不会删除、压缩或改写本机原始聊天记录。</p>
+      </section>
+      <section className="capi-card"><h2>04 · 副 API（可选）</h2><p className="capi-help">预留给记忆整理、后台任务等低成本工作。留空时不启用，不会替代主聊天 API。</p>
+        <label className="capi-field"><span>副 API 地址</span><input value={secondary.baseUrl} onChange={e=>setSecondary(old=>({...old,baseUrl:e.target.value}))} placeholder="留空表示未配置"/></label>
+        <label className="capi-field"><span>副 API Key</span><div className="capi-key"><input type={showSecondaryKey?'text':'password'} value={secondary.apiKey} onChange={e=>setSecondary(old=>({...old,apiKey:e.target.value}))} placeholder="副 API Key"/><button onClick={()=>setShowSecondaryKey(v=>!v)}>{showSecondaryKey?<EyeOff size={17}/>:<Eye size={17}/>}</button></div></label>
+        <label className="capi-field"><span>副 API 模型 ID</span><input value={secondary.model} onChange={e=>setSecondary(old=>({...old,model:e.target.value}))} placeholder="手动填写模型 ID"/></label>
+        <div className="capi-inline-actions"><button onClick={()=>void pullModels('secondary')} disabled={!!modelBusy}><RefreshCw size={14}/> {modelBusy==='secondary'?'正在获取…':'拉取副 API 模型'}</button></div>
+        {secondaryModels.map(model=><button className="capi-model-chip" key={model} onClick={()=>setSecondary(old=>({...old,model}))}>{model}</button>)}
+      </section>
+      <section className="capi-card"><h2>05 · Embedding API</h2><p className="capi-help">用于向量记忆检索，可独立于聊天模型。注意：模型列表存在不代表模型支持 Embedding。</p>
+        <label className="capi-field"><span>Embedding 接口地址</span><input value={embedding.baseUrl} onChange={e=>setEmbedding(old=>({...old,baseUrl:e.target.value}))} placeholder="留空表示未配置"/></label>
+        <label className="capi-field"><span>Embedding API Key</span><div className="capi-key"><input type={showEmbeddingKey?'text':'password'} value={embedding.apiKey} onChange={e=>setEmbedding(old=>({...old,apiKey:e.target.value}))} placeholder="Embedding API Key"/><button onClick={()=>setShowEmbeddingKey(v=>!v)}>{showEmbeddingKey?<EyeOff size={17}/>:<Eye size={17}/>}</button></div></label>
+        <label className="capi-field"><span>Embedding 模型 ID</span><input value={embedding.model} onChange={e=>setEmbedding(old=>({...old,model:e.target.value}))} placeholder="例如 text-embedding-3-small"/></label>
+        <div className="capi-inline-actions"><button onClick={()=>void pullModels('embedding')} disabled={!!modelBusy}><RefreshCw size={14}/> {modelBusy==='embedding'?'正在获取…':'拉取 Embedding 模型'}</button><button onClick={()=>setEmbedding(emptyExtra)}>清空</button></div>
+        {embeddingModels.map(model=><button className="capi-model-chip" key={model} onClick={()=>setEmbedding(old=>({...old,model}))}>{model}</button>)}
+      </section>
+      <section className="capi-card"><h2>06 · 语音与图片 API</h2><p className="capi-help">语音合成、语音识别和图片生成使用独立服务配置，不占用聊天模型的地址、Key 或模型。对应功能页接入后会读取各自配置。</p><div className="capi-feature-links"><span>语音 API <small>独立配置入口待接入语音模块</small></span><span>图片 API <small>独立配置入口待接入生图模块</small></span></div></section>
       {error&&<div className="capi-error">{error}</div>}{notice&&<div className="capi-notice">{notice}</div>}{testResult&&<div className={testResult.startsWith('连接成功')?'capi-notice':'capi-error'}><strong>连接诊断</strong><br/>{testResult}</div>}
-      <button className="capi-test" onClick={testConnection} disabled={testing||saving}>{testing?'正在测试连接…':'测试连接'}</button>
-      <button className="capi-save" onClick={save} disabled={saving}><Save size={17}/>{saving?'正在保存…':'保存接口配置'}</button>
+      <button className="capi-test" onClick={()=>void testConnection()} disabled={testing||saving}>{testing?'正在测试连接…':'测试主 API 连接'}</button>
+      <button className="capi-save" onClick={()=>void save()} disabled={saving}><Save size={17}/>{saving?'正在保存…':'保存全部 API 配置'}</button>
     </div>
   </section>;
 }
