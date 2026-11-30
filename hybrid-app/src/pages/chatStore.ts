@@ -1,3 +1,4 @@
+export type ChatSticker = {id:string;name:string;category:string;dataUrl:string;createdAt:string};
 export type StoredChatMessage = {
   id: string;
   role: 'assistant' | 'user';
@@ -66,6 +67,33 @@ function openDb(): Promise<IDBDatabase> {
     request.onerror = () => reject(request.error || new Error('Unable to open chat archive'));
   });
 }
+
+const STICKER_LIBRARY_KEY='xiaowo.chat.sticker-library.v1';
+export async function loadChatStickers():Promise<ChatSticker[]>{
+  try{
+    const db=await openDb();
+    const values=await new Promise<ChatSticker[]|undefined>((resolve,reject)=>{
+      const request=db.transaction(STORE_NAME,'readonly').objectStore(STORE_NAME).get(STICKER_LIBRARY_KEY);
+      request.onsuccess=()=>resolve(request.result as ChatSticker[]|undefined);
+      request.onerror=()=>reject(request.error);
+    });
+    db.close();
+    if(Array.isArray(values))return values;
+  }catch{}
+  try{const parsed=JSON.parse(localStorage.getItem(STICKER_LIBRARY_KEY)||'[]');return Array.isArray(parsed)?parsed:[]}catch{return []}
+}
+export async function saveChatStickers(stickers:ChatSticker[]):Promise<void>{
+  try{
+    const db=await openDb();
+    await new Promise<void>((resolve,reject)=>{
+      const tx=db.transaction(STORE_NAME,'readwrite');
+      tx.objectStore(STORE_NAME).put(stickers,STICKER_LIBRARY_KEY);
+      tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error('贴纸库保存失败'));
+    });
+    db.close();
+  }catch{localStorage.setItem(STICKER_LIBRARY_KEY,JSON.stringify(stickers))}
+}
+
 
 export async function readChatArchive(conversationId='hybrid-main'): Promise<StoredChatMessage[]> {
   try {

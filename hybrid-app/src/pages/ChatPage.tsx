@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { scopeChatCss } from './chatCss';
-import { readChatArchive, writeChatArchive, migrateFlutterChatMessages, writeFlutterConversationBackup, searchFlutterConversationArchive, type StoredChatMessage } from './chatStore';
+import { readChatArchive, writeChatArchive, migrateFlutterChatMessages, writeFlutterConversationBackup, searchFlutterConversationArchive, loadChatStickers, saveChatStickers, type ChatSticker, type StoredChatMessage } from './chatStore';
 import { readLegacyChatData } from '../native';
 import { migrateFlutterChatPreferences } from './chatPreferencesMigration';
 import { captureChatMemory, migrateFlutterMemories, searchChatMemories } from './chatMemory';
@@ -70,10 +70,16 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
   const [showJumpLatest,setShowJumpLatest]=useState(false);
   const [prefs,setPrefs]=useState<ChatPrefs>(loadPrefs);
   const [draft, setDraft] = useState('');
-  const [pendingMedia,setPendingMedia]=useState<{kind:'image'|'file';data:string;name:string;size:number;mime:string}|null>(null);
+  const [pendingMedia,setPendingMedia]=useState<{kind:'image'|'file';data:string;name:string;size:number;mime:string;sticker?:boolean}|null>(null);
+  const [stickers,setStickers]=useState<ChatSticker[]>([]);
+  const [showStickerLibrary,setShowStickerLibrary]=useState(false);
+  const [stickerCategory,setStickerCategory]=useState('全部');
+  const [newStickerCategory,setNewStickerCategory]=useState('');
+  const stickerInputRef=useRef<HTMLInputElement>(null);
   const [showEmojiPicker,setShowEmojiPicker]=useState(false);
   const imageInputRef=useRef<HTMLInputElement>(null);
   const fileInputRef=useRef<HTMLInputElement>(null);
+  useEffect(()=>{void loadChatStickers().then(setStickers)},[]);
   const [searching, setSearching] = useState(false);
   const [query, setQuery] = useState('');
   const [showMore, setShowMore] = useState(false);
@@ -201,12 +207,20 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
     try{const data=await readFileAsDataUrl(file);setPendingMedia({kind,data,name:file.name,size:file.size,mime:file.type||'application/octet-stream'});setShowAttach(false);}
     catch(error){notify(error instanceof Error?error.message:'读取文件失败');}
   }
+  async function addSticker(file:File){
+    if(!file.type.startsWith('image/')){notify('贴纸请使用图片文件');return;}
+    if(file.size>2*1024*1024){notify('单张贴纸不能超过 2 MB');return;}
+    try{const dataUrl=await readFileAsDataUrl(file);const category=stickerCategory==='全部'?'默认':stickerCategory;const item:ChatSticker={id:'sticker-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),name:file.name.replace(/\\.[^.]+$/,'').slice(0,30)||'贴纸',category,dataUrl,createdAt:new Date().toISOString()};const next=[item,...stickers];setStickers(next);await saveChatStickers(next);setStickerCategory(category);notify('贴纸已加入「'+category+'」');}catch{notify('贴纸保存失败');}
+  }
+  async function removeSticker(id:string){const next=stickers.filter(item=>item.id!==id);setStickers(next);await saveChatStickers(next);}
+  function chooseSticker(item:ChatSticker){setPendingMedia({kind:'image',data:item.dataUrl,name:item.name,size:0,mime:'image/*',sticker:true});setShowStickerLibrary(false);setShowEmojiPicker(false);}
+  function addStickerCategory(){const name=newStickerCategory.trim().slice(0,18);if(!name)return;setStickerCategory(name);setNewStickerCategory('');notify('已切换到贴纸分类「'+name+'」，上传图片即可添加');}
   const emojiList=['😀','😃','😄','😁','🥹','😂','🤣','🥲','😊','😍','🥰','😘','🥺','😭','😤','😳','🤗','🤭','🫶','❤️','🩷','🧡','💛','💚','🩵','💙','💜','🤍','🖤','💕','💞','💗','👍','👏','🙏','🫂','✨','⭐','🌙','🌸','🌷','🍓','🍑','☕','🎧'];
   function insertEmoji(value:string){const input=inputRef.current;const start=input?.selectionStart??draft.length;const end=input?.selectionEnd??draft.length;setDraft(old=>old.slice(0,start)+value+old.slice(end));setShowEmojiPicker(false);requestAnimationFrame(()=>{input?.focus();input?.setSelectionRange(start+value.length,start+value.length)});}
   async function send() {
     const text = draft.trim();
     if ((!text&&!pendingMedia) || sending || !archiveLoaded) return;
-    const userMessage:ChatMessage={id:'user-'+Date.now(),role:'user',text,time:new Date().toISOString(),replyToText:replyingTo?.text,replyToMine:replyingTo?.role==='user',...(pendingMedia?.kind==='image'?{imagePath:pendingMedia.data}:{}),...(pendingMedia?.kind==='file'?{attachmentPath:pendingMedia.data,attachmentName:pendingMedia.name,attachmentSize:pendingMedia.size}:{})};
+    const userMessage:ChatMessage={id:'user-'+Date.now(),role:'user',text,time:new Date().toISOString(),replyToText:replyingTo?.text,replyToMine:replyingTo?.role==='user',...(pendingMedia?.kind==='image'&&!pendingMedia.sticker?{imagePath:pendingMedia.data}:{}),...(pendingMedia?.sticker?{stickerUrl:pendingMedia.data}:{}),...(pendingMedia?.kind==='file'?{attachmentPath:pendingMedia.data,attachmentName:pendingMedia.name,attachmentSize:pendingMedia.size}:{})};
     const assistantId='assistant-'+Date.now();
     const assistantMessage:ChatMessage={id:assistantId,role:'assistant',text:'',time:new Date().toISOString()};
     const history=[...messages,userMessage];
@@ -247,7 +261,8 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
       for(const item of recentMessages){
         const quoted=item.replyToText?'[引用消息：'+(item.replyToMine?'我':(prefs.partnerName||'宋祁'))+'：'+item.replyToText+']\n':'';
         const fileNote=item.attachmentName?'[用户附加文件：'+item.attachmentName+'，'+formatFileSize(item.attachmentSize||0)+'。文件已保存在聊天记录中。]\n':'';
-        if(item.imagePath?.startsWith('data:image/')){requestMessages.push({role:item.role,content:[{type:'text',text:(quoted+fileNote+item.text)||'请看看这张图片。'},{type:'image_url',image_url:{url:item.imagePath}}]});}
+        const imageData=item.imagePath||item.stickerUrl;
+        if(imageData?.startsWith('data:image/')){requestMessages.push({role:item.role,content:[{type:'text',text:(quoted+fileNote+item.text)||(item.stickerUrl?'发送了一张贴纸。':'请看看这张图片。')},{type:'image_url',image_url:{url:imageData}}]});}
         else{requestMessages.push({role:item.role,content:quoted+fileNote+item.text});}
       }
       const dynamicContext:string[]=[];
@@ -366,7 +381,7 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
                   {message.role==='assistant'&&prefs.showName&&<label className="chat-message-name">{prefs.partnerName||'宋祁'}</label>}
                   {prefs.showReasoning && message.reasoning?.trim() && <div className="chat-reasoning"><button onClick={()=>setExpandedDetails(old=>({...old,[message.id]:!old[message.id]}))}><span>{expandedDetails[message.id]?'收起思考过程':'查看思考过程'}</span><span>{expandedDetails[message.id]?'−':'+'}</span></button>{expandedDetails[message.id]&&<p>{message.reasoning}</p>}</div>}
                   {message.toolCalls?.length ? <div className="chat-tool-record"><button onClick={()=>setExpandedDetails(old=>({...old,[message.id+':tools']:!old[message.id+':tools']}))}><span>工具调用记录 · {message.toolCalls.length}</span><span>{expandedDetails[message.id+':tools']?'−':'+'}</span></button>{expandedDetails[message.id+':tools']&&message.toolCalls.map((tool,index)=><div className="chat-tool-item" key={index}><b>{tool.name}</b><span>{tool.summary || tool.status || '已记录'}</span></div>)}</div> : null}
-                  {message.replyToText && <div className="chat-quoted-message">引用：{message.replyToText}</div>}{message.imagePath?.startsWith('data:image/')&&<img className="chat-message-image" src={message.imagePath} alt="聊天图片" onClick={()=>window.open(message.imagePath,'_blank')}/>}
+                  {message.replyToText && <div className="chat-quoted-message">引用：{message.replyToText}</div>}{(message.imagePath||message.stickerUrl)?.startsWith('data:image/')&&<img className={'chat-message-image'+(message.stickerUrl?' chat-message-sticker':'')} src={message.imagePath||message.stickerUrl} alt={message.stickerUrl?'聊天贴纸':'聊天图片'} onClick={()=>window.open(message.imagePath||message.stickerUrl||'','_blank')}/>}
                   {message.attachmentPath?.startsWith('data:')&&<a className="chat-message-file" href={message.attachmentPath} download={message.attachmentName||'附件'}><FilePlus2 size={19}/><span>{message.attachmentName||'附件'}<small>{formatFileSize(message.attachmentSize||0)}</small></span></a>}
                   {replySegments(message.text,message.role==='assistant'?(message.replyLayoutOverride ?? prefs.replyLayout):0).map((part,index)=><p className="mes_text" key={index}>{part}</p>)}
                 </div>
@@ -382,8 +397,16 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
     </div>
     <footer className="chat-composer">
       <input ref={imageInputRef} className="chat-hidden-file-input" type="file" accept="image/*" onChange={e=>{const file=e.currentTarget.files?.[0];if(file)void handlePickedFile(file,'image');e.currentTarget.value='';}}/>
+      <input ref={stickerInputRef} className="chat-hidden-file-input" type="file" accept="image/*" multiple onChange={e=>{const files=Array.from(e.currentTarget.files||[]);files.forEach(file=>void addSticker(file));e.currentTarget.value='';}}/>
       <input ref={fileInputRef} className="chat-hidden-file-input" type="file" onChange={e=>{const file=e.currentTarget.files?.[0];if(file)void handlePickedFile(file,'file');e.currentTarget.value='';}}/>
       {showEmojiPicker&&<div className="chat-emoji-panel">{emojiList.map(emoji=><button key={emoji} onClick={()=>insertEmoji(emoji)}>{emoji}</button>)}</div>}
+      {showStickerLibrary&&<div className="chat-sticker-library">
+        <div className="chat-sticker-head"><strong>我的贴纸</strong><button onClick={()=>stickerInputRef.current?.click()}><Plus size={15}/>上传</button></div>
+        <div className="chat-sticker-categories">{['全部',...Array.from(new Set(stickers.map(item=>item.category)))].map(category=><button className={stickerCategory===category?'active':''} key={category} onClick={()=>setStickerCategory(category)}>{category}</button>)}</div>
+        <div className="chat-sticker-grid">{stickers.filter(item=>stickerCategory==='全部'||item.category===stickerCategory).map(item=><div className="chat-sticker-item" key={item.id}><button className="chat-sticker-choice" onClick={()=>chooseSticker(item)}><img src={item.dataUrl} alt={item.name}/><span>{item.name}</span></button><button className="chat-sticker-delete" onClick={()=>void removeSticker(item.id)} aria-label="删除贴纸"><X size={13}/></button></div>)}
+        {!stickers.length&&<div className="chat-sticker-empty">还没有贴纸，上传喜欢的图片吧</div>}</div>
+        <div className="chat-sticker-add-category"><input value={newStickerCategory} onChange={e=>setNewStickerCategory(e.target.value)} placeholder="新分类名称"/><button onClick={addStickerCategory}>添加分类</button></div>
+      </div>}
       {pendingMedia&&<div className="chat-pending-attachment">{pendingMedia.kind==='image'?<img src={pendingMedia.data} alt="待发送图片"/>:<div className="chat-pending-file"><FilePlus2 size={19}/><span>{pendingMedia.name}<small>{formatFileSize(pendingMedia.size)}</small></span></div>}<button onClick={()=>setPendingMedia(null)} aria-label="移除附件"><X size={16}/></button></div>}
       {replyingTo && <div className="chat-replying-preview"><span><b>回复 {replyingTo.role==='assistant'?(prefs.partnerName||'宋祁'):'我'}</b><small>{replyingTo.text.slice(0,90)}</small></span><button onClick={()=>setReplyingTo(null)} aria-label="取消引用"><X size={16}/></button></div>}
       <div className="chat-quick-replies">{(prefs.quickReplies.length?prefs.quickReplies:[]).map(item => <button key={item} onClick={() => quickReply(item)}>{item}</button>)}</div>
@@ -393,7 +416,8 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
           {showAttach && <div className="chat-attach-menu">
             <button onClick={() => imageInputRef.current?.click()}><ImagePlus size={18}/>相册图片</button>
             <button onClick={() => fileInputRef.current?.click()}><FilePlus2 size={18}/>本地文件</button>
-            <button onClick={() => {setShowEmojiPicker(v=>!v);setShowAttach(false)}}><Smile size={18}/>表情</button>
+            <button onClick={() => {setShowEmojiPicker(v=>!v);setShowStickerLibrary(false);setShowAttach(false)}}><Smile size={18}/>表情</button>
+            <button onClick={() => {setShowStickerLibrary(v=>!v);setShowEmojiPicker(false);setShowAttach(false)}}><ImagePlus size={18}/>我的贴纸</button>
           </div>}
         </div>
         <textarea ref={inputRef} rows={1} value={draft} placeholder="说点什么吧…" onChange={e => {setDraft(e.target.value);resizeComposer(e.currentTarget);}} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && prefs.enterSend) { e.preventDefault(); send(); } }}/>
