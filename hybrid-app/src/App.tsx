@@ -60,16 +60,16 @@ function App() {
   const [quote,setQuote]=useState(read('xw_quote',''));
   const [since,setSince]=useState(read('xw_loveDate','2026-10-28'));
   const [messages]=useState<Message[]>(readHomeMessages);
-  const [diary]=useState<Diary|null>(readLatestDiary);
+  const [diary,setDiary]=useState<Diary|null>(()=>{const rows=readList<any>('xiaowo.diary.entries.v1',[]);const latest=[...rows].sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')))[0];return latest?{date:String(latest.date||''),text:String(latest.title||latest.body||'')}:readLatestDiary()});
   const memoryRecords=loadChatMemories();
   const memoryCount=localStorage.getItem('xiaowo.chat.longTermMemories.v1')!==null?memoryRecords.filter(item=>!item.pending).length:Number(read('xw_home_memory_count','0'));
-  const [diaryCount]=useState(Number(read('xw_home_diary_count','0')));
+  const [diaryCount,setDiaryCount]=useState(()=>{const rows=readList<any>('xiaowo.diary.entries.v1',[]);return rows.length||Number(read('xw_home_diary_count','0'))});
   const [photoCount]=useState(Number(read('xw_home_photo_count','0')));
   const [avatar]=useState(read('xw_ava_his',''));
   const [toast,setToast]=useState('');
   const [editKind,setEditKind]=useState<'bio'|'quote'|'since'|null>(null);
   const [editDraft,setEditDraft]=useState('');
-  useEffect(()=>{const timer=window.setInterval(()=>setNow(new Date()),20000);return()=>window.clearInterval(timer);},[]);
+  useEffect(()=>{const timer=window.setInterval(()=>setNow(new Date()),20000);const updateDiary=(ev:Event)=>{const rows=(ev as CustomEvent<any[]>).detail||[];setDiaryCount(rows.length);const latest=[...rows].sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')))[0];setDiary(latest?{date:String(latest.date||''),text:String(latest.title||latest.body||'')}:null)};window.addEventListener('xiaowo:diary-updated',updateDiary);return()=>{window.clearInterval(timer);window.removeEventListener('xiaowo:diary-updated',updateDiary)};},[]);
   const days=useMemo(()=>{const d=new Date(since+'T00:00:00');return Number.isNaN(d.getTime())?'—':Math.max(0,Math.floor((new Date().setHours(0,0,0,0)-d.getTime())/86400000));},[since,now]);
   const title=({home:'小窝',chat:'聊天',chatArchive:'聊天窗口',chatSettings:'聊天设置',chatBeauty:'聊天美化',chatApi:'聊天接口',diary:'日记',settings:'设置',memory:'记忆',worldbook:'世界书',contacts:'联系人',more:'全部功能'} as Record<Page,string>)[page];
   function toastMsg(s:string){setToast(s);window.setTimeout(()=>setToast(''),2100);}
