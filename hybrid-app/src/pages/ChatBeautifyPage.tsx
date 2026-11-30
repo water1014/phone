@@ -142,7 +142,7 @@ export function ChatBeautifyPage({ onBack }: Props) {
                   <span className="chat-message-avatar mesAvatarWrapper msg-avatar-them-container">祁</span>
                   <div className="chat-message-content msg-content-stack">
                     <div className="chat-message-name mes_name msg-name-custom">宋祁</div>
-                    <div className="chat-reasoning mes_reasoning nuo-thinking-wrap"><button type="button" className="nuo-thinking-panel">思考过程 · 预览示例</button></div>
+                    <div className="chat-reasoning chat-reasoning-outside-bubble mes_reasoning nuo-thinking-wrap"><button type="button"><span className="nuo-thinking-label">查看思考过程</span><span className="nuo-thinking-arrow">+</span></button><div className="nuo-thinking-panel"><p className="nuo-thinking-panel-text">这里是思考过程的预览内容。</p></div></div>
                     <div className="chat-bubble mes_block partner-bubble bubble-them-custom bubble-deco-them"><p className="mes_text">今天想和你一起把聊天界面布置得漂亮一点。</p></div>
                     <time className="chat-message-time mes_timer">20:18</time>
                   </div>
