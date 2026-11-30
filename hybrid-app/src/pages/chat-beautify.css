@@ -118,3 +118,9 @@
 .beautify-bubble-image-card button{min-height:30px;padding:0 9px;border:1px solid #e8e8e8;border-radius:9px;background:#fff;color:#555;font-size:10px;display:inline-flex;align-items:center;justify-content:center;gap:5px}
 .beautify-bubble-image-card button:disabled{opacity:.35}
 @media(max-width:350px){.beautify-bubble-image-grid{grid-template-columns:1fr}}
+
+/* Flutter section rhythm: short subtitles and clear groups for color and typography. */
+.beautify-subheading{display:flex;flex-direction:column;gap:3px;margin:14px 0 8px}
+.beautify-subheading b{font-size:12px;font-weight:600;color:#333}
+.beautify-subheading small{font-size:10px;line-height:1.45;color:#999}
+.beautify-presets button{min-width:58px}
