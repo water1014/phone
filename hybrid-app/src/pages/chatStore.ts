@@ -147,8 +147,8 @@ export async function readChatArchive(conversationId='hybrid-main'): Promise<Sto
       request.onsuccess=()=>resolve(request.result as StoredChatMessage[]|undefined);
       request.onerror=()=>reject(request.error);
     });
+    if(Array.isArray(value)){const hydrated=await hydrateGeneratedAttachments(db,value);db.close();return hydrated;}
     db.close();
-    if(Array.isArray(value)){const hydrated=await hydrateGeneratedAttachments(db,value);return hydrated;}
   }catch{/* use the compatibility fallback below */}
   try {
     const key=conversationId==='hybrid-main'?LEGACY_LOCAL_KEY:`${LEGACY_LOCAL_KEY}.${conversationId}`;
