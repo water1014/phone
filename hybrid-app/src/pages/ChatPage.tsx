@@ -72,6 +72,7 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
   const [draft, setDraft] = useState('');
   const [pendingMedia,setPendingMedia]=useState<{kind:'image'|'file';data:string;name:string;size:number;mime:string;sticker?:boolean}|null>(null);
   const [stickers,setStickers]=useState<ChatSticker[]>([]);
+  const [stickerCategories,setStickerCategories]=useState<string[]>(()=>{try{return JSON.parse(localStorage.getItem('xiaowo.chat.sticker-categories.v1')||'[\"默认\"]')}catch{return ['默认']}});
   const [showStickerLibrary,setShowStickerLibrary]=useState(false);
   const [stickerCategory,setStickerCategory]=useState('全部');
   const [newStickerCategory,setNewStickerCategory]=useState('');
@@ -210,11 +211,11 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
   async function addSticker(file:File){
     if(!file.type.startsWith('image/')){notify('贴纸请使用图片文件');return;}
     if(file.size>2*1024*1024){notify('单张贴纸不能超过 2 MB');return;}
-    try{const dataUrl=await readFileAsDataUrl(file);const category=stickerCategory==='全部'?'默认':stickerCategory;const item:ChatSticker={id:'sticker-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),name:file.name.replace(/\\.[^.]+$/,'').slice(0,30)||'贴纸',category,dataUrl,createdAt:new Date().toISOString()};const next=[item,...stickers];setStickers(next);await saveChatStickers(next);setStickerCategory(category);notify('贴纸已加入「'+category+'」');}catch{notify('贴纸保存失败');}
+    try{const dataUrl=await readFileAsDataUrl(file);const category=stickerCategory==='全部'?'默认':stickerCategory;const item:ChatSticker={id:'sticker-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),name:file.name.replace(/\\.[^.]+$/,'').slice(0,30)||'贴纸',category,dataUrl,createdAt:new Date().toISOString()};const next=[item,...stickers];setStickers(next);await saveChatStickers(next);if(!stickerCategories.includes(category)){const categories=[...stickerCategories,category];setStickerCategories(categories);localStorage.setItem('xiaowo.chat.sticker-categories.v1',JSON.stringify(categories));}setStickerCategory(category);notify('贴纸已加入「'+category+'」');}catch{notify('贴纸保存失败');}
   }
   async function removeSticker(id:string){const next=stickers.filter(item=>item.id!==id);setStickers(next);await saveChatStickers(next);}
   function chooseSticker(item:ChatSticker){setPendingMedia({kind:'image',data:item.dataUrl,name:item.name,size:0,mime:'image/*',sticker:true});setShowStickerLibrary(false);setShowEmojiPicker(false);}
-  function addStickerCategory(){const name=newStickerCategory.trim().slice(0,18);if(!name)return;setStickerCategory(name);setNewStickerCategory('');notify('已切换到贴纸分类「'+name+'」，上传图片即可添加');}
+  function addStickerCategory(){const name=newStickerCategory.trim().slice(0,18);if(!name)return;const categories=Array.from(new Set([...stickerCategories,name]));setStickerCategories(categories);localStorage.setItem('xiaowo.chat.sticker-categories.v1',JSON.stringify(categories));setStickerCategory(name);setNewStickerCategory('');notify('已创建贴纸分类「'+name+'」');}
   const emojiList=['😀','😃','😄','😁','🥹','😂','🤣','🥲','😊','😍','🥰','😘','🥺','😭','😤','😳','🤗','🤭','🫶','❤️','🩷','🧡','💛','💚','🩵','💙','💜','🤍','🖤','💕','💞','💗','👍','👏','🙏','🫂','✨','⭐','🌙','🌸','🌷','🍓','🍑','☕','🎧'];
   function insertEmoji(value:string){const input=inputRef.current;const start=input?.selectionStart??draft.length;const end=input?.selectionEnd??draft.length;setDraft(old=>old.slice(0,start)+value+old.slice(end));setShowEmojiPicker(false);requestAnimationFrame(()=>{input?.focus();input?.setSelectionRange(start+value.length,start+value.length)});}
   async function send() {
@@ -402,7 +403,7 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
       {showEmojiPicker&&<div className="chat-emoji-panel">{emojiList.map(emoji=><button key={emoji} onClick={()=>insertEmoji(emoji)}>{emoji}</button>)}</div>}
       {showStickerLibrary&&<div className="chat-sticker-library">
         <div className="chat-sticker-head"><strong>我的贴纸</strong><button onClick={()=>stickerInputRef.current?.click()}><Plus size={15}/>上传</button></div>
-        <div className="chat-sticker-categories">{['全部',...Array.from(new Set(stickers.map(item=>item.category)))].map(category=><button className={stickerCategory===category?'active':''} key={category} onClick={()=>setStickerCategory(category)}>{category}</button>)}</div>
+        <div className="chat-sticker-categories">{['全部',...Array.from(new Set([...stickerCategories,...stickers.map(item=>item.category)]))].map(category=><button className={stickerCategory===category?'active':''} key={category} onClick={()=>setStickerCategory(category)}>{category}</button>)}</div>
         <div className="chat-sticker-grid">{stickers.filter(item=>stickerCategory==='全部'||item.category===stickerCategory).map(item=><div className="chat-sticker-item" key={item.id}><button className="chat-sticker-choice" onClick={()=>chooseSticker(item)}><img src={item.dataUrl} alt={item.name}/><span>{item.name}</span></button><button className="chat-sticker-delete" onClick={()=>void removeSticker(item.id)} aria-label="删除贴纸"><X size={13}/></button></div>)}
         {!stickers.length&&<div className="chat-sticker-empty">还没有贴纸，上传喜欢的图片吧</div>}</div>
         <div className="chat-sticker-add-category"><input value={newStickerCategory} onChange={e=>setNewStickerCategory(e.target.value)} placeholder="新分类名称"/><button onClick={addStickerCategory}>添加分类</button></div>
