@@ -399,6 +399,13 @@ await writeFile(gradleFile, gradle, 'utf8');
 
 const manifestPath = new URL('app/src/main/AndroidManifest.xml', root);
 let manifest = await readFile(manifestPath, 'utf8');
+const launcherActivity = manifest.match(/<activity\\b([^>]*)>[\\s\\S]*?<\\/activity>/g)?.find((block) => /android.intent.action.MAIN/.test(block) && /android.intent.category.LAUNCHER/.test(block));
+if (!launcherActivity || !/android:name=["'](?:\\.MainActivity|com\\.water1014\\.xiaowo\\.MainActivity)["']/.test(launcherActivity)) {
+  throw new Error('Android launcher activity is not com.water1014.xiaowo.MainActivity; refusing to build an APK with an unregistered native bridge.');
+}
+if (!existsSync(mainActivity)) {
+  throw new Error('Registered MainActivity.java was not generated.');
+}
 manifest = manifest.replace(/<activity\b([^>]*)>/, (tag, attrs) => {
   if (/android:windowSoftInputMode=/.test(attrs)) {
     return tag.replace(/android:windowSoftInputMode="[^"]*"/, 'android:windowSoftInputMode="adjustResize"');
@@ -407,4 +414,4 @@ manifest = manifest.replace(/<activity\b([^>]*)>/, (tag, attrs) => {
 });
 await writeFile(manifestPath, manifest, 'utf8');
 
-console.log('Configured standalone Xiaowo Kotlin host, native bridge, keyboard resize, and upgrade version 1.1.0 (100).');
+console.log('Verified launcher MainActivity.java registers XiaowoNativePlugin; configured native bridge, keyboard resize, and upgrade version 1.1.0 (100).');
