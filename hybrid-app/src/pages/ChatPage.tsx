@@ -476,7 +476,7 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
                 })()}
                 {prefs.showTime&&<time className="chat-message-time mes_timer">{formatTime(message.time)}</time>}
               </div>
-              {message.role === 'user' && <div className={'chat-message-avatar user-avatar msg-avatar-me-container'+(!prefs.showAvatar?' chat-avatar-disabled':'')} aria-hidden="true">我</div>}
+              {message.role === 'user' && <div className={'chat-message-avatar user-avatar mesAvatarWrapper msg-avatar-me-container'+(!prefs.showAvatar?' chat-avatar-disabled':'')} aria-hidden="true">我</div>}
             </div>
             {actionMessageId===message.id && <div className={'chat-message-actions mes_buttons '+(message.role==='user'?'mine-actions':'partner-actions')}><button onClick={()=>quoteMessage(message)}>引用</button>{message.role==='assistant'&&<button onClick={()=>toggleMessageLayout(message)}>{(message.replyLayoutOverride ?? prefs.replyLayout)===1?'长段':'分句'}</button>}<button onClick={()=>copyMessage(message)}>复制</button>{message.role==='user'&&<button onClick={()=>editMessage(message)}>编辑</button>}<button onClick={()=>deleteMessage(message)}>删除</button><button onClick={()=>setActionMessageId(null)}>关闭</button></div>}
           </div>;
