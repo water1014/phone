@@ -107,3 +107,35 @@
 .chat-image-lightbox>img{display:block;max-width:100%;max-height:100%;object-fit:contain;border-radius:4px;box-shadow:0 12px 48px rgba(0,0,0,.24);user-select:none}
 .chat-image-lightbox-close{position:absolute;top:max(18px,env(safe-area-inset-top));right:18px;width:42px;height:42px;border:1px solid rgba(255,255,255,.28);border-radius:50%;background:rgba(255,255,255,.12);color:#fff;display:grid;place-items:center}
 .chat-image-lightbox>a{position:absolute;bottom:max(20px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);padding:10px 20px;border:1px solid rgba(255,255,255,.38);border-radius:24px;color:#fff;text-decoration:none;background:rgba(255,255,255,.12);font-size:13px;white-space:nowrap}
+
+
+/* Android chat polish v2: compact contact bar, reclaim the empty quick-reply slot,
+   and keep the composer visually light without changing message features. */
+.chat-page{padding-top:env(safe-area-inset-top,0px)}
+.chat-header{
+  height:58px;
+  min-height:58px;
+  padding:0 12px;
+  gap:7px;
+}
+.chat-header-button{width:40px;height:40px;border-radius:13px}
+.chat-person strong{font-size:15px;line-height:1.2}
+.chat-person span{margin-top:2px;font-size:10px}
+.chat-header-avatar{width:23px;height:23px;margin-bottom:2px;font-size:11px}
+.chat-quick-replies:empty{display:none;height:0;margin:0;padding:0}
+.chat-composer{padding:8px 13px calc(8px + env(safe-area-inset-bottom,0px))}
+.chat-quick-replies{height:34px;margin-bottom:7px}
+.chat-quick-replies button{height:32px;padding:0 12px}
+.chat-input-shell{gap:6px;padding:6px;border-radius:22px}
+.chat-add-button,.chat-send-button{width:40px;height:40px;border-radius:14px}
+.chat-input-shell textarea{min-height:40px;padding:9px 5px;line-height:1.4}
+.chat-message-list{padding:12px 14px calc(22px + env(safe-area-inset-bottom,0px))}
+.chat-message-group{margin-bottom:13px}
+.chat-bubble{padding:10px 12px 8px}
+.chat-bubble p{line-height:1.68}
+.chat-message-time{margin-top:4px}
+@media(max-width:380px){
+  .chat-header{height:56px;min-height:56px;padding-left:10px;padding-right:10px}
+  .chat-message-list{padding-left:12px;padding-right:12px}
+  .chat-composer{padding-left:10px;padding-right:10px}
+}
