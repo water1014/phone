@@ -47,11 +47,11 @@ export function WorldbookPage({onBack}:{onBack:()=>void}){
  const [categories,setCategories]=useState<string[]>(()=>readCategories('global'));
  const [category,setCategory]=useState('');const [book,setBook]=useState('');
  const [query,setQuery]=useState('');const [editing,setEditing]=useState<Entry|null>(null);
- const [bookTitle,setBookTitle]=useState('');const [toast,setToast]=useState('');
+ const [toast,setToast]=useState('');
  const [enabled,setEnabled]=useState(()=>loadPrefs().worldbookEnabled===true);
  const fileRef=useRef<HTMLInputElement>(null);
  const books=useMemo(()=>Array.from(new Set(entries.filter(e=>e.scope===scope&&e.bookName).map(e=>e.bookName))),[entries,scope]);
- const visible=useMemo(()=>entries.filter(e=>e.scope===scope&&(!book||e.bookName===book)&&(!category||e.category===category)&&(!query||[e.title,e.content,e.keys,e.secondaryKeys,e.bookName].some(v=>v.toLowerCase().includes(query.toLowerCase()))),[entries,scope,book,category,query]);
+ const visible=useMemo(()=>entries.filter(e=>{const matchesScope=e.scope===scope;const matchesBook=!book||e.bookName===book;const matchesCategory=!category||e.category===category;const needle=query.toLowerCase();const matchesQuery=!needle||[e.title,e.content,e.keys,e.secondaryKeys,e.bookName].some(v=>v.toLowerCase().includes(needle));return matchesScope&&matchesBook&&matchesCategory&&matchesQuery}),[entries,scope,book,category,query]);
  const notify=(s:string)=>{setToast(s);window.setTimeout(()=>setToast(''),2200)};
  const persist=(next:Entry[])=>{setEntries(next);saveEntries(next)};
  const changeScope=(v:'global'|'contact')=>{setScope(v);setCategory('');setBook('');setCategories(readCategories(v))};
