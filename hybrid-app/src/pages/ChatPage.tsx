@@ -88,6 +88,11 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
   useEffect(()=>{void loadChatStickers().then(setStickers)},[]);
   const [searching, setSearching] = useState(false);
   const [query, setQuery] = useState('');
+  const [searchType,setSearchType]=useState<'all'|'images'|'files'>('all');
+  const [displayLimit,setDisplayLimit]=useState(80);
+  const pendingPrependRef=useRef<{height:number;top:number}|null>(null);
+  const pendingScrollRestoreRef=useRef<{id:string;offset:number}|null>(null);
+  const scrollSaveTimerRef=useRef<number|null>(null);
   const [showMore, setShowMore] = useState(false);
   const [showUsagePanel,setShowUsagePanel]=useState(false);
   const [showAttach, setShowAttach] = useState(false);
@@ -141,10 +146,16 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
     let cancelled = false;
     setArchiveLoaded(false);
     setMessages([]);
+    setDisplayLimit(80);
+    pendingScrollRestoreRef.current=null;
     void (async () => {
       const existing = await readChatArchive(conversationId);
       if (existing.length > 0) {
-        if (!cancelled) { setMessages(existing); setArchiveLoaded(true); }
+        if (!cancelled) {
+          const savedRaw=localStorage.getItem('xiaowo.chat.read-position.'+conversationId);
+          if(savedRaw){try{const saved=JSON.parse(savedRaw) as {id?:string;offset?:number};if(saved.id){const index=existing.findIndex(item=>item.id===saved.id);if(index>=0){pendingScrollRestoreRef.current={id:saved.id,offset:Number(saved.offset)||0};setDisplayLimit(Math.max(80,existing.length-index+30));}}}catch{}}
+          setMessages(existing); setArchiveLoaded(true);
+        }
         return;
       }
       const alreadyMigrated = localStorage.getItem('xiaowo.chat.flutter-migrated.v1') === 'true';
@@ -214,13 +225,31 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
       const near=distance<110;
       stickToLatestRef.current=near;
       setShowJumpLatest(!near&&messages.length>0);
+      if(scrollSaveTimerRef.current!==null)window.clearTimeout(scrollSaveTimerRef.current);
+      scrollSaveTimerRef.current=window.setTimeout(()=>{
+        const rows=element.querySelectorAll<HTMLElement>('[data-message-id]');
+        let anchor:HTMLElement|undefined;
+        for(const row of Array.from(rows)){if(row.getBoundingClientRect().bottom>element.getBoundingClientRect().top){anchor=row;break;}}
+        if(anchor){const offset=anchor.getBoundingClientRect().top-element.getBoundingClientRect().top;localStorage.setItem('xiaowo.chat.read-position.'+conversationId,JSON.stringify({id:anchor.dataset.messageId,offset}));}
+      },260);
     };
     element.addEventListener('scroll',onScroll,{passive:true});
     onScroll();
     return()=>element.removeEventListener('scroll',onScroll);
-  },[messages.length,archiveLoaded]);
+  },[messages.length,archiveLoaded,conversationId]);
+  useEffect(()=>()=>{if(scrollSaveTimerRef.current!==null)window.clearTimeout(scrollSaveTimerRef.current);},[]);
+  useEffect(()=>{
+    const pending=pendingPrependRef.current;const element=listRef.current;
+    if(pending&&element){element.scrollTop=element.scrollHeight-pending.height+pending.top;pendingPrependRef.current=null;}
+  },[displayLimit]);
+  useEffect(()=>{
+    const pending=pendingScrollRestoreRef.current;const element=listRef.current;
+    if(!pending||!element||!archiveLoaded)return;
+    const row=Array.from(element.querySelectorAll<HTMLElement>('[data-message-id]')).find(item=>item.dataset.messageId===pending.id);
+    if(row){const delta=row.getBoundingClientRect().top-element.getBoundingClientRect().top-pending.offset;element.scrollTop+=delta;pendingScrollRestoreRef.current=null;stickToLatestRef.current=false;setShowJumpLatest(true);}
+  },[archiveLoaded,displayLimit,messages.length]);
   useEffect(() => {
-    if(stickToLatestRef.current) {
+    if(stickToLatestRef.current&&!pendingScrollRestoreRef.current) {
       const element=listRef.current;
       if(element) element.scrollTop=element.scrollHeight;
     }
@@ -248,11 +277,27 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
   }
 
   const visible = useMemo(() => messages.filter(message => {
-    const searchText=[message.text,message.attachmentName||'',...(message.generatedAttachments||[]).map(file=>file.name)].join(' ').toLowerCase();
+    const searchText=[message.text,message.attachmentName||'',message.attachmentText||'',...(message.generatedAttachments||[]).map(file=>file.name)].join(' ').toLowerCase();
     const matchesText = !query.trim() || searchText.includes(query.trim().toLowerCase());
     const matchesDate = !dateFilter || message.time.startsWith(dateFilter);
-    return matchesText && matchesDate && (!favoritesOnly||!!message.favorite);
-  }), [messages, query, dateFilter, favoritesOnly]);
+    const hasImage=!!message.imagePath||!!message.stickerUrl||message.generatedAttachments?.some(file=>file.mime.startsWith('image/'));
+    const hasFile=!!message.attachmentPath||!!message.audioPath||!!message.attachmentName||!!message.generatedAttachments?.length;
+    const matchesType=searchType==='all'||(searchType==='images'?hasImage:hasFile);
+    return matchesText && matchesDate && matchesType && (!favoritesOnly||!!message.favorite);
+  }), [messages, query, dateFilter, favoritesOnly,searchType]);
+  const renderedVisible=useMemo(()=>visible.slice(-displayLimit),[visible,displayLimit]);
+  useEffect(()=>{setDisplayLimit(80);},[query,dateFilter,searchType,favoritesOnly]);
+  useEffect(()=>{
+    const element=listRef.current;if(!element)return;
+    const onScroll=()=>{
+      if(element.scrollTop<90&&renderedVisible.length<visible.length){
+        pendingPrependRef.current={height:element.scrollHeight,top:element.scrollTop};
+        setDisplayLimit(value=>Math.min(visible.length,value+80));
+      }
+    };
+    element.addEventListener('scroll',onScroll,{passive:true});
+    return()=>element.removeEventListener('scroll',onScroll);
+  },[visible.length,renderedVisible.length]);
 
   function startMessagePress(id: string) {
     if (touchTimer.current !== null) window.clearTimeout(touchTimer.current);
@@ -635,7 +680,7 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
     <header className="chat-header">
       <button className="chat-header-button" aria-label="打开侧栏" onClick={onOpenDrawer}><Menu size={22}/></button>
       <div className="chat-person header-profile-section"><span className="chat-header-avatar header-avatar-container">{(prefs.partnerName||'宋祁').trim().slice(0,1)}</span><strong className="chat-header-title">{prefs.partnerName||'宋祁'}</strong><span className="chat-header-subtitle"><i/>在这里陪你</span></div>
-      {searching && <input className="chat-search-input" autoFocus value={query} onChange={e => setQuery(e.target.value)} placeholder="搜索聊天记录"/>}
+      {searching && <div className="chat-search-tools"><input className="chat-search-input" autoFocus value={query} onChange={e => setQuery(e.target.value)} placeholder="搜索文字、文件名或附件内容"/><div className="chat-search-filters"><input aria-label="按日期筛选" type="date" value={dateFilter} onChange={e=>setDateFilter(e.target.value)}/><button className={searchType==='all'?'active':''} onClick={()=>setSearchType('all')}>全部</button><button className={searchType==='images'?'active':''} onClick={()=>setSearchType('images')}>图片</button><button className={searchType==='files'?'active':''} onClick={()=>setSearchType('files')}>文件/语音</button>{(query||dateFilter||searchType!=='all')&&<button onClick={()=>{setQuery('');setDateFilter('');setSearchType('all')}}>清除</button>}</div></div>
       <button className="chat-header-button" aria-label="搜索聊天" onClick={() => { setSearching(v => !v); setQuery(''); }}><Search size={20}/></button>
       <div className="chat-more-wrap">
         <button className="chat-header-button" aria-label="更多" onClick={() => setShowMore(v => !v)}><MoreHorizontal size={23}/></button>
@@ -663,9 +708,10 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
         <strong>{messages.length ? '没有找到相关消息' : '还没有消息'}</strong>
         <span>{messages.length ? '试试其他关键词或清除日期筛选' : '在下面写一句话，开始你们的聊天。'}</span>
       </div> : <div className="chat-message-list">
-        {visible.map((message, index) => {
-          const previous = visible[index - 1];
-          const next = visible[index + 1];
+        {visible.length>renderedVisible.length&&<div className="chat-history-load-hint">向上滑动，继续读取更早的 {visible.length-renderedVisible.length} 条记录</div>}
+        {renderedVisible.map((message, index) => {
+          const previous = renderedVisible[index - 1];
+          const next = renderedVisible[index + 1];
           const samePrevious = !!previous && previous.role === message.role;
           const sameNext = !!next && next.role === message.role;
           const legacyGroupState = !samePrevious && !sameNext ? 'is-single' : !samePrevious ? 'is-first' : !sameNext ? 'is-last' : 'is-mid';
@@ -673,7 +719,7 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
           const compactPrevious = !!previous && previous.role === message.role && prefs.compact;
           return <div className={'chat-message-group msg-bubble-wrapper '+legacyGroupState+(compactPrevious?' compact-previous':'')} key={message.id}>
             {dayChanged && <div className="chat-time-divider">{new Date(message.time).toLocaleDateString('zh-CN', { month: 'long', day: 'numeric' })}</div>}
-            <div className={'chat-message-row mes ' + (!samePrevious?'first_mes ':'') + (!sameNext?'last_mes ':'') + (message.role === 'user' ? 'mine msg-me' : 'partner msg-them')+(selectedMessageIds.includes(message.id)?' is-selected':'')} data-is-user={message.role === 'user' ? 'true' : 'false'} onContextMenu={event => {event.preventDefault();setActionMessageId(message.id);}}>
+            <div className={'chat-message-row mes ' + (!samePrevious?'first_mes ':'') + (!sameNext?'last_mes ':'') + (message.role === 'user' ? 'mine msg-me' : 'partner msg-them')+(selectedMessageIds.includes(message.id)?' is-selected':'')} data-is-user={message.role === 'user' ? 'true' : 'false'} data-message-id={message.id} onContextMenu={event => {event.preventDefault();setActionMessageId(message.id);}}>
               {message.role === 'assistant' && <div className={'chat-message-avatar mesAvatarWrapper msg-avatar-them-container'+(!prefs.showAvatar?' chat-avatar-disabled':'')} aria-hidden="true">祁</div>}
               <div className="chat-message-content msg-content-stack">
                 {message.role==='assistant'&&prefs.showName&&<label className="chat-message-name mes_name msg-name-custom">{prefs.partnerName||'宋祁'}</label>}
