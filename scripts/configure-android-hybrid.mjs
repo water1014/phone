@@ -151,7 +151,7 @@ class XiaowoNativePlugin : Plugin() {
                         val message = payload.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")
                         val content = message?.optString("content", "") ?: ""
                         val reasoning = message?.let { it.optString("reasoning_content", it.optString("reasoning", "")) } ?: ""
-                        if (content.isNotEmpty() || reasoning.isNotEmpty()) {
+                        if (content.isNotEmpty() || reasoning.isNotEmpty() || payload.optJSONObject("usage") != null) {
                             val event = JSObject()
                             event.put("requestId", requestId)
                             event.put("text", content)
@@ -173,7 +173,7 @@ class XiaowoNativePlugin : Plugin() {
                                     val rawContent = delta?.opt("content")
                                     val content = if (rawContent is String) rawContent else ""
                                     val reasoning = delta?.let { it.optString("reasoning_content", it.optString("reasoning", "")) } ?: ""
-                                    if (content.isNotEmpty() || reasoning.isNotEmpty()) {
+                                    if (content.isNotEmpty() || reasoning.isNotEmpty() || payload.optJSONObject("usage") != null) {
                                         val event = JSObject()
                                         event.put("requestId", requestId)
                                         event.put("text", content)
