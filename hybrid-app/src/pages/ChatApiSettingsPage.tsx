@@ -7,9 +7,10 @@ import './chat-api-settings.css';
 type Provider = ChatApiProvider;
 type Config = ChatApiConfig;
 type ExtraApi = { baseUrl:string; apiKey:string; model:string };
-type Preset = { id:string; name:string; config:Config };\ntype VoiceApi = { baseUrl:string; apiKey:string; groupId:string; model:string; voiceId:string; speed:number; volume:number; pitch:number };\ntype ImageApi = { provider:'openai'|'novelai'; baseUrl:string; apiKey:string; model:string; width:number; height:number };
+type Preset = { id:string; name:string; config:Config };
+type VoiceApi = { baseUrl:string; apiKey:string; groupId:string; model:string; voiceId:string; speed:number; volume:number; pitch:number };
+type ImageApi = { provider:'openai'|'novelai'; baseUrl:string; apiKey:string; model:string; width:number; height:number };
 const KEY='xiaowo.chat.api.config.v1';
-const EXTRA_KEY='xiaowo.chat.api.extra.v1';
 const PRESET_KEY='chat.api.presets';
 const defaults:Record<Provider,{baseUrl:string;model:string}>={
   deepseek:{baseUrl:'https://api.deepseek.com',model:'deepseek-reasoner'},
@@ -17,7 +18,9 @@ const defaults:Record<Provider,{baseUrl:string;model:string}>={
   openai:{baseUrl:'',model:''}
 };
 const blank:Config={provider:'deepseek',...defaults.deepseek,apiKey:'',customHeaders:'',temperature:1,maxHistory:40,stream:true};
-const emptyExtra:ExtraApi={baseUrl:'',apiKey:'',model:''};\nconst emptyVoice:VoiceApi={baseUrl:'https://api.minimax.io/v1',apiKey:'',groupId:'',model:'speech-02-turbo',voiceId:'',speed:1,volume:1,pitch:0};\nconst emptyImage:ImageApi={provider:'openai',baseUrl:'',apiKey:'',model:'',width:1024,height:1024};
+const emptyExtra:ExtraApi={baseUrl:'',apiKey:'',model:''};
+const emptyVoice:VoiceApi={baseUrl:'https://api.minimax.io/v1',apiKey:'',groupId:'',model:'speech-02-turbo',voiceId:'',speed:1,volume:1,pitch:0};
+const emptyImage:ImageApi={provider:'openai',baseUrl:'',apiKey:'',model:'',width:1024,height:1024};
 type Props={onBack:()=>void};
 function modelsUrl(base:string){const clean=base.trim().replace(/\/+$/,'');return clean.endsWith('/v1')?clean+'/models':clean+'/v1/models';}
 async function fetchModels(api:ExtraApi,headersText=''):Promise<string[]>{
@@ -46,7 +49,11 @@ async function fetchModels(api:ExtraApi,headersText=''):Promise<string[]>{
 export function ChatApiSettingsPage({onBack}:Props){
   const [config,setConfig]=useState<Config>(blank);
   const [secondary,setSecondary]=useState<ExtraApi>(emptyExtra);
-  const [embedding,setEmbedding]=useState<ExtraApi>(emptyExtra);\n  const [voice,setVoice]=useState<VoiceApi>(emptyVoice);\n  const [imageApi,setImageApi]=useState<ImageApi>(emptyImage);\n  const [showVoiceKey,setShowVoiceKey]=useState(false);\n  const [showImageKey,setShowImageKey]=useState(false);
+  const [embedding,setEmbedding]=useState<ExtraApi>(emptyExtra);
+  const [voice,setVoice]=useState<VoiceApi>(emptyVoice);
+  const [imageApi,setImageApi]=useState<ImageApi>(emptyImage);
+  const [showVoiceKey,setShowVoiceKey]=useState(false);
+  const [showImageKey,setShowImageKey]=useState(false);
   const [presets,setPresets]=useState<Preset[]>([]);
   const [presetName,setPresetName]=useState('');
   const [selectedPreset,setSelectedPreset]=useState('');
