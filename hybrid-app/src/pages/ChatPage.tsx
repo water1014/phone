@@ -471,7 +471,7 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
       const toPortableDataUrl=async(value:string|undefined):Promise<string|undefined>=>{
         if(!value)return undefined;
         if(value.startsWith('data:'))return value;
-        if(/^https?:\\/\\//i.test(value))return value;
+        if(/^https?:\/\//i.test(value))return value;
         if(!/^(blob:|file:|content:)/i.test(value))return undefined;
         const response=await fetch(value);
         if(!response.ok)throw new Error('读取本机附件失败');
