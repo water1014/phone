@@ -89,7 +89,7 @@ export function ChatBeautifyPage({ onBack }: Props) {
       const adaptedSheet = new CSSStyleSheet();
       adaptedSheet.replaceSync(adapted);
       setCss(text);
-      update({ customChatCss: text, customChatCssEnabled: true, chatThemeName: file.name.replace(/\.css$/i, '') }, 'CSS 已导入并启用');
+      const hasExternalImports = /@import\\b/i.test(text);\n      update({ customChatCss: text, customChatCssEnabled: true, chatThemeName: file.name.replace(/\\.css$/i, '') }, hasExternalImports ? 'CSS 已导入并启用；注意：@import 外部样式不会加载' : 'CSS 已导入并启用');
     } catch (error) {
       setNotice('导入失败：' + (error instanceof Error ? error.message : 'CSS 格式有误'));
     } finally { setBusy(false); if (fileRef.current) fileRef.current.value = ''; }
@@ -176,7 +176,7 @@ export function ChatBeautifyPage({ onBack }: Props) {
           <button onClick={() => downloadCss(activeCss || DEFAULT_CSS, (prefs.chatThemeName || 'xiaowo-chat-theme') + '.css')}><Download size={17}/>导出 CSS</button>
         </div>
         <div className="beautify-file-state"><span className={activeCss && cssEnabled ? 'file-dot active' : 'file-dot'}/><span>{activeCss ? (prefs.chatThemeName || '自定义主题') + ' · ' + activeCss.length.toLocaleString() + ' 字符' + (cssEnabled ? ' · 已启用' : ' · 已暂停') : '尚未导入主题文件'}</span>{activeCss && <button onClick={() => update({customChatCssEnabled:!cssEnabled}, cssEnabled ? '已暂停 CSS，基础样式仍可使用' : '已重新启用 CSS 主题')}>{cssEnabled ? '暂停主题' : '启用主题'}</button>}<button onClick={() => { setCss(activeCss); setEditing(true); }}>编辑 CSS</button></div>
-        <p className="beautify-help">CSS 原文件会完整保存在本机，聊天时自动适配糯叽机的消息、头像、思考过程、顶栏和输入区选择器。主题中依赖糯叽机专属功能或外部图片的部分，若小窝没有对应组件则不会生效。</p>
+        <p className="beautify-help">CSS 原文件会完整保存在本机，聊天时会适配小窝已有的消息、头像、思考过程、顶栏和输入区结构。为避免外部样式影响整个 APK，@import 外链样式会跳过；糯叽机专属插件组件、脚本和小窝不存在的 DOM 结构无法仅靠 CSS 自动补齐。</p>
       </section>
       <section className="beautify-section">
         <div className="beautify-section-title"><div className="beautify-file-icon"><Check size={18}/></div><div><b>快速调整</b><small>不导入文件也可以先调整基础外观</small></div></div>
