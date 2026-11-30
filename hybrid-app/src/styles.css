@@ -49,3 +49,24 @@ input,textarea,select{font-size:16px;max-width:100%}
   .home-dock{height:calc(54px + env(safe-area-inset-bottom))}
   .home-dock button{flex-direction:row;gap:7px}
 }
+
+
+/* Comfortable spacing and consistent Android safe-area breathing room. */
+.page-inner{padding:20px 20px 36px}
+.home-topbar{min-height:56px;margin-bottom:22px}
+.profile-card{padding:17px;margin-bottom:8px;border-radius:14px}
+.stats-row{padding:4px 2px 18px;margin-bottom:20px}
+.home-two-columns{gap:14px;margin-bottom:14px}
+.info-card{height:138px;padding:16px}
+.messages-card{padding:16px 13px}
+.quote-card{padding:21px 18px 17px;border-radius:14px}
+.recent-diary{padding:18px;margin-top:14px;border-radius:14px}
+.inner-page-title{gap:14px}
+.conversation-archive,.memory-page{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
+@media(max-width:380px){
+  .page-inner{padding-left:16px;padding-right:16px}
+  .home-topbar{margin-bottom:17px}
+  .home-two-columns{gap:10px}
+  .info-card{padding:13px}
+  .messages-card{padding:13px 10px}
+}
