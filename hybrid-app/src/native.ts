@@ -14,7 +14,7 @@ interface XiaowoNativePlugin {
   readSecureValue(options:{key:string}): Promise<{value:string}>;
   readLegacySecureValue(options:{key:string}): Promise<{value:string}>;
   writeSecureValue(options:{key:string;value:string}): Promise<{success:boolean}>;
-  chatRequest(options:{url:string;headers:Record<string,string>;body:string;requestId:string}): Promise<{status:number;contentType:string;body?:string}>;
+  apiRequest(options:{url:string;headers:Record<string,string>;method?:string}): Promise<{status:number;contentType:string;body:string}>;\n  chatRequest(options:{url:string;headers:Record<string,string>;body:string;requestId:string}): Promise<{status:number;contentType:string;body?:string}>;
   cancelChatRequest(options:{requestId:string}): Promise<{success:boolean}>;
   addListener(eventName:'chatDelta',listener:(event:{requestId:string;text:string;reasoning:string})=>void):Promise<{remove:()=>Promise<void>}>;
 }
@@ -80,4 +80,9 @@ export async function nativeChatRequest(
 export async function readLegacySecureValue(key:string): Promise<string> {
   try { return (await XiaowoNative.readLegacySecureValue({key})).value || ''; }
   catch { return ''; }
+}
+
+export async function nativeApiRequest(url:string,headers:Record<string,string>,method='GET') {
+  try { return await XiaowoNative.apiRequest({url,headers,method}); }
+  catch (error) { throw new Error('Android 原生 API 请求失败：'+(error instanceof Error?error.message:String(error))); }
 }

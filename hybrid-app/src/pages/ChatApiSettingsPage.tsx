@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ArrowLeft, Eye, EyeOff, LockKeyhole, Save, RefreshCw, Plus, Trash2 } from 'lucide-react';
 import { loadChatApiConfig, type ChatApiConfig, type ChatApiProvider } from './chatApi';
-import { readSecureValue, writeSecureValue } from '../native';
+import { getRuntimeInfo, nativeApiRequest, readSecureValue, writeSecureValue } from '../native';
 import './chat-api-settings.css';
 
 type Provider = ChatApiProvider;
@@ -29,9 +29,17 @@ async function fetchModels(api:ExtraApi,headersText=''):Promise<string[]>{
     if(!parsed||Array.isArray(parsed)||typeof parsed!=='object')throw new Error('请求头必须是 JSON 对象');
     Object.assign(headers,parsed);
   }
-  const response=await fetch(modelsUrl(api.baseUrl),{headers});
-  if(!response.ok)throw new Error('HTTP '+response.status+'：'+(await response.text()).slice(0,240));
-  const data=await response.json() as any;
+  const runtime=await getRuntimeInfo();
+  let status:number,body:string;
+  if(runtime.available&&runtime.platform==='android'){
+    const response=await nativeApiRequest(modelsUrl(api.baseUrl),headers,'GET');
+    status=response.status;body=response.body;
+  }else{
+    const response=await fetch(modelsUrl(api.baseUrl),{headers});
+    status=response.status;body=await response.text();
+  }
+  if(status<200||status>=300)throw new Error('HTTP '+status+'：'+body.slice(0,240));
+  const data=JSON.parse(body) as any;
   const list=Array.isArray(data?.data)?data.data:Array.isArray(data?.models)?data.models:[];
   return list.map((item:any)=>String(item?.id||item?.name||'')).filter(Boolean).sort((a:string,b:string)=>a.localeCompare(b));
 }

@@ -38,6 +38,43 @@ class XiaowoNativePlugin : Plugin() {
     private val activeChatRequests = java.util.concurrent.ConcurrentHashMap<String, java.net.HttpURLConnection>()
 
     @PluginMethod
+    fun apiRequest(call: PluginCall) {
+        val url = call.getString("url") ?: return call.reject("Missing URL")
+        val method = call.getString("method") ?: "GET"
+        val rawHeaders = call.getObject("headers") ?: JSObject()
+        val executor = java.util.concurrent.Executors.newSingleThreadExecutor()
+        executor.execute {
+            var connection: java.net.HttpURLConnection? = null
+            try {
+                val conn = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+                connection = conn
+                conn.requestMethod = method.uppercase()
+                conn.connectTimeout = 20000
+                conn.readTimeout = 45000
+                val iterator = rawHeaders.keys()
+                while (iterator.hasNext()) {
+                    val key = iterator.next()
+                    val value = rawHeaders.optString(key, "")
+                    if (value.isNotEmpty()) conn.setRequestProperty(key, value)
+                }
+                val status = conn.responseCode
+                val stream = if (status in 200..299) conn.inputStream else conn.errorStream
+                val body = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
+                val result = JSObject()
+                result.put("status", status)
+                result.put("body", body)
+                result.put("contentType", conn.contentType ?: "")
+                call.resolve(result)
+            } catch (error: Exception) {
+                call.reject("API request failed: ${error.message}", error)
+            } finally {
+                connection?.disconnect()
+                executor.shutdown()
+            }
+        }
+    }
+
+    @PluginMethod
     fun chatRequest(call: PluginCall) {
         val url = call.getString("url") ?: return call.reject("Missing URL")
         val body = call.getString("body") ?: return call.reject("Missing request body")
