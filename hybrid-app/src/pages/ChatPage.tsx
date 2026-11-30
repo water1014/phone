@@ -78,6 +78,7 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
   const [newStickerCategory,setNewStickerCategory]=useState('');
   const stickerInputRef=useRef<HTMLInputElement>(null);
   const [showEmojiPicker,setShowEmojiPicker]=useState(false);
+  const [imagePreview,setImagePreview]=useState<{src:string;alt:string}|null>(null);
   const imageInputRef=useRef<HTMLInputElement>(null);
   const fileInputRef=useRef<HTMLInputElement>(null);
   useEffect(()=>{void loadChatStickers().then(setStickers)},[]);
@@ -407,7 +408,7 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
                   {message.role==='assistant'&&prefs.showName&&<label className="chat-message-name">{prefs.partnerName||'宋祁'}</label>}
                   {prefs.showReasoning && message.reasoning?.trim() && <div className="chat-reasoning"><button onClick={()=>setExpandedDetails(old=>({...old,[message.id]:!old[message.id]}))}><span>{expandedDetails[message.id]?'收起思考过程':'查看思考过程'}</span><span>{expandedDetails[message.id]?'−':'+'}</span></button>{expandedDetails[message.id]&&<p>{message.reasoning}</p>}</div>}
                   {message.toolCalls?.length ? <div className="chat-tool-record"><button onClick={()=>setExpandedDetails(old=>({...old,[message.id+':tools']:!old[message.id+':tools']}))}><span>工具调用记录 · {message.toolCalls.length}</span><span>{expandedDetails[message.id+':tools']?'−':'+'}</span></button>{expandedDetails[message.id+':tools']&&message.toolCalls.map((tool,index)=><div className="chat-tool-item" key={index}><b>{tool.name}</b><span>{tool.summary || tool.status || '已记录'}</span></div>)}</div> : null}
-                  {message.replyToText && <div className="chat-quoted-message">引用：{message.replyToText}</div>}{(message.imagePath||message.stickerUrl)?.startsWith('data:image/')&&<img className={'chat-message-image'+(message.stickerUrl?' chat-message-sticker':'')} src={message.imagePath||message.stickerUrl} alt={message.stickerUrl?'聊天贴纸':'聊天图片'} onClick={()=>window.open(message.imagePath||message.stickerUrl||'','_blank')}/>}
+                  {message.replyToText && <div className="chat-quoted-message">引用：{message.replyToText}</div>}{(message.imagePath||message.stickerUrl)?.startsWith('data:image/')&&<img className={'chat-message-image'+(message.stickerUrl?' chat-message-sticker':'')} src={message.imagePath||message.stickerUrl} alt={message.stickerUrl?'聊天贴纸':'聊天图片'} onClick={()=>setImagePreview({src:message.imagePath||message.stickerUrl||'',alt:message.stickerUrl?'聊天贴纸':'聊天图片'})}/>}
                   {message.attachmentPath?.startsWith('data:')&&<a className="chat-message-file" href={message.attachmentPath} download={message.attachmentName||'附件'}><FilePlus2 size={19}/><span>{message.attachmentName||'附件'}<small>{formatFileSize(message.attachmentSize||0)}</small></span></a>}
                   {replySegments(message.text,message.role==='assistant'?(message.replyLayoutOverride ?? prefs.replyLayout):0).map((part,index)=><p className="mes_text" key={index}>{part}</p>)}
                 </div>
@@ -455,5 +456,10 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
     {showMore && <button className="chat-menu-dismiss" aria-label="关闭菜单" onClick={() => setShowMore(false)}/>}
     {showAttach && <button className="chat-attach-dismiss" aria-label="关闭附件菜单" onClick={() => setShowAttach(false)}/>}
     {toast && <div className="chat-toast">{toast}</div>}
+    {imagePreview&&<div className="chat-image-lightbox" role="dialog" aria-modal="true" aria-label="图片预览" onClick={()=>setImagePreview(null)}>
+      <button className="chat-image-lightbox-close" onClick={()=>setImagePreview(null)} aria-label="关闭图片预览"><X size={22}/></button>
+      <img src={imagePreview.src} alt={imagePreview.alt} onClick={event=>event.stopPropagation()}/>
+      <a href={imagePreview.src} download={imagePreview.alt==='聊天贴纸'?'xiaowo-sticker.png':'xiaowo-image'} onClick={event=>event.stopPropagation()}>保存图片</a>
+    </div>}
   </section>;
 }
