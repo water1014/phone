@@ -44,3 +44,13 @@
 .chat-composer{padding:12px 15px calc(13px + env(safe-area-inset-bottom))}
 .chat-quick-replies{margin-bottom:10px}
 @media(max-width:380px){.chat-message-list{padding:13px 12px 24px}.chat-composer{padding-left:11px;padding-right:11px}}
+
+/* Message timestamps sit outside the bubble, never inside it. */
+.chat-message-content{display:flex;flex-direction:column;align-items:flex-start;min-width:0;max-width:78%;width:fit-content}
+.chat-message-row.mine .chat-message-content{align-items:flex-end}
+.chat-message-content .chat-bubble{max-width:100%;width:fit-content}
+.chat-message-time{display:block;margin:4px 3px 0;font-size:10px;line-height:1.2;color:#aaa;opacity:1;text-align:inherit}
+.chat-message-row.mine .chat-message-time{color:#999}
+.chat-message-row.partner .chat-message-time{color:#aaa}
+.chat-message-content .chat-bubble time{display:none}
+@media(max-width:360px){.chat-message-content{max-width:82%}}
