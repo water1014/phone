@@ -450,16 +450,20 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
       </div> : <div className="chat-message-list">
         {visible.map((message, index) => {
           const previous = visible[index - 1];
+          const next = visible[index + 1];
+          const samePrevious = !!previous && previous.role === message.role;
+          const sameNext = !!next && next.role === message.role;
+          const legacyGroupState = !samePrevious && !sameNext ? 'is-single' : !samePrevious ? 'is-first' : !sameNext ? 'is-last' : 'is-mid';
           const dayChanged = !previous || new Date(previous.time).toDateString() !== new Date(message.time).toDateString();
           const compactPrevious = !!previous && previous.role === message.role && prefs.compact;
-          return <div className={'chat-message-group'+(compactPrevious?' compact-previous':'')} key={message.id}>
+          return <div className={'chat-message-group msg-bubble-wrapper '+legacyGroupState+(compactPrevious?' compact-previous':'')} key={message.id}>
             {dayChanged && <div className="chat-time-divider">{new Date(message.time).toLocaleDateString('zh-CN', { month: 'long', day: 'numeric' })}</div>}
-            <div className={'chat-message-row mes ' + (message.role === 'user' ? 'mine' : 'partner')} data-is-user={message.role === 'user' ? 'true' : 'false'} onContextMenu={event => {event.preventDefault();setActionMessageId(message.id);}}>
-              {message.role === 'assistant' && prefs.showAvatar && <div className="chat-message-avatar">祁</div>}
-              <div className="chat-message-content">
-                <div className={'chat-bubble mes_block ' + (message.role === 'user' ? 'mine-bubble' : 'partner-bubble') + (message.role === 'assistant' && !prefs.showBubbles ? ' no-bubble' : '')} onTouchStart={() => startMessagePress(message.id)} onTouchEnd={cancelMessagePress} onTouchMove={cancelMessagePress} onTouchCancel={cancelMessagePress}>
+            <div className={'chat-message-row mes ' + (message.role === 'user' ? 'mine msg-me' : 'partner msg-them')} data-is-user={message.role === 'user' ? 'true' : 'false'} onContextMenu={event => {event.preventDefault();setActionMessageId(message.id);}}>
+              {message.role === 'assistant' && prefs.showAvatar && <div className="chat-message-avatar msg-avatar-them-container">祁</div>}
+              <div className="chat-message-content msg-content-stack">
+                <div className={'chat-bubble mes_block ' + (message.role === 'user' ? 'mine-bubble bubble-me-custom bubble-deco-me' : 'partner-bubble bubble-them-custom bubble-deco-them') + (message.role === 'assistant' && !prefs.showBubbles ? ' no-bubble' : '')} onTouchStart={() => startMessagePress(message.id)} onTouchEnd={cancelMessagePress} onTouchMove={cancelMessagePress} onTouchCancel={cancelMessagePress}>
                   {message.role==='assistant'&&prefs.showName&&<label className="chat-message-name">{prefs.partnerName||'宋祁'}</label>}
-                  {prefs.showReasoning && message.reasoning?.trim() && <div className="chat-reasoning"><button onClick={()=>setExpandedDetails(old=>({...old,[message.id]:!old[message.id]}))}><span>{expandedDetails[message.id]?'收起思考过程':'查看思考过程'}</span><span>{expandedDetails[message.id]?'−':'+'}</span></button>{expandedDetails[message.id]&&<p>{message.reasoning}</p>}</div>}
+                  {prefs.showReasoning && message.reasoning?.trim() && <div className={'chat-reasoning nuo-thinking-wrap'+(expandedDetails[message.id]?' is-open':'')}><button onClick={()=>setExpandedDetails(old=>({...old,[message.id]:!old[message.id]}))}><span className="nuo-thinking-label">{expandedDetails[message.id]?'收起思考过程':'查看思考过程'}</span><span>{expandedDetails[message.id]?'−':'+'}</span></button>{expandedDetails[message.id]&&<div className="nuo-thinking-panel"><p className="nuo-thinking-panel-text">{message.reasoning}</p></div>}</div>}
                   {message.toolCalls?.length ? <div className="chat-tool-record"><button onClick={()=>setExpandedDetails(old=>({...old,[message.id+':tools']:!old[message.id+':tools']}))}><span>工具调用记录 · {message.toolCalls.length}</span><span>{expandedDetails[message.id+':tools']?'−':'+'}</span></button>{expandedDetails[message.id+':tools']&&message.toolCalls.map((tool,index)=><div className="chat-tool-item" key={index}><b>{tool.name}</b><span>{tool.summary || tool.status || '已记录'}</span></div>)}</div> : null}
                   {message.replyToText && <div className="chat-quoted-message">引用：{message.replyToText}</div>}{(message.imagePath||message.stickerUrl)?.startsWith('data:image/')&&<img className={'chat-message-image'+(message.stickerUrl?' chat-message-sticker':'')} src={message.imagePath||message.stickerUrl} alt={message.stickerUrl?'聊天贴纸':'聊天图片'} onClick={()=>setImagePreview({src:message.imagePath||message.stickerUrl||'',alt:message.stickerUrl?'聊天贴纸':'聊天图片'})}/>}
                   {message.attachmentPath?.startsWith('data:')&&<a className="chat-message-file" href={message.attachmentPath} download={message.attachmentName||'附件'}><FilePlus2 size={19}/><span>{message.attachmentName||'附件'}<small>{formatFileSize(message.attachmentSize||0)}</small></span></a>}
@@ -467,7 +471,7 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
                 </div>
                 {prefs.showTime&&<time className="chat-message-time">{formatTime(message.time)}</time>}
               </div>
-              {message.role === 'user' && prefs.showAvatar && <div className="chat-message-avatar user-avatar">我</div>}
+              {message.role === 'user' && prefs.showAvatar && <div className="chat-message-avatar user-avatar msg-avatar-me-container">我</div>}
             </div>
             {actionMessageId===message.id && <div className={'chat-message-actions '+(message.role==='user'?'mine-actions':'partner-actions')}><button onClick={()=>quoteMessage(message)}>引用</button>{message.role==='assistant'&&<button onClick={()=>toggleMessageLayout(message)}>{(message.replyLayoutOverride ?? prefs.replyLayout)===1?'长段':'分句'}</button>}<button onClick={()=>copyMessage(message)}>复制</button>{message.role==='user'&&<button onClick={()=>editMessage(message)}>编辑</button>}<button onClick={()=>deleteMessage(message)}>删除</button><button onClick={()=>setActionMessageId(null)}>关闭</button></div>}
           </div>;
@@ -475,7 +479,7 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
       </div>}
       {showJumpLatest&&<button className="chat-jump-latest" onClick={jumpToLatest} aria-label="回到最新消息"><ChevronDown size={20}/></button>}
     </div>
-    <footer className="chat-composer">
+    <footer className="chat-composer input-area-custom">
       <input ref={imageInputRef} className="chat-hidden-file-input" type="file" accept="image/*" onChange={e=>{const file=e.currentTarget.files?.[0];if(file)void handlePickedFile(file,'image');e.currentTarget.value='';}}/>
       <input ref={stickerInputRef} className="chat-hidden-file-input" type="file" accept="image/*" multiple onChange={e=>{const files=Array.from(e.currentTarget.files||[]);void addStickers(files);e.currentTarget.value='';}}/>
       <input ref={fileInputRef} className="chat-hidden-file-input" type="file" onChange={e=>{const file=e.currentTarget.files?.[0];if(file)void handlePickedFile(file,'file');e.currentTarget.value='';}}/>
@@ -490,7 +494,7 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
       {pendingMedia&&<div className="chat-pending-attachment">{pendingMedia.kind==='image'?<img src={pendingMedia.data} alt="待发送图片"/>:<div className="chat-pending-file"><FilePlus2 size={19}/><span>{pendingMedia.name}<small>{formatFileSize(pendingMedia.size)}</small></span></div>}<button onClick={()=>setPendingMedia(null)} aria-label="移除附件"><X size={16}/></button></div>}
       {replyingTo && <div className="chat-replying-preview"><span><b>回复 {replyingTo.role==='assistant'?(prefs.partnerName||'宋祁'):'我'}</b><small>{replyingTo.text.slice(0,90)}</small></span><button onClick={()=>setReplyingTo(null)} aria-label="取消引用"><X size={16}/></button></div>}
       <div className="chat-quick-replies">{(prefs.quickReplies.length?prefs.quickReplies:[]).map(item => <button key={item} onClick={() => quickReply(item)}>{item}</button>)}</div>
-      <div className="chat-input-shell">
+      <div className="chat-input-shell input-row-wrapper">
         <div className="chat-attach-wrap">
           <button className="chat-add-button" aria-label="更多功能" onClick={() => setShowAttach(v => !v)}><Plus size={23}/></button>
           {showAttach && <div className="chat-attach-menu">
@@ -500,7 +504,7 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
             <button onClick={() => {setShowStickerLibrary(v=>!v);setShowEmojiPicker(false);setShowAttach(false)}}><ImagePlus size={18}/>我的贴纸</button>
           </div>}
         </div>
-        <textarea ref={inputRef} rows={1} value={draft} placeholder="说点什么吧…" onChange={e => {setDraft(e.target.value);resizeComposer(e.currentTarget);}} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && prefs.enterSend) { e.preventDefault(); send(); } }}/>
+        <textarea className="input-box-custom" ref={inputRef} rows={1} value={draft} placeholder="说点什么吧…" onChange={e => {setDraft(e.target.value);resizeComposer(e.currentTarget);}} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && prefs.enterSend) { e.preventDefault(); send(); } }}/>
         <button className="chat-send-button" aria-label={sending?"停止生成":"发送"} onClick={()=>sending?abortRef.current?.abort():void send()} disabled={!sending&&!archiveLoaded}>{sending?<Pause size={19}/>:<ArrowUp size={21}/>}</button>
       </div>
       <div className="chat-composer-hint">Enter 发送 · Shift + Enter 换行</div>
