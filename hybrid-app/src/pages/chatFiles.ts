@@ -1,10 +1,29 @@
 export type ChatFileBlock={filename:string;content:string};
 const fence=String.fromCharCode(96).repeat(3);
-export function extractChatFileBlocks(text:string):ChatFileBlock[]{
- const re=new RegExp(fence+"file\\s+filename=(?:\"([^\"]+)\"|'([^']+)'|([^\\s]+))[^\\n]*\\n([\\s\\S]*?)\\n"+fence,"g");const out:ChatFileBlock[]=[];let m:RegExpExecArray|null;
- while((m=re.exec(text))!==null){const filename=(m[1]||m[2]||m[3]||"").trim();if(filename)out.push({filename:filename.replace(/[\\\\/:*?"<>|]/g,"_").slice(0,120),content:m[4]||""})}return out;
+const customFilePattern=()=>new RegExp(fence+"file\\s+filename=(?:\"([^\"]+)\"|'([^']+)'|([^\\s]+))[^\\n]*\\n([\\s\\S]*?)\\n"+fence,"g");
+function safeFilename(name:string):string{return name.replace(/[\\\\/:*?"<>|]/g,"_").slice(0,120)}
+export function extractChatFileBlocks(text:string,fallbackExtension?:string):ChatFileBlock[]{
+ const out:ChatFileBlock[]=[];let m:RegExpExecArray|null;const re=customFilePattern();
+ while((m=re.exec(text))!==null){const filename=(m[1]||m[2]||m[3]||"").trim();if(filename)out.push({filename:safeFilename(filename),content:m[4]||""})}
+ if(out.length||fallbackExtension?.toLowerCase()!=="html")return out;
+ // Recover the common HTML fence format even when the model ignores our custom file protocol.
+ const htmlFence=new RegExp(fence+"\\s*(?:html|htm)?\\s*\\n([\\s\\S]*?)\\n"+fence,"gi");
+ while((m=htmlFence.exec(text))!==null){const source=m[1]||"";if(/<\\/?(?:html|head|body|!doctype|main|div|section|article)\\b/i.test(source)){out.push({filename:"index.html",content:source.trim()});break}}
+ if(out.length)return out;
+ // Also recover raw HTML pasted after a short explanation, without requiring fences.
+ const rawStart=text.search(/<!doctype\\s+html|<html\\b/i);
+ if(rawStart>=0){const source=text.slice(rawStart).trim();if(source.length>20)out.push({filename:"index.html",content:source})}
+ return out;
 }
-export function stripChatFileBlocks(text:string):string{return text.replace(new RegExp(fence+"file\\s+filename=(?:\"[^\"]+\"|'[^']+'|[^\\s]+)[^\\n]*\\n[\\s\\S]*?\\n"+fence,"g"),"").replace(/\n{3,}/g,"\n\n")}
+export function stripChatFileBlocks(text:string,fallbackExtension?:string):string{
+ let clean=text.replace(customFilePattern(),"");
+ if(fallbackExtension?.toLowerCase()==="html"){
+  clean=clean.replace(new RegExp(fence+"\\s*(?:html|htm)?\\s*\\n[\\s\\S]*?\\n"+fence,"gi"),"");
+  const rawStart=clean.search(/<!doctype\\s+html|<html\\b/i);
+  if(rawStart>=0)clean=clean.slice(0,rawStart);
+ }
+ return clean.replace(/\\n{3,}/g,"\\n\\n").trim();
+}
 function toDataUrl(blob:Blob):Promise<string>{return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result||""));r.onerror=()=>reject(r.error||new Error("文件读取失败"));r.readAsDataURL(blob)})}
 function csvRows(s:string):string[][]{const rows:string[][]=[];let row:string[]=[],cell="",q=false;for(let i=0;i<s.length;i++){const c=s[i];if(c==='"'&&q&&s[i+1]==='"'){cell+='"';i++}else if(c==='"')q=!q;else if(c===","&&!q){row.push(cell);cell=""}else if((c==="\n"||c==="\r")&&!q){if(c==="\r"&&s[i+1]==="\n")i++;row.push(cell);rows.push(row);row=[];cell=""}else cell+=c}if(cell||row.length){row.push(cell);rows.push(row)}return rows}
 async function docxBlob(s:string):Promise<Blob>{const {Document,Packer,Paragraph,HeadingLevel}=await import("docx");const children=s.replace(/\r/g,"").split("\n").map(line=>{if(/^#{1,6}\s/.test(line)){const n=line.match(/^#+/)?.[0].length||1;return new Paragraph({text:line.replace(/^#{1,6}\s*/,""),heading:n===1?HeadingLevel.HEADING_1:n===2?HeadingLevel.HEADING_2:HeadingLevel.HEADING_3})}if(/^\s*[-*+]\s/.test(line))return new Paragraph({text:line.replace(/^\s*[-*+]\s/,""),bullet:{level:0}});return new Paragraph({text:line})});return Packer.toBlob(new Document({sections:[{children}]}))}
