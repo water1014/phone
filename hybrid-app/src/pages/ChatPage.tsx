@@ -220,7 +220,8 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
             extractedText=await file.text();
           }else if(isPdf){
             const pdfjs=await import('pdfjs-dist/legacy/build/pdf.mjs');
-            pdfjs.GlobalWorkerOptions.workerSrc=new URL('pdfjs-dist/legacy/build/pdf.worker.mjs',import.meta.url).toString();
+            const pdfWorker=await import('pdfjs-dist/legacy/build/pdf.worker.mjs?url');
+            pdfjs.GlobalWorkerOptions.workerSrc=pdfWorker.default;
             const pdf=await pdfjs.getDocument({data:await file.arrayBuffer(),useSystemFonts:true}).promise;
             const pages:string[]=[];
             const pageLimit=Math.min(pdf.numPages,80);
