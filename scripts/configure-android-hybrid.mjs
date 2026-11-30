@@ -311,13 +311,24 @@ const gradleFile = candidates.find(existsSync);
 if (!gradleFile) throw new Error('Generated Android app Gradle file was not found.');
 let gradle = await readFile(gradleFile, 'utf8');
 if (gradleFile.pathname.endsWith('.kts')) {
-  gradle = gradle.replace(/versionCode\s*=\s*[^\n]+/, 'versionCode = 2');
-  gradle = gradle.replace(/versionName\s*=\s*[^\n]+/, 'versionName = "1.0.1"');
+  gradle = gradle.replace(/versionCode\s*=\s*[^\n]+/, 'versionCode = 100');
+  gradle = gradle.replace(/versionName\s*=\s*[^\n]+/, 'versionName = "1.1.0"');
   gradle = gradle.replace(/minSdk\s*=\s*[^\n]+/, 'minSdk = 23');
 } else {
-  gradle = gradle.replace(/versionCode\s+\d+/, 'versionCode 2');
-  gradle = gradle.replace(/versionName\s+["'][^"']+["']/, 'versionName "1.0.1"');
+  gradle = gradle.replace(/versionCode\s+\d+/, 'versionCode 100');
+  gradle = gradle.replace(/versionName\s+["'][^"']+["']/, 'versionName "1.1.0"');
   gradle = gradle.replace(/minSdkVersion\s+\d+/, 'minSdkVersion 23');
 }
 await writeFile(gradleFile, gradle, 'utf8');
-console.log('Configured standalone Xiaowo Kotlin host and native bridge.');
+
+const manifestPath = new URL('app/src/main/AndroidManifest.xml', root);
+let manifest = await readFile(manifestPath, 'utf8');
+manifest = manifest.replace(/<activity\\b([^>]*)>/, (tag, attrs) => {
+  if (/android:windowSoftInputMode=/.test(attrs)) {
+    return tag.replace(/android:windowSoftInputMode="[^"]*"/, 'android:windowSoftInputMode="adjustResize"');
+  }
+  return '<activity' + attrs + ' android:windowSoftInputMode="adjustResize">';
+});
+await writeFile(manifestPath, manifest, 'utf8');
+
+console.log('Configured standalone Xiaowo Kotlin host, native bridge, keyboard resize, and upgrade version 1.1.0 (100).');

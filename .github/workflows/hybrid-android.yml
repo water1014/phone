@@ -59,6 +59,16 @@ jobs:
       - name: Build debug APK
         working-directory: hybrid-app/android
         run: ./gradlew assembleDebug --no-daemon
+      - name: Verify APK identity and signing certificate
+        working-directory: hybrid-app
+        run: |
+          APK="android/app/build/outputs/apk/debug/app-debug.apk"
+          BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          echo "=== APK package/version ==="
+          "$BUILD_TOOLS/aapt" dump badging "$APK" | grep -E "^package:|^sdkVersion:|^targetSdkVersion:"
+          "$BUILD_TOOLS/aapt" dump badging "$APK" | grep -q "name='com.water1014.xiaowo'.*versionCode='100'"
+          echo "=== APK signing certificate SHA-256 ==="
+          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK"
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
