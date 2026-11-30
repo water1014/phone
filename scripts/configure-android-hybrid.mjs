@@ -156,6 +156,7 @@ class XiaowoNativePlugin : Plugin() {
                             event.put("requestId", requestId)
                             event.put("text", content)
                             event.put("reasoning", reasoning)
+                            payload.optJSONObject("usage")?.let { event.put("usage", it) }
                             notifyListeners("chatDelta", event)
                         }
                     } else {
@@ -177,6 +178,7 @@ class XiaowoNativePlugin : Plugin() {
                                         event.put("requestId", requestId)
                                         event.put("text", content)
                                         event.put("reasoning", reasoning)
+                                        payload.optJSONObject("usage")?.let { event.put("usage", it) }
                                         notifyListeners("chatDelta", event)
                                     }
                                 } catch (_: Exception) { }
