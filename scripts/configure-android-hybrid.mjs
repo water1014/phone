@@ -359,18 +359,27 @@ let rootGradle = await readFile(rootGradleFile, 'utf8');
 if (!rootGradle.includes('org.jetbrains.kotlin:kotlin-gradle-plugin')) {
   const buildscriptStart = rootGradle.indexOf('buildscript');
   const dependenciesMatch = buildscriptStart >= 0
-    ? /dependencies\\s*\\{/.exec(rootGradle.slice(buildscriptStart))
+    ? /dependencies\s*\{/.exec(rootGradle.slice(buildscriptStart))
     : null;
   if (!dependenciesMatch) throw new Error('Could not locate Android buildscript dependencies to enable Kotlin.');
   const insertAt = buildscriptStart + dependenciesMatch.index + dependenciesMatch[0].length;
-  rootGradle = rootGradle.slice(0, insertAt) + '\\n        classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:2.0.21"' + rootGradle.slice(insertAt);
+  rootGradle = rootGradle.slice(0, insertAt) + '\n        classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:2.0.21"' + rootGradle.slice(insertAt);
   await writeFile(rootGradleFile, rootGradle, 'utf8');
 }
 
 const candidates = [new URL('app/build.gradle', root), new URL('app/build.gradle.kts', root)];
 const gradleFile = candidates.find(existsSync);
 if (!gradleFile) throw new Error('Generated Android app Gradle file was not found.');
-let gradle = await readFile(gradleFile, 'utf8');\nif (gradleFile.pathname.endsWith('.kts')) {\n  if (!gradle.includes('org.jetbrains.kotlin.android')) {\n    gradle = gradle.replace(/plugins\\s*\\{/, (block) => block + '\\n    id("org.jetbrains.kotlin.android")');\n  }\n} else if (!gradle.includes("apply plugin: 'kotlin-android'")) {\n  if (!/apply plugin:\\s*['"]com\\.android\\.application['"]/.test(gradle)) throw new Error('Could not locate Android application plugin to enable Kotlin compilation.');\n  gradle = gradle.replace(/apply plugin:\\s*['"]com\\.android\\.application['"]/, (line) => line + "\\napply plugin: 'kotlin-android'");\n}
+let gradle = await readFile(gradleFile, 'utf8');
+if (gradleFile.pathname.endsWith('.kts')) {
+  if (!gradle.includes('org.jetbrains.kotlin.android')) {
+    gradle = gradle.replace(/plugins\s*\{/, (block) => block + '\n    id("org.jetbrains.kotlin.android")');
+  }
+} else if (!gradle.includes("apply plugin: 'kotlin-android'")) {
+  if (!/apply plugin:\s*['"]com\.android\.application['"]/.test(gradle)) throw new Error('Could not locate Android application plugin to enable Kotlin compilation.');
+  gradle = gradle.replace(/apply plugin:\s*['"]com\.android\.application['"]/, (line) => line + "\napply plugin: 'kotlin-android'");
+}
+if (gradleFile.pathname.endsWith('.kts')) {\n  if (!gradle.includes('org.jetbrains.kotlin.android')) {\n    gradle = gradle.replace(/plugins\\s*\\{/, (block) => block + '\\n    id("org.jetbrains.kotlin.android")');\n  }\n} else if (!gradle.includes("apply plugin: 'kotlin-android'")) {\n  if (!/apply plugin:\\s*['"]com\\.android\\.application['"]/.test(gradle)) throw new Error('Could not locate Android application plugin to enable Kotlin compilation.');\n  gradle = gradle.replace(/apply plugin:\\s*['"]com\\.android\\.application['"]/, (line) => line + "\\napply plugin: 'kotlin-android'");\n}
 if (gradleFile.pathname.endsWith('.kts')) {
   gradle = gradle.replace(/versionCode\s*=\s*[^\n]+/, 'versionCode = 100');
   gradle = gradle.replace(/versionName\s*=\s*[^\n]+/, 'versionName = "1.1.0"');
