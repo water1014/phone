@@ -249,6 +249,7 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
           extractedText=undefined;
         }
       }
+      setPendingMedia({kind,data,name:file.name,size:file.size,mime:file.type||'application/octet-stream',extractedText});
       setShowAttach(false);
       if(extractionNotice)notify(extractionNotice);
       else if(kind==='file'&&!extractedText)notify('文件已附加，当前格式暂不支持提取文本');
