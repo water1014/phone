@@ -13,7 +13,7 @@ export function DiaryPage({onBack}:{onBack:()=>void}){
  const [editing,setEditing]=useState<DiaryEntry|null>(null);
  const [toast,setToast]=useState('');
  const imageRef=useRef<HTMLInputElement>(null);
- const persist=(next:DiaryEntry[])=>{setEntries(next);localStorage.setItem(KEY,JSON.stringify(next));};
+ const persist=(next:DiaryEntry[])=>{setEntries(next);localStorage.setItem(KEY,JSON.stringify(next));window.dispatchEvent(new CustomEvent('xiaowo:diary-updated',{detail:next}));};
  const notify=(s:string)=>{setToast(s);window.setTimeout(()=>setToast(''),1800)};
  const visible=useMemo(()=>entries.filter(e=>(tab==='all'||e.kind===tab)&&(!query||[e.title,e.body,e.date].some(v=>v.toLowerCase().includes(query.toLowerCase())))).sort((a,b)=>b.date.localeCompare(a.date)),[entries,tab,query]);
  const save=()=>{if(!editing)return;if(!editing.body.trim()&&!editing.title.trim()){notify('先写下一点内容吧');return}const next=[...entries];const i=next.findIndex(e=>e.id===editing.id);if(i<0)next.push(editing);else next[i]=editing;persist(next);setEditing(null);notify('已珍藏这段日常')};
