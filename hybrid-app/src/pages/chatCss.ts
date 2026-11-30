@@ -30,7 +30,6 @@ function adaptLegacySelector(input: string): string {
     [/\.input-row-wrapper\b/g, '.chat-input-shell'],
     [/\.input-box-custom\b/g, '.chat-input-shell textarea'],
     [/\.input-btn-plus\b/g, '.chat-add-button'],
-    [/\.send-btn-custom\b/g, '.chat-send-button'],
     [/\.msg-bubble-wrapper\b/g, '.chat-message-group'],
     [/\.msg-content-stack\b/g, '.chat-message-content'],
     [/\.msg-them\b/g, '.chat-message-row.partner'],
