@@ -157,3 +157,62 @@
 .chat-input-shell textarea{min-height:38px;max-height:112px;padding:8px 5px}
 .chat-add-button,.chat-send-button{width:40px;height:40px}
 @media(max-width:380px){.chat-message-content{max-width:86%}.chat-header{height:58px}.chat-composer{padding-left:11px;padding-right:11px}}
+
+/* Nuojiji theme support: metadata and reasoning live outside message bubbles */
+.chat-message-content{min-width:0}
+.chat-message-name.msg-name-custom{
+  display:block;
+  width:fit-content;
+  max-width:100%;
+  margin:0 0 5px 2px;
+  padding:0;
+  color:var(--chat-name-color,#888);
+  background:transparent;
+  border:0;
+  box-shadow:none;
+  font-size:12px;
+  line-height:1.35;
+  font-weight:500;
+}
+.chat-message-row.mine .chat-message-name.msg-name-custom{align-self:flex-end;margin:0 2px 5px 0}
+.chat-reasoning.nuo-thinking-wrap{
+  position:relative;
+  display:block;
+  width:fit-content;
+  max-width:100%;
+  margin:0 0 7px 2px;
+  padding:0;
+  color:var(--thinking-text-color,#777);
+  background:transparent;
+  border:0;
+  box-shadow:none;
+  border-radius:0;
+}
+.chat-reasoning.nuo-thinking-wrap>button{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  min-height:24px;
+  padding:2px 0;
+  color:inherit;
+  background:transparent;
+  border:0;
+  box-shadow:none;
+  font-size:12px;
+  line-height:1.4;
+}
+.chat-reasoning.nuo-thinking-wrap .nuo-thinking-panel{
+  position:relative;
+  box-sizing:border-box;
+  width:min(100%,520px);
+  margin-top:7px;
+  padding:60px 16px 16px;
+  overflow-wrap:anywhere;
+  border-radius:16px;
+  background:#fff;
+  border:1px solid #ebeef0;
+  box-shadow:0 4px 12px rgba(0,0,0,.04);
+}
+.chat-reasoning.nuo-thinking-wrap .nuo-thinking-panel-text{margin:0;color:#0f1419;font-size:14px;line-height:1.55}
+.chat-message-row.mine .chat-reasoning.nuo-thinking-wrap{align-self:flex-end;margin-left:auto;margin-right:2px}
+.chat-tool-record{margin:0 0 7px}
