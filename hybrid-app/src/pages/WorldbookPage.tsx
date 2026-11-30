@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, BookOpen, Check, ChevronRight, Download, FileUp, Folder, MoreHorizontal, Plus, Search, Trash2, X } from 'lucide-react';
+import { ArrowLeft, BookOpen, Check, ChevronRight, Download, FileUp, Folder, Plus, Search, Trash2, X } from 'lucide-react';
 import './worldbook.css';
 
 type Entry = {

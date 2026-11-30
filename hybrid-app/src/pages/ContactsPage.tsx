@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Check, ChevronRight, Download, FileUp, MoreHorizontal, Plus, Search, Trash2, UserRound, X } from 'lucide-react';
+import { ArrowLeft, Check, ChevronRight, Download, FileUp, Plus, Search, Trash2, UserRound, X } from 'lucide-react';
 import './contacts.css';
 type Contact={id:string;name:string;handle:string;bio:string;prompt:string;appearancePrompt:string;imagePrompt:string;negativeImagePrompt:string;greeting:string;avatarPath:string;group:string;kind:'contact'|'npc';boundContactId:string;faceReferencePath:string;createdAt?:string};
 const KEY='xiaowo.contacts.v1',ACTIVE='xiaowo.contacts.active.v1',PREF='xiaowo.chat.preferences.v1';
