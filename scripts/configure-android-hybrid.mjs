@@ -399,16 +399,18 @@ let rootGradle = await readFile(rootGradleFile, 'utf8');
 
 // Prefer a Maven Central mirror in CI to avoid transient 429 rate limits from
 // repo.maven.apache.org. Keep mavenCentral() as a fallback repository.
-const addMavenCentralMirror = (source) => source.replace(
-  /mavenCentral\(\)/g,
-  "maven { url 'https://maven.aliyun.com/repository/central' }\\n        mavenCentral()"
-);
-rootGradle = addMavenCentralMirror(rootGradle);
+const addMavenCentralMirror = (source, kotlinDsl = false) => {
+  const mirror = kotlinDsl
+    ? 'maven { url = uri("https://maven.aliyun.com/repository/central") }'
+    : "maven { url 'https://maven.aliyun.com/repository/central' }";
+  return source.replace(/mavenCentral\(\)/g, `${mirror}\n        mavenCentral()`);
+};
+rootGradle = addMavenCentralMirror(rootGradle, rootGradleFile.pathname.endsWith('.kts'));
 const settingsCandidates = [new URL('settings.gradle', root), new URL('settings.gradle.kts', root)];
 for (const settingsFile of settingsCandidates) {
   if (existsSync(settingsFile)) {
     const settings = await readFile(settingsFile, 'utf8');
-    await writeFile(settingsFile, addMavenCentralMirror(settings), 'utf8');
+    await writeFile(settingsFile, addMavenCentralMirror(settings, settingsFile.pathname.endsWith('.kts')), 'utf8');
   }
 }
 if (!rootGradle.includes('org.jetbrains.kotlin:kotlin-gradle-plugin')) {
