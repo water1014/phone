@@ -42,67 +42,6 @@ function scopeDocumentRootTokens(selector: string): string {
   return output;
 }
 
-function adaptLegacySelector(input: string): string {
-  let selector = input.trim();
-  selector = selector.replace(/\[is_user\s*=\s*(["'])true\1\]/gi, '[data-is-user="true"]');
-  selector = selector.replace(/\[is_user\s*=\s*(["'])false\1\]/gi, '[data-is-user="false"]');
-  selector = selector.replace(/#top-bar\b/g, '.chat-header')
-    .replace(/#send_form\b/g, '.chat-composer')
-    .replace(/#send_textarea\b/g, '.chat-input-shell textarea')
-    .replace(/#send_but\b/g, '.chat-send-button');
-  selector = selector.replace(/#chat\b/g, '.chat-page');
-
-  // Map Nuojiji's real chat selectors onto Xiaowo's corresponding native nodes.
-  const aliases: Array<[RegExp, string]> = [
-    [/\.chat-detail-screen\b/g, '.chat-page'],
-    [/\.chat-header-custom\b/g, '.chat-header'],
-    [/\.chat-messages-area\b/g, '.chat-message-area'],
-    [/\.chat-message-list-custom\b/g, '.chat-message-list'],
-    [/\.input-area-custom\b/g, '.chat-composer'],
-    [/\.input-row-wrapper\b/g, '.chat-input-shell'],
-    [/\.input-action-bar-custom\b/g, '.chat-input-shell'],
-    [/\.input-box-custom\b/g, '.chat-input-shell textarea'],
-    [/\.input-btn-plus\b/g, '.chat-add-button'],
-    [/\.msg-bubble-wrapper\b/g, '.chat-message-group'],
-    [/\.mes\b/g, '.chat-message-row'],
-    [/\.mes_block\b/g, '.chat-bubble'],
-    [/\.mes_reasoning\b/g, '.chat-reasoning-outside-bubble'],
-    [/\.mes_name\b/g, '.chat-message-name'],
-    [/\.mes_buttons\b/g, '.chat-message-actions'],
-    [/\.mesAvatarWrapper\b/g, '.mesAvatarWrapper'],
-    [/\.first_mes\b/g, '.first_mes'],
-    [/\.last_mes\b/g, '.last_mes'],
-    [/\.mes_timer\b/g, '.chat-message-time'],
-    [/\.mes_img\b/g, '.chat-message-image'],
-    [/\.mes_text\b/g, '.mes_text'],
-    [/\.nuo-thinking-wrap\b/g, '.nuo-thinking-wrap'],
-    [/\.nuo-thinking-panel\b/g, '.nuo-thinking-panel'],
-    [/\.nuo-thinking-panel-text\b/g, '.nuo-thinking-panel-text'],
-    [/\.msg-avatar-me-container\b/g, '.msg-avatar-me-container'],
-    [/\.msg-avatar-them-container\b/g, '.msg-avatar-them-container'],
-    [/\.bubble-deco-me\b/g, '.bubble-deco-me'],
-    [/\.bubble-deco-them\b/g, '.bubble-deco-them'],
-    [/\.msg-name-custom\b/g, '.msg-name-custom'],
-    [/\.msg-status-custom\b/g, '.chat-message-time'],
-    [/\.msg-content-stack\b/g, '.chat-message-content'],
-    [/\.msg-image-wrapper\s+img\b/g, '.chat-message-image'],
-    [/\.msg-image-wrapper\b/g, '.chat-message-image'],
-    [/\.msg-them\b/g, '.chat-message-row.partner'],
-    [/\.msg-me\b/g, '.chat-message-row.mine'],
-    [/\.bubble-them-custom\b/g, '.partner-bubble'],
-    [/\.bubble-me-custom\b/g, '.mine-bubble'],
-    [/\.header-btn-back\b/g, '.chat-header-button[aria-label="打开侧栏"]'],
-    [/\.header-profile-section\b/g, '.chat-person'],
-    [/\.chat-header-title\b/g, '.chat-person strong'],
-    [/\.header-avatar-container\b/g, '.chat-header-avatar'],
-    [/\.header-btn-video\b/g, '.chat-header-button[aria-label="搜索聊天"]'],
-    [/\.header-btn-info\b/g, '.chat-header-button[aria-label="更多"]'],
-  ];
-  for (const [pattern, target] of aliases) selector = selector.replace(pattern, target);
-  selector = scopeDocumentRootTokens(selector);
-  selector = selector.replace(/\.chat-page\s+\.chat-page/g, '.chat-page');
-  return selector;
-}
 
 export function scopeChatCss(source: string): string {
   const cleanSource = source.replace(/^[\uFEFF\u200B-\u200F\u202A-\u202E\u2060-\u206F]+/, '');
@@ -156,7 +95,7 @@ export function scopeChatCss(source: string): string {
     if (rule.type === 5) return rule.cssText;
     if (rule.type === CSSRule.STYLE_RULE) {
       const styleRule = rule as CSSStyleRule;
-      const selectors = splitSelectors(styleRule.selectorText).map(adaptLegacySelector).map(selector => {
+      const selectors = splitSelectors(styleRule.selectorText).map(selector => {
         // A selector rooted at html/body/:root is already scoped, including
         // compound forms such as body.chat, :root[data-theme], and body::before.
         const rootSuffix = selector.slice('.chat-page'.length, '.chat-page'.length + 1);
