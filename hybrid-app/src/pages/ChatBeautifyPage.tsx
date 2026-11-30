@@ -167,7 +167,7 @@ export function ChatBeautifyPage({ onBack }: Props) {
         <div className="beautify-section-title"><div className="beautify-file-icon"><FileCode2 size={18}/></div><div><b>糯米机 CSS 主题</b><small>导入 .css 原文件，保留完整 CSS 文本</small></div></div>
         <input ref={fileRef} type="file" accept=".css,text/css,.txt,text/plain" hidden onChange={event => importCss(event.target.files?.[0])}/>
         <div className="beautify-actions">
-          <button onClick={() => fileRef.current?.click()} disabled={busy}><Upload size={17}/>{busy ? '正在读取…' : '导入 CSS'}</button>
+          <button className="beautify-import-button" onClick={() => fileRef.current?.click()} disabled={busy}><Upload size={19}/><span><b>{busy ? '正在读取主题…' : '选择 CSS 文件'}</b><small>从手机文件中导入 .css</small></span></button>
           <button onClick={() => downloadCss(activeCss || DEFAULT_CSS, (prefs.chatThemeName || 'xiaowo-chat-theme') + '.css')}><Download size={17}/>导出 CSS</button>
         </div>
         <div className="beautify-file-state"><span className={activeCss ? 'file-dot active' : 'file-dot'}/><span>{activeCss ? (prefs.chatThemeName || '自定义主题') + ' · ' + activeCss.length.toLocaleString() + ' 字符' : '尚未导入主题文件'}</span><button onClick={() => { setCss(activeCss); setEditing(true); }}>编辑 CSS</button></div>
