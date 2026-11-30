@@ -19,10 +19,10 @@ export function stripChatFileBlocks(text:string,fallbackExtension?:string):strin
  let clean=text.replace(customFilePattern(),"");
  if(fallbackExtension?.toLowerCase()==="html"){
   clean=clean.replace(new RegExp(fence+"\\s*(?:html|htm)?\\s*\\n[\\s\\S]*?\\n"+fence,"gi"),"");
-  const rawStart=clean.search(/<!doctype\\s+html|<html\\b/i);
+  const rawStart=clean.search(/<!doctype\s+html|<html\b/i);
   if(rawStart>=0)clean=clean.slice(0,rawStart);
  }
- return clean.replace(/\\n{3,}/g,"\\n\\n").trim();
+ return clean.replace(/\n{3,}/g,"\n\n").trim();
 }
 function toDataUrl(blob:Blob):Promise<string>{return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result||""));r.onerror=()=>reject(r.error||new Error("文件读取失败"));r.readAsDataURL(blob)})}
 function csvRows(s:string):string[][]{const rows:string[][]=[];let row:string[]=[],cell="",q=false;for(let i=0;i<s.length;i++){const c=s[i];if(c==='"'&&q&&s[i+1]==='"'){cell+='"';i++}else if(c==='"')q=!q;else if(c===","&&!q){row.push(cell);cell=""}else if((c==="\n"||c==="\r")&&!q){if(c==="\r"&&s[i+1]==="\n")i++;row.push(cell);rows.push(row);row=[];cell=""}else cell+=c}if(cell||row.length){row.push(cell);rows.push(row)}return rows}
