@@ -116,19 +116,35 @@ export function ChatBeautifyPage({ onBack }: Props) {
       <section className="beautify-preview-card">
         <div className="beautify-card-heading"><div><b>实时预览</b><small>主题应用在聊天页面，不只是预览卡片</small></div><span className={activeCss ? 'beautify-status active' : 'beautify-status'}>{activeCss ? '已载入 CSS' : '默认样式'}</span></div>
         <div className="beautify-phone-preview chat-page" style={{"--chat-font-size":`${prefs.fontSize ?? 14}px`,"--chat-bubble-radius":`${prefs.bubbleRadius ?? 19}px`,"--chat-message-gap":`${prefs.chatSpacing ?? 13}px`,"--chat-page-color":prefs.chatPageColor || '#FAFAFA',"--chat-header-color":prefs.chatHeaderColor || '#FAFAFA',"--chat-composer-color":prefs.chatComposerColor || '#FAFAFA',"--chat-input-color":prefs.chatInputColor || '#FFFFFF',"--chat-border-color":prefs.chatBorderColor || '#E7E7E7',"--my-bubble-color":prefs.myBubbleColor || '#333333',"--partner-bubble-color":prefs.partnerBubbleColor || '#F1F1F1',"--my-text-color":prefs.myTextColor || '#FFFFFF',"--partner-text-color":prefs.partnerTextColor || '#222222',"--my-bubble-opacity":prefs.myBubbleOpacity ?? 1,"--partner-bubble-opacity":prefs.partnerBubbleOpacity ?? 1,"--chat-input-radius":`${prefs.chatInputRadius ?? 23}px`} as CSSProperties}>
-          <div className="bp-header chat-header"><span>‹</span><div><b>宋祁</b><small>在这里陪你</small></div><span>···</span></div>
-          <div className="bp-messages">
-            <div className="bp-message chat-message-row mes partner" data-is-user="false">
-              <span className="chat-message-avatar">祁</span>
-              <div className="chat-bubble mes_block partner-bubble"><p className="mes_text">今天想和你一起把聊天界面布置得漂亮一点。</p></div>
-            </div>
-            <div className="bp-message chat-message-row mes mine" data-is-user="true">
-              <div className="chat-bubble mes_block mine-bubble"><p className="mes_text">好呀，我们慢慢调成喜欢的样子。</p></div>
+          <header className="bp-header chat-header chat-header-custom">
+            <button className="chat-header-button header-btn-back" aria-label="打开侧栏">‹</button>
+            <div className="chat-person header-profile-section"><span className="chat-header-avatar header-avatar-container">宋</span><strong className="chat-header-title">宋祁</strong><span>在这里陪你</span></div>
+            <button className="chat-header-button header-btn-video" aria-label="搜索聊天">⌕</button>
+            <button className="chat-header-button header-btn-info" aria-label="更多">···</button>
+          </header>
+          <div className="chat-message-area chat-messages-area">
+            <div className="bp-messages chat-message-list chat-message-list-custom">
+              <div className="bp-message chat-message-group msg-bubble-wrapper is-single">
+                <div className="chat-message-row mes partner msg-them" data-is-user="false">
+                  <span className="chat-message-avatar msg-avatar-them-container">祁</span>
+                  <div className="chat-message-content msg-content-stack">
+                    <div className="chat-bubble mes_block partner-bubble bubble-them-custom bubble-deco-them"><p className="mes_text">今天想和你一起把聊天界面布置得漂亮一点。</p></div>
+                  </div>
+                </div>
+              </div>
+              <div className="bp-message chat-message-group msg-bubble-wrapper is-single">
+                <div className="chat-message-row mes mine msg-me" data-is-user="true">
+                  <div className="chat-message-content msg-content-stack">
+                    <div className="chat-bubble mes_block mine-bubble bubble-me-custom bubble-deco-me"><p className="mes_text">好呀，我们慢慢调成喜欢的样子。</p></div>
+                  </div>
+                  <span className="chat-message-avatar user-avatar msg-avatar-me-container">我</span>
+                </div>
+              </div>
             </div>
           </div>
-          <div className="bp-input chat-composer">
-            <div className="chat-input-shell"><span className="chat-add-button">＋</span><textarea rows={1} readOnly value="说点什么吧…"/><span className="chat-emoji-button">☺</span><b className="chat-send-button">↑</b></div>
-          </div>
+          <footer className="bp-input chat-composer input-area-custom">
+            <div className="chat-input-shell input-row-wrapper"><button className="chat-add-button input-btn-plus">＋</button><textarea className="input-box-custom" rows={1} readOnly value="说点什么吧…"/><button className="chat-send-button" aria-label="发送">↑</button></div>
+          </footer>
         </div>
       </section>
       <section className="beautify-section">
