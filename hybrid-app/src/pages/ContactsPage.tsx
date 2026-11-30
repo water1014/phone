@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Check, ChevronRight, Download, FileUp, Plus, Search, Trash2, UserRound, X } from 'lucide-react';
+import { ArrowLeft, Check, ChevronRight, Download, FileUp, Plus, Search, Trash2, UserRound, X, ClipboardCopy, ImagePlus } from 'lucide-react';
 import './contacts.css';
 type Contact={id:string;name:string;handle:string;bio:string;prompt:string;appearancePrompt:string;imagePrompt:string;negativeImagePrompt:string;greeting:string;avatarPath:string;group:string;kind:'contact'|'npc';boundContactId:string;faceReferencePath:string;createdAt?:string};
 const KEY='xiaowo.contacts.v1',ACTIVE='xiaowo.contacts.active.v1',PREF='xiaowo.chat.preferences.v1';
@@ -11,7 +11,7 @@ function notifyChat(contact:Contact){const p=readPrefs();p.partnerName=contact.n
 export function ContactsPage({onBack,onOpenChat}:{onBack:()=>void;onOpenChat:(contactId:string)=>void}){
  const [items,setItems]=useState<Contact[]>(loadContacts);const [active,setActive]=useState(()=>localStorage.getItem(ACTIVE)||'songqi');
  const [query,setQuery]=useState('');const [editor,setEditor]=useState<Contact|null>(null);const [toast,setToast]=useState('');
- const fileRef=useRef<HTMLInputElement>(null);const avatarRef=useRef<HTMLInputElement>(null);
+ const fileRef=useRef<HTMLInputElement>(null);const avatarRef=useRef<HTMLInputElement>(null);const faceRef=useRef<HTMLInputElement>(null);
  const filtered=useMemo(()=>items.filter(c=>[c.name,c.handle,c.bio,c.group].some(v=>v.toLowerCase().includes(query.toLowerCase()))).sort((a,b)=>a.name.localeCompare(b.name,'zh-CN')),[items,query]);
  const notify=(s:string)=>{setToast(s);window.setTimeout(()=>setToast(''),2000)};
  const persist=(next:Contact[])=>{setItems(next);saveContacts(next)};
@@ -22,6 +22,9 @@ export function ContactsPage({onBack,onOpenChat}:{onBack:()=>void;onOpenChat:(co
  const exportJson=()=>{const blob=new Blob([JSON.stringify({app:'xiaowo-contacts',version:1,contacts:items},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='xiaowo_contacts.json';a.click();URL.revokeObjectURL(url)};
  const chooseAvatar=()=>avatarRef.current?.click();
  const readAvatar=(file?:File)=>{if(!file||!editor)return;if(file.size>2*1024*1024){notify('头像图片请小于 2 MB');return}const reader=new FileReader();reader.onload=()=>setEditor({...editor,avatarPath:String(reader.result||'')});reader.readAsDataURL(file)};
+ const readFace=(file?:File)=>{if(!file||!editor)return;if(file.size>3*1024*1024){notify('面部参考图请小于 3 MB');return}const reader=new FileReader();reader.onload=()=>setEditor({...editor,faceReferencePath:String(reader.result||'')});reader.readAsDataURL(file)};
+ const copyImagePrompt=async()=>{if(!editor)return;const positive=[editor.appearancePrompt,editor.imagePrompt].map(x=>x.trim()).filter(Boolean).join(', ');if(!positive){notify('请先填写外貌提示词或生图补充提示词');return}try{await navigator.clipboard.writeText(positive+'\\n\\nNegative prompt: '+(editor.negativeImagePrompt||'').trim());notify('生图提示词已复制')}catch{notify('复制失败，请检查剪贴板权限')}};
+
  return <div className="contacts-page"><header className="ct-header"><button onClick={onBack}><ArrowLeft size={20}/></button><div><b>联系人</b><small>{items.length} 位联系人</small></div><button onClick={exportJson} title="导出"><Download size={18}/></button><button onClick={()=>fileRef.current?.click()} title="导入"><FileUp size={18}/></button><input ref={fileRef} hidden type="file" accept=".json,application/json" onChange={e=>void importJson(e.target.files?.[0])}/></header>
  <main className="ct-scroll"><div className="ct-me"><div className="ct-avatar me"><UserRound size={21}/></div><div><b>{readPrefs().myName||'我'}</b><small>我的名片 · 在聊天设置中编辑</small></div><ChevronRight size={17}/></div>
  <label className="ct-search"><Search size={17}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="搜索联系人、人设或分组"/></label>
@@ -38,7 +41,7 @@ export function ContactsPage({onBack,onOpenChat}:{onBack:()=>void;onOpenChat:(co
  <label className="ct-field">生图补充提示词<textarea rows={3} value={editor.imagePrompt} onChange={e=>setEditor({...editor,imagePrompt:e.target.value})} placeholder="可选"/></label>
  <label className="ct-field">反向提示词<textarea rows={2} value={editor.negativeImagePrompt} onChange={e=>setEditor({...editor,negativeImagePrompt:e.target.value})} placeholder="不希望出现的画面元素"/></label>
  <label className="ct-field">初始问候<textarea rows={2} value={editor.greeting} onChange={e=>setEditor({...editor,greeting:e.target.value})} placeholder="首次开启聊天时的开场白"/></label>
- <label className="ct-field">面部参考图路径<input value={editor.faceReferencePath} onChange={e=>setEditor({...editor,faceReferencePath:e.target.value})} placeholder="可选"/></label>
+ <div className="ct-field ct-face-reference"><span>面部参考图</span><button type="button" onClick={()=>faceRef.current?.click()}><ImagePlus size={16}/>{editor.faceReferencePath?'更换参考图':'上传参考图'}</button><input hidden ref={faceRef} type="file" accept="image/*" onChange={e=>readFace(e.target.files?.[0])}/>{editor.faceReferencePath.startsWith('data:image')&&<img src={editor.faceReferencePath} alt="面部参考图预览"/>}<small>仅保存到本机资料。当前尚未接入图像生成接口的参考图上传参数。</small></div><div className="ct-prompt-tools"><div><b>生图提示词预览</b><small>外貌描述与补充提示词会合并，反向提示词单独附上。</small></div><button type="button" onClick={()=>void copyImagePrompt()}><ClipboardCopy size={15}/>复制提示词</button></div>
  <footer><button onClick={()=>setEditor(null)}>取消</button><button className="ct-save" onClick={save}><Check size={16}/> 保存资料</button></footer></section></div>}
  {toast&&<div className="ct-toast">{toast}</div>}</div>
 }
