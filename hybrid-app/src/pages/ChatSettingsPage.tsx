@@ -3,8 +3,9 @@ import type { ReactNode } from 'react';
 import {
   ArrowLeft, Palette, MessageCircle, UserRound, Type, Clock3, AlignLeft,
   Brain, BookOpen, Mic2, Keyboard, SlidersHorizontal, ChevronRight,
-  CheckCircle2, Sparkles, Users, RotateCcw
+  CheckCircle2, Sparkles, Users, RotateCcw, ImagePlus, Trash2, ZoomIn, MoveHorizontal, MoveVertical
 } from 'lucide-react';
+import { readChatAsset, saveChatAsset, deleteChatAsset } from './chatStore';
 import './chat-settings.css';
 
 type Preferences = {
@@ -13,12 +14,15 @@ type Preferences = {
   worldbookEnabled:boolean; showBubbles:boolean; bubbleStyle:number; replyLayout:number;
   fontSize:number; bubbleRadius:number; partnerName:string; myName:string;
   quickReplies:string[]; additionalSystemPrompt:string;
+  chatWallpaperScale:number; wallpaperPositionX:number; wallpaperPositionY:number;
+  chatThemeName?:string;
 };
 const DEFAULTS:Preferences={
   showAvatar:false,showName:true,showTime:true,compact:true,enterSend:true,
   showReasoning:true,narratorEnabled:true,worldbookEnabled:false,showBubbles:true,
   bubbleStyle:0,replyLayout:0,fontSize:14,bubbleRadius:19,partnerName:'宋祁',myName:'我',
-  quickReplies:['在吗','抱抱','晚安'],additionalSystemPrompt:''
+  quickReplies:['在吗','抱抱','晚安'],additionalSystemPrompt:'',
+  chatWallpaperScale:1,wallpaperPositionX:0,wallpaperPositionY:0,chatThemeName:'雾白'
 };
 const KEY='xiaowo.chat.preferences.v1';
 function read():Preferences {
@@ -31,8 +35,12 @@ export function ChatSettingsPage({onBack,onOpenBeautify,onOpenContacts,onOpenApi
   const [editing,setEditing]=useState<'partnerName'|'myName'|'quickReplies'|'additionalSystemPrompt'|null>(null);
   const [draft,setDraft]=useState('');
   const [saved,setSaved]=useState(false);
+  const [assets,setAssets]=useState({partnerAvatar:'',myAvatar:'',wallpaper:''});
+  useEffect(()=>{let cancelled=false;const urls:string[]=[];void Promise.all([readChatAsset('partner-avatar'),readChatAsset('my-avatar'),readChatAsset('chat-wallpaper')]).then(([partner,my,wallpaper])=>{if(cancelled)return;const make=(blob:Blob|null)=>{if(!blob)return '';const url=URL.createObjectURL(blob);urls.push(url);return url;};setAssets({partnerAvatar:make(partner),myAvatar:make(my),wallpaper:make(wallpaper)});}).catch(()=>{});return()=>{cancelled=true;urls.forEach(URL.revokeObjectURL);};},[]);
   useEffect(()=>{localStorage.setItem(KEY,JSON.stringify(prefs));window.dispatchEvent(new CustomEvent('xiaowo:chat-preferences',{detail:prefs}));setSaved(true);const t=window.setTimeout(()=>setSaved(false),900);return()=>window.clearTimeout(t);},[prefs]);
   function patch<K extends keyof Preferences>(key:K,value:Preferences[K]){setPrefs(old=>({...old,[key]:value}));}
+  async function saveImage(key:'partner-avatar'|'my-avatar'|'chat-wallpaper',file?:File){if(!file)return;if(!file.type.startsWith('image/'))return;if(file.size>8*1024*1024)return;try{await saveChatAsset(key,file);const url=URL.createObjectURL(file);setAssets(old=>({...old,[key==='partner-avatar'?'partnerAvatar':key==='my-avatar'?'myAvatar':'wallpaper']:url}));}catch{window.alert('图片保存失败，请重试');}}
+  async function removeImage(key:'partner-avatar'|'my-avatar'|'chat-wallpaper'){try{await deleteChatAsset(key);setAssets(old=>({...old,[key==='partner-avatar'?'partnerAvatar':key==='my-avatar'?'myAvatar':'wallpaper']:''}));}catch{window.alert('图片移除失败，请重试');}}
   function beginEdit(key:NonNullable<typeof editing>){setEditing(key);setDraft(key==='quickReplies'?prefs.quickReplies.join('\n'):prefs[key]);}
   function saveEdit(){
     if(!editing)return;
@@ -48,12 +56,8 @@ export function ChatSettingsPage({onBack,onOpenBeautify,onOpenContacts,onOpenApi
     </header>
     <div className="csp-scroll">
       <section className="csp-section csp-feature">
-        <div className="csp-section-title"><div className="csp-icon"><Brain size={17}/></div><div><b>聊天接口</b><small>DeepSeek、OpenCode Go 与兼容接口</small></div></div>
-        <button className="csp-action" onClick={onOpenApi}><span>配置模型服务与 API Key</span><ChevronRight size={17}/></button>
-      </section>
-      <section className="csp-section csp-feature">
-        <div className="csp-section-title"><div className="csp-icon"><Palette size={17}/></div><div><b>聊天美化工作台</b><small>实时预览、自由配色，支持导入糯米机 CSS 主题</small></div></div>
-        <button className="csp-action csp-beautify" onClick={onOpenBeautify}><span><Sparkles size={17}/>打开美化工作台</span><small>当前 · 雾白</small><ChevronRight size={17}/></button>
+        <div className="csp-section-title"><div className="csp-icon"><Palette size={17}/></div><div><b>聊天美化工作台</b><small>实时预览、自由配色，管理小窝自己的聊天主题</small></div></div>
+        <button className="csp-action csp-beautify" onClick={onOpenBeautify}><span><Sparkles size={17}/>打开美化工作台</span><small>当前 · {prefs.chatThemeName||'雾白'}</small><ChevronRight size={17}/></button>
       </section>
 
       <section className="csp-section">
@@ -62,6 +66,11 @@ export function ChatSettingsPage({onBack,onOpenBeautify,onOpenContacts,onOpenApi
         <Toggle icon={<Users size={17}/>} title="显示对方昵称" detail="在每组对方消息上方显示昵称" value={prefs.showName} onChange={v=>patch('showName',v)}/>
         <Action icon={<UserRound size={17}/>} title="对方昵称" value={prefs.partnerName} onClick={()=>beginEdit('partnerName')}/>
         <Action icon={<UserRound size={17}/>} title="我的昵称" value={prefs.myName} onClick={()=>beginEdit('myName')}/>
+        <div className="csp-avatar-pickers">
+          <label className="csp-avatar-pick"><input type="file" accept="image/*" onChange={e=>void saveImage('partner-avatar',e.target.files?.[0])}/><span className="csp-avatar-preview">{assets.partnerAvatar?<img src={assets.partnerAvatar} alt="宋祁头像"/>:'祁'}</span><span><b>宋祁的头像</b><small>{assets.partnerAvatar?'已设置 · 点击更换':'选择照片'}</small></span><ImagePlus size={16}/></label>
+          <label className="csp-avatar-pick"><input type="file" accept="image/*" onChange={e=>void saveImage('my-avatar',e.target.files?.[0])}/><span className="csp-avatar-preview">{assets.myAvatar?<img src={assets.myAvatar} alt="我的头像"/>:'我'}</span><span><b>我的头像</b><small>{assets.myAvatar?'已设置 · 点击更换':'选择照片'}</small></span><ImagePlus size={16}/></label>
+          {(assets.partnerAvatar||assets.myAvatar)&&<button className="csp-clear-assets" onClick={()=>{if(assets.partnerAvatar)void removeImage('partner-avatar');if(assets.myAvatar)void removeImage('my-avatar')}}><Trash2 size={13}/>清除头像图片</button>}
+        </div>
         <div className="csp-subtitle">聊天气泡样式</div>
         <div className="csp-choice-grid">
           {[{value:0,title:'HelloTalk',detail:'头像在消息旁 · 圆润气泡'},{value:1,title:'iMessage',detail:'经典左右对话 · 简洁气泡'}].map(option=><button key={option.value} className={'csp-choice '+(prefs.bubbleStyle===option.value?'selected':'')} onClick={()=>patch('bubbleStyle',option.value)}>
@@ -78,6 +87,17 @@ export function ChatSettingsPage({onBack,onOpenBeautify,onOpenContacts,onOpenApi
         <Toggle icon={<AlignLeft size={17}/>} title="合并连续消息" detail="同一方连续发送时收紧气泡间距" value={prefs.compact} onChange={v=>patch('compact',v)}/>
         <Range icon={<Type size={17}/>} title="消息字体大小" value={prefs.fontSize} suffix="px" min={12} max={20} step={1} onChange={v=>patch('fontSize',v)}/>
         <Range icon={<SlidersHorizontal size={17}/>} title="气泡圆角" value={prefs.bubbleRadius} suffix="px" min={12} max={26} step={2} onChange={v=>patch('bubbleRadius',v)}/>
+      </section>
+
+      <section className="csp-section">
+        <div className="csp-section-title"><div className="csp-icon"><ImagePlus size={17}/></div><div><b>聊天壁纸</b><small>可缩放并调整图片显示范围，避免主体被裁掉</small></div></div>
+        <label className="csp-wallpaper-pick"><input type="file" accept="image/*" onChange={e=>void saveImage('chat-wallpaper',e.target.files?.[0])}/>{assets.wallpaper?<img src={assets.wallpaper} alt="聊天壁纸预览"/>:<span className="csp-wallpaper-placeholder"><ImagePlus size={20}/>选择聊天壁纸</span>}</label>
+        {assets.wallpaper&&<>
+          <Range icon={<ZoomIn size={17}/>} title="背景缩放" value={prefs.chatWallpaperScale} suffix="×" min={1} max={2.5} step={0.05} onChange={v=>patch('chatWallpaperScale',v)}/>
+          <Range icon={<MoveHorizontal size={17}/>} title="左右调整显示范围" value={prefs.wallpaperPositionX} suffix="" min={-1} max={1} step={0.05} onChange={v=>patch('wallpaperPositionX',v)}/>
+          <Range icon={<MoveVertical size={17}/>} title="上下调整显示范围" value={prefs.wallpaperPositionY} suffix="" min={-1} max={1} step={0.05} onChange={v=>patch('wallpaperPositionY',v)}/>
+          <div className="csp-wallpaper-actions"><button onClick={()=>{patch('chatWallpaperScale',1);patch('wallpaperPositionX',0);patch('wallpaperPositionY',0)}}>重置背景范围</button><button onClick={()=>void removeImage('chat-wallpaper')}>清除壁纸</button></div>
+        </>}
       </section>
 
       <section className="csp-section">
@@ -107,9 +127,9 @@ export function ChatSettingsPage({onBack,onOpenBeautify,onOpenContacts,onOpenApi
         <Toggle icon={<Keyboard size={17}/>} title="按 Enter 发送" detail="关闭后，Enter 换行，点击发送按钮发送" value={prefs.enterSend} onChange={v=>patch('enterSend',v)}/>
       </section>
 
-      <section className="csp-connection" onClick={()=>window.dispatchEvent(new CustomEvent('xiaowo:open-connection'))}>
+      <button className="csp-connection" onClick={onOpenApi}>
         <div className="csp-icon"><SlidersHorizontal size={17}/></div><span><b>聊天接口配置</b><small>DeepSeek、OpenCode Go、自定义兼容接口</small></span><ChevronRight size={18}/>
-      </section>
+      </button>
       <div className="csp-note csp-disclaimer">这些选项保存在本机，只调整聊天页面的显示方式。思考过程仅显示服务商实际返回的内容，不代表可以读取模型未公开的内部思维。</div>
       <button className="csp-reset" onClick={()=>{if(window.confirm('将聊天显示设置恢复为默认值？'))setPrefs(DEFAULTS);}}><RotateCcw size={14}/>恢复默认聊天设置</button>
     </div>
