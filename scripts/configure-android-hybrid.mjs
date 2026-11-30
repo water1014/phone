@@ -1,10 +1,11 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile, rm } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 
 const root = new URL('../hybrid-app/android/', import.meta.url);
 const packagePath = 'com/water1014/xiaowo';
 const javaRoot = new URL(`app/src/main/java/${packagePath}/`, root);
-const mainActivity = new URL('MainActivity.kt', javaRoot);
+const mainActivity = new URL('MainActivity.java', javaRoot);
+const staleKotlinActivity = new URL('MainActivity.kt', javaRoot);
 const nativePlugin = new URL('XiaowoNativePlugin.kt', javaRoot);
 
 if (!existsSync(new URL('app/src/main/AndroidManifest.xml', root))) {
@@ -330,15 +331,21 @@ class XiaowoNativePlugin : Plugin() {
 }
 `, 'utf8');
 
-await writeFile(mainActivity, `package com.water1014.xiaowo
+// Capacitor's generated Android template uses MainActivity.java. Keep that
+// exact manifest entry and register the custom plugin before the bridge loads.
+// A parallel MainActivity.kt would compile as a second, unused activity and
+// leave XiaowoNative unregistered in the activity Android actually launches.
+await rm(staleKotlinActivity, { force: true });
+await writeFile(mainActivity, `package com.water1014.xiaowo;
 
-import android.os.Bundle
-import com.getcapacitor.BridgeActivity
+import android.os.Bundle;
+import com.getcapacitor.BridgeActivity;
 
-class MainActivity : BridgeActivity() {
-    override fun onCreate(savedInstanceState: Bundle?) {
-        registerPlugin(XiaowoNativePlugin::class.java)
-        super.onCreate(savedInstanceState)
+public class MainActivity extends BridgeActivity {
+    @Override
+    public void onCreate(Bundle savedInstanceState) {
+        registerPlugin(XiaowoNativePlugin.class);
+        super.onCreate(savedInstanceState);
     }
 }
 `, 'utf8');
