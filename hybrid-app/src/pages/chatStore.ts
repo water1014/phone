@@ -46,7 +46,32 @@ export function isChatWindowDeleted(id:string):boolean{return loadDeletedWindowI
 function loadDeletedWindowIds():string[]{try{const value=JSON.parse(localStorage.getItem(DELETED_WINDOW_KEY)||'[]');return Array.isArray(value)?value.filter((x):x is string=>typeof x==='string'):[]}catch{return []}}
 export function renameChatWindow(id:string,title:string):void{const clean=title.trim().slice(0,60);if(!clean)return;const item=loadChatWindowIndex().find(x=>x.id===id);if(item)upsertChatWindow({...item,title:clean});}
 export function setChatWindowPinned(id:string,pinned:boolean):void{const item=loadChatWindowIndex().find(x=>x.id===id);if(item)upsertChatWindow({...item,pinned});}
-export async function deleteChatWindow(id:string):Promise<void>{const deleted=loadDeletedWindowIds();if(!deleted.includes(id))localStorage.setItem(DELETED_WINDOW_KEY,JSON.stringify([...deleted,id]));localStorage.setItem(WINDOW_INDEX_KEY,JSON.stringify(loadChatWindowIndex().filter(x=>x.id!==id)));try{const db=await openDb();await new Promise<void>((resolve,reject)=>{const tx=db.transaction(STORE_NAME,'readwrite');tx.objectStore(STORE_NAME).delete(`conversation:${id}`);tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error)});db.close()}catch{}localStorage.removeItem(`${LEGACY_LOCAL_KEY}.${id}`);}
+export async function deleteChatWindow(id:string):Promise<void>{
+  const deleted=loadDeletedWindowIds();
+  if(!deleted.includes(id))localStorage.setItem(DELETED_WINDOW_KEY,JSON.stringify([...deleted,id]));
+  localStorage.setItem(WINDOW_INDEX_KEY,JSON.stringify(loadChatWindowIndex().filter(x=>x.id!==id)));
+  try{
+    const db=await openDb();
+    await new Promise<void>((resolve,reject)=>{
+      const tx=db.transaction([STORE_NAME,FILE_STORE_NAME],'readwrite');
+      tx.objectStore(STORE_NAME).delete(`conversation:${id}`);
+      const files=tx.objectStore(FILE_STORE_NAME);
+      const prefix=`generated:${id}:`;
+      const keys=files.getAllKeys();
+      keys.onsuccess=()=>{
+        for(const key of keys.result){
+          if(typeof key==='string'&&key.startsWith(prefix))files.delete(key);
+        }
+      };
+      keys.onerror=()=>reject(keys.error||new Error('附件索引读取失败'));
+      tx.oncomplete=()=>resolve();
+      tx.onerror=()=>reject(tx.error);
+      tx.onabort=()=>reject(tx.error||new Error('聊天窗口删除失败'));
+    });
+    db.close();
+  }catch{}
+  localStorage.removeItem(`${LEGACY_LOCAL_KEY}.${id}`);
+}
 export function loadChatWindowIndex():ChatWindowInfo[]{
   try{const parsed=JSON.parse(localStorage.getItem(WINDOW_INDEX_KEY)||'[]');return Array.isArray(parsed)?parsed.filter(item=>item&&typeof item.id==='string'&&!loadDeletedWindowIds().includes(item.id)):[]}catch{return []}
 }
@@ -189,8 +214,19 @@ export async function writeChatArchive(messages: StoredChatMessage[],conversatio
       const store=tx.objectStore(STORE_NAME);
       const files=tx.objectStore(FILE_STORE_NAME);
       for(const file of fileWrites)files.put(file.blob,file.key);
-      store.put(archivedMessages,RECORD_KEY);
+      if(conversationId==='hybrid-main')store.put(archivedMessages,RECORD_KEY);
       store.put(archivedMessages,`conversation:${conversationId}`);
+      // Remove generated-file blobs that are no longer referenced by this conversation.
+      // Keep every other conversation's files untouched.
+      const referenced=new Set(archivedMessages.flatMap(message=>(message.generatedAttachments||[]).map(file=>file.blobKey).filter((key):key is string=>typeof key==='string'&&key.length>0)));
+      const prefix=`generated:${conversationId}:`;
+      const keys=files.getAllKeys();
+      keys.onsuccess=()=>{
+        for(const key of keys.result){
+          if(typeof key==='string'&&key.startsWith(prefix)&&!referenced.has(key))files.delete(key);
+        }
+      };
+      keys.onerror=()=>reject(keys.error||new Error('附件索引读取失败'));
       tx.oncomplete=()=>resolve();
       tx.onerror=()=>reject(tx.error);
       tx.onabort=()=>reject(tx.error||new Error('Chat archive write aborted'));
