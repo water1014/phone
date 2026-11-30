@@ -172,7 +172,7 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
     const assistantMessage:ChatMessage={id:assistantId,role:'assistant',text:'',time:new Date().toISOString()};
     const history=[...messages,userMessage];
     setMessages(old=>[...old,userMessage,assistantMessage]);
-    captureChatMemory(text,'hybrid-main',userMessage.time);
+    captureChatMemory(text,conversationId,userMessage.time);
     setDraft('');
     setShowAttach(false);
     setReplyingTo(null);
