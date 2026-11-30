@@ -156,7 +156,11 @@ export function ChatBeautifyPage({ onBack }: Props) {
   }
   function reset() {
     setCss('');
-    update({ customChatCss: '', customChatCssEnabled: true, chatThemeName: '雾白', chatPageColor:'#FAFAFA', chatHeaderColor:'#FAFAFA', chatComposerColor:'#FAFAFA', chatInputColor:'#FFFFFF', chatBorderColor:'#E7E7E7', myBubbleColor:'#333333', partnerBubbleColor:'#F1F1F1', myTextColor:'#FFFFFF', partnerTextColor:'#222222', fontSize:14, bubbleRadius:19, chatInputRadius:23, chatSpacing:13, myBubbleOpacity:1, partnerBubbleOpacity:1 }, '已恢复雾白默认主题');
+    void Promise.all([deleteChatAsset('my-bubble'),deleteChatAsset('partner-bubble')]).then(()=>{
+      setBubbleImages({mine:'',partner:''});
+      window.dispatchEvent(new CustomEvent('xiaowo:chat-bubble-images'));
+    }).catch(()=>setNotice('基础主题已重置，但气泡图片未能全部清除'));
+    update({ customChatCss: '', customChatCssEnabled: true, chatThemeName: '雾白', chatPageColor:'#FAFAFA', chatHeaderColor:'#FAFAFA', chatComposerColor:'#FAFAFA', chatInputColor:'#FFFFFF', chatBorderColor:'#E7E7E7', myBubbleColor:'#333333', partnerBubbleColor:'#F1F1F1', myTextColor:'#FFFFFF', partnerTextColor:'#222222', fontSize:14, bubbleRadius:19, chatInputRadius:23, chatSpacing:13, myBubbleOpacity:1, partnerBubbleOpacity:1, myBubbleImageEnabled:false, partnerBubbleImageEnabled:false }, '已恢复雾白默认主题');
   }
   return <section className="beautify-page">
     <header className="beautify-header">
