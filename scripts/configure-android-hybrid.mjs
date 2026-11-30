@@ -323,7 +323,7 @@ await writeFile(gradleFile, gradle, 'utf8');
 
 const manifestPath = new URL('app/src/main/AndroidManifest.xml', root);
 let manifest = await readFile(manifestPath, 'utf8');
-manifest = manifest.replace(/<activity\\b([^>]*)>/, (tag, attrs) => {
+manifest = manifest.replace(/<activity\b([^>]*)>/, (tag, attrs) => {
   if (/android:windowSoftInputMode=/.test(attrs)) {
     return tag.replace(/android:windowSoftInputMode="[^"]*"/, 'android:windowSoftInputMode="adjustResize"');
   }
