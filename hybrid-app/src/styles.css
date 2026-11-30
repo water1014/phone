@@ -73,7 +73,7 @@ input,textarea,select{font-size:16px;max-width:100%}
 /* Comfortable mobile spacing */
 
 :root{--page-gutter:16px;--section-gap:14px;--card-radius:16px;--control-radius:12px}
-button{min-height:36px}
+
 .page-inner{padding-left:var(--page-gutter);padding-right:var(--page-gutter)}
 .home-card{border-radius:var(--card-radius)}
 .home-two-columns{column-gap:var(--section-gap)}
