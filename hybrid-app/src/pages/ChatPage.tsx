@@ -172,8 +172,23 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
     return()=>element.removeEventListener('scroll',onScroll);
   },[messages.length,archiveLoaded]);
   useEffect(() => {
-    if(stickToLatestRef.current) listRef.current?.scrollTo({top:listRef.current.scrollHeight,behavior:'smooth'});
+    if(stickToLatestRef.current) {
+      const element=listRef.current;
+      if(element) element.scrollTop=element.scrollHeight;
+    }
   },[messages.length,archiveLoaded]);
+
+  // Keep the newest message visible while a long reply grows over multiple streamed chunks.
+  useEffect(()=>{
+    const element=listRef.current;
+    const content=element?.firstElementChild;
+    if(!element||!content||typeof ResizeObserver==='undefined')return;
+    const observer=new ResizeObserver(()=>{
+      if(stickToLatestRef.current) element.scrollTop=element.scrollHeight;
+    });
+    observer.observe(content);
+    return()=>observer.disconnect();
+  },[archiveLoaded,visible.length]);
   function jumpToLatest(){
     stickToLatestRef.current=true;
     setShowJumpLatest(false);
