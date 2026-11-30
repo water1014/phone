@@ -68,13 +68,11 @@ function adaptLegacySelector(input: string): string {
 }
 
 export function scopeChatCss(source: string): string {
-  // Remove leading invisible format markers before parsing imported legacy stylesheets.
-  const cleanSource = source.replace(/^[\\uFEFF\\u200B-\\u200F\\u202A-\\u202E\\u2060-\\u206F]+/, '');
+  const cleanSource = source.replace(/^[\uFEFF\u200B-\u200F\u202A-\u202E\u2060-\u206F]+/, '');
   const sheet = new CSSStyleSheet();
   sheet.replaceSync(cleanSource);
 
-  // Keyframe names are document-global even when their selectors are scoped.
-  // Namespace them per chat theme so a theme cannot animate unrelated app UI.
+  // Keyframe names are document-global, so namespace them to keep themes isolated.
   const keyframes = new Map<string, string>();
   const collectKeyframes = (rules: CSSRuleList) => {
     Array.from(rules).forEach(rule => {
@@ -91,23 +89,22 @@ export function scopeChatCss(source: string): string {
   const rewriteAnimations = (declarations: string) => {
     let output = declarations;
     keyframes.forEach((renamed, original) => {
-      const escaped = original.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&');
+      const escaped = original.replace(/[.*+?^|[\]\\]/g, '\\$&');
       output = output.replace(new RegExp('(^|[\\s,])' + escaped + '(?=($|[\\s,]))', 'g'), '$1' + renamed);
     });
     return output;
   };
 
   const render = (rules: CSSRuleList): string => Array.from(rules).map(rule => {
-    // @import is deliberately omitted: imported CSS would escape chat-only scoping.
+    // Imports are intentionally skipped because their selectors cannot be safely scoped.
     if (rule.type === 3) return '';
-    // Keyframe selectors (from/to/percentages) must never be prefixed as DOM selectors.
+    // Keep keyframe steps (from/to/percentages) as keyframe steps, not DOM selectors.
     if (rule.type === 7 || rule.type === 8) {
       const item = rule as CSSKeyframesRule;
       const name = keyframes.get(item.name) || item.name;
-      return '@' + (rule.cssText.trimStart().startsWith('@-webkit-') ? '-webkit-keyframes ' : 'keyframes ') +
-        name + '{' + Array.from(item.cssRules).map(frame => frame.cssText).join('') + '}';
+      const prefix = rule.cssText.trimStart().startsWith('@-webkit-') ? '-webkit-' : '';
+      return '@' + prefix + 'keyframes ' + name + '{' + Array.from(item.cssRules).map(frame => frame.cssText).join('') + '}';
     }
-    // Font-face declarations are valid global resources and contain no page selectors.
     if (rule.type === 5) return rule.cssText;
     if (rule.type === CSSRule.STYLE_RULE) {
       const styleRule = rule as CSSStyleRule;
@@ -115,7 +112,7 @@ export function scopeChatCss(source: string): string {
         if (selector === '.chat-page' || selector.startsWith('.chat-page ')) return selector;
         return '.chat-page ' + selector;
       });
-      return selectors.join(',\\n') + '{' + rewriteAnimations(styleRule.style.cssText) + '}';
+      return selectors.join(',\n') + '{' + rewriteAnimations(styleRule.style.cssText) + '}';
     }
     if ('cssRules' in rule) {
       const grouping = rule as CSSGroupingRule;
@@ -123,6 +120,6 @@ export function scopeChatCss(source: string): string {
       return head + '{' + render(grouping.cssRules) + '}';
     }
     return rule.cssText;
-  }).join('\\n');
+  }).join('\n');
   return render(sheet.cssRules);
 }
