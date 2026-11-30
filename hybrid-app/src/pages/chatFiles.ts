@@ -33,21 +33,25 @@ async function pdfBlob(s:string):Promise<Blob>{const {jsPDF}=await import("jspdf
 const mime:Record<string,string>={html:"text/html;charset=utf-8",htm:"text/html;charset=utf-8",txt:"text/plain;charset=utf-8",md:"text/markdown;charset=utf-8",csv:"text/csv;charset=utf-8",json:"application/json;charset=utf-8",xml:"application/xml;charset=utf-8",css:"text/css;charset=utf-8",js:"text/javascript;charset=utf-8",py:"text/x-python;charset=utf-8",svg:"image/svg+xml",yaml:"text/yaml;charset=utf-8",yml:"text/yaml;charset=utf-8",sql:"application/sql;charset=utf-8",sh:"text/x-shellscript;charset=utf-8"};
 export async function buildChatFiles(blocks:ChatFileBlock[]){const result:{name:string;size:number;mime:string;dataUrl:string}[]=[];for(const b of blocks){const ext=b.filename.split(".").pop()?.toLowerCase()||"txt";let blob:Blob;if(ext==="docx")blob=await docxBlob(b.content);else if(ext==="xlsx")blob=await xlsxBlob(b.content);else if(ext==="pptx")blob=await pptxBlob(b.content);else if(ext==="pdf")blob=await pdfBlob(b.content);else blob=new Blob([b.content],{type:mime[ext]||"text/plain;charset=utf-8"});result.push({name:b.filename,size:blob.size,mime:blob.type||"application/octet-stream",dataUrl:await toDataUrl(blob)})}return result}
 
-export function stripChatFileBlocksForDisplay(text:string):string{
+export function stripChatFileBlocksForDisplay(text:string,fallbackExtension?:string):string{
  const marker=fence+"file";
- // A streamed response can stop in the middle of the opening fence itself.
- // Hide the longest suffix that could still become the file marker.
  let partial=0;
- for(let length=1;length<marker.length;length++){
-  if(text.endsWith(marker.slice(0,length)))partial=length;
- }
- const source=partial?text.slice(0,-partial):text;
+ for(let length=1;length<marker.length;length++)if(text.endsWith(marker.slice(0,length)))partial=length;
+ let source=partial?text.slice(0,-partial):text;
  const start=source.lastIndexOf(marker);
  if(start>=0){
   const tail=source.slice(start);
   const firstLineEnd=tail.indexOf("\n");
   const closing=firstLineEnd>=0?tail.indexOf("\n"+fence,firstLineEnd+1):-1;
-  if(closing<0)return stripChatFileBlocks(source.slice(0,start)).trimEnd();
+  if(closing<0)return stripChatFileBlocks(source.slice(0,start),fallbackExtension).trimEnd();
  }
- return stripChatFileBlocks(source);
+ if(fallbackExtension?.toLowerCase()==="html"){
+  const opening=new RegExp(fence+"\\s*(?:html|htm)\\s*\\n","gi");
+  let match:RegExpExecArray|null,lastStart=-1;
+  while((match=opening.exec(source))!==null)lastStart=match.index;
+  if(lastStart>=0&&source.indexOf(fence,lastStart+fence.length)<0)return source.slice(0,lastStart).trimEnd();
+  const rawStart=source.search(/<!doctype\s+html|<html\b/i);
+  if(rawStart>=0)return source.slice(0,rawStart).trimEnd();
+ }
+ return stripChatFileBlocks(source,fallbackExtension);
 }
