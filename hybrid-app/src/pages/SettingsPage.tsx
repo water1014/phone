@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, ChevronRight, Palette, UserRound, Bot, SlidersHorizontal, BookOpen, Puzzle, Heart, FolderOpen, Database, Users, MessageCircle, HardDrive, RefreshCw } from 'lucide-react';
+import { ArrowLeft, ChevronRight, Palette, UserRound, Bot, SlidersHorizontal, BookOpen, Puzzle, Heart, FolderOpen, Database, Users, MessageCircle, RefreshCw } from 'lucide-react';
 import { loadChatApiConfig } from './chatApi';
 import './settings-page.css';
 
