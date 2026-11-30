@@ -23,7 +23,7 @@ export async function loadChatApiConfig():Promise<ChatApiConfig>{
 }
 function endpoints(value:string):string[]{const raw=value.trim().replace(/\/+$/,'');if(!raw)return [];if(raw.endsWith('/chat/completions'))return [raw];if(raw.endsWith('/v1'))return [raw+'/chat/completions',raw.replace(/\/v1$/,'')+'/chat/completions'];return [raw+'/v1/chat/completions',raw+'/chat/completions']}
 export type ChatDelta={text:string;reasoning:string};
-export async function streamChatReply(config:ChatApiConfig,messages:{role:'system'|'user'|'assistant';content:string}[],signal:AbortSignal,onDelta:(delta:ChatDelta)=>void):Promise<void>{
+export async function streamChatReply(config:ChatApiConfig,messages:{role:'system'|'user'|'assistant';content:any}[],signal:AbortSignal,onDelta:(delta:ChatDelta)=>void):Promise<void>{
   if(!config.baseUrl.trim()||!config.model.trim())throw new Error('请先配置聊天接口地址和模型名称');
   let custom:Record<string,string>={};if(config.customHeaders.trim()){try{const parsed=JSON.parse(config.customHeaders);if(!parsed||Array.isArray(parsed)||typeof parsed!=='object')throw new Error();custom=Object.fromEntries(Object.entries(parsed).map(([k,v])=>[k,String(v)]))}catch{throw new Error('自定义请求头 JSON 格式不正确')}}
   const headers:Record<string,string>={'Content-Type':'application/json','Accept':config.stream===false?'application/json':'text/event-stream, application/json'};if(config.apiKey.trim())headers.Authorization='Bearer '+config.apiKey.trim();Object.assign(headers,custom);

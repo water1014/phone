@@ -70,6 +70,10 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
   const [showJumpLatest,setShowJumpLatest]=useState(false);
   const [prefs,setPrefs]=useState<ChatPrefs>(loadPrefs);
   const [draft, setDraft] = useState('');
+  const [pendingMedia,setPendingMedia]=useState<{kind:'image'|'file';data:string;name:string;size:number;mime:string}|null>(null);
+  const [showEmojiPicker,setShowEmojiPicker]=useState(false);
+  const imageInputRef=useRef<HTMLInputElement>(null);
+  const fileInputRef=useRef<HTMLInputElement>(null);
   const [searching, setSearching] = useState(false);
   const [query, setQuery] = useState('');
   const [showMore, setShowMore] = useState(false);
@@ -190,16 +194,26 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
     setToast(value);
     window.setTimeout(() => setToast(''), 2200);
   }
+  function readFileAsDataUrl(file:File):Promise<string>{return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||''));reader.onerror=()=>reject(reader.error||new Error('文件读取失败'));reader.readAsDataURL(file)});}
+  async function handlePickedFile(file:File,kind:'image'|'file'){
+    const limit=kind==='image'?8:15;
+    if(file.size>limit*1024*1024){notify(kind==='image'?'图片不能超过 8 MB':'文件不能超过 15 MB');return;}
+    try{const data=await readFileAsDataUrl(file);setPendingMedia({kind,data,name:file.name,size:file.size,mime:file.type||'application/octet-stream'});setShowAttach(false);}
+    catch(error){notify(error instanceof Error?error.message:'读取文件失败');}
+  }
+  const emojiList=['😀','😃','😄','😁','🥹','😂','🤣','🥲','😊','😍','🥰','😘','🥺','😭','😤','😳','🤗','🤭','🫶','❤️','🩷','🧡','💛','💚','🩵','💙','💜','🤍','🖤','💕','💞','💗','👍','👏','🙏','🫂','✨','⭐','🌙','🌸','🌷','🍓','🍑','☕','🎧'];
+  function insertEmoji(value:string){const input=inputRef.current;const start=input?.selectionStart??draft.length;const end=input?.selectionEnd??draft.length;setDraft(old=>old.slice(0,start)+value+old.slice(end));setShowEmojiPicker(false);requestAnimationFrame(()=>{input?.focus();input?.setSelectionRange(start+value.length,start+value.length)});}
   async function send() {
     const text = draft.trim();
-    if (!text || sending || !archiveLoaded) return;
-    const userMessage:ChatMessage={id:'user-'+Date.now(),role:'user',text,time:new Date().toISOString(),replyToText:replyingTo?.text,replyToMine:replyingTo?.role==='user'};
+    if ((!text&&!pendingMedia) || sending || !archiveLoaded) return;
+    const userMessage:ChatMessage={id:'user-'+Date.now(),role:'user',text,time:new Date().toISOString(),replyToText:replyingTo?.text,replyToMine:replyingTo?.role==='user',...(pendingMedia?.kind==='image'?{imagePath:pendingMedia.data}:{}),...(pendingMedia?.kind==='file'?{attachmentPath:pendingMedia.data,attachmentName:pendingMedia.name,attachmentSize:pendingMedia.size}:{})};
     const assistantId='assistant-'+Date.now();
     const assistantMessage:ChatMessage={id:assistantId,role:'assistant',text:'',time:new Date().toISOString()};
     const history=[...messages,userMessage];
     setMessages(old=>[...old,userMessage,assistantMessage]);
     captureChatMemory(text,conversationId,userMessage.time);
     setDraft('');
+    setPendingMedia(null);
     if(inputRef.current)inputRef.current.style.height='auto';
     setShowAttach(false);
     setReplyingTo(null);
@@ -232,7 +246,9 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
       if(persona)requestMessages.push({role:'system',content:'当前聊天联系人的资料与角色设定：\n'+persona});
       for(const item of recentMessages){
         const quoted=item.replyToText?'[引用消息：'+(item.replyToMine?'我':(prefs.partnerName||'宋祁'))+'：'+item.replyToText+']\n':'';
-        requestMessages.push({role:item.role,content:quoted+item.text});
+        const fileNote=item.attachmentName?'[用户附加文件：'+item.attachmentName+'，'+formatFileSize(item.attachmentSize||0)+'。文件已保存在聊天记录中。]\n':'';
+        if(item.imagePath?.startsWith('data:image/')){requestMessages.push({role:item.role,content:[{type:'text',text:(quoted+fileNote+item.text)||'请看看这张图片。'},{type:'image_url',image_url:{url:item.imagePath}}]});}
+        else{requestMessages.push({role:item.role,content:quoted+fileNote+item.text});}
       }
       const dynamicContext:string[]=[];
       if(prefs.worldbookEnabled&&prefs.worldbookJson){
@@ -307,6 +323,7 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
     setDraft(value);
     inputRef.current?.focus();
   }
+  function formatFileSize(bytes:number){if(bytes<1024)return bytes+' B';if(bytes<1024*1024)return (bytes/1024).toFixed(1)+' KB';return (bytes/1024/1024).toFixed(1)+' MB'}
   function formatTime(value: string) {
     const date = new Date(value);
     if (Number.isNaN(date.getTime())) return '';
@@ -349,7 +366,9 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
                   {message.role==='assistant'&&prefs.showName&&<label className="chat-message-name">{prefs.partnerName||'宋祁'}</label>}
                   {prefs.showReasoning && message.reasoning?.trim() && <div className="chat-reasoning"><button onClick={()=>setExpandedDetails(old=>({...old,[message.id]:!old[message.id]}))}><span>{expandedDetails[message.id]?'收起思考过程':'查看思考过程'}</span><span>{expandedDetails[message.id]?'−':'+'}</span></button>{expandedDetails[message.id]&&<p>{message.reasoning}</p>}</div>}
                   {message.toolCalls?.length ? <div className="chat-tool-record"><button onClick={()=>setExpandedDetails(old=>({...old,[message.id+':tools']:!old[message.id+':tools']}))}><span>工具调用记录 · {message.toolCalls.length}</span><span>{expandedDetails[message.id+':tools']?'−':'+'}</span></button>{expandedDetails[message.id+':tools']&&message.toolCalls.map((tool,index)=><div className="chat-tool-item" key={index}><b>{tool.name}</b><span>{tool.summary || tool.status || '已记录'}</span></div>)}</div> : null}
-                  {message.replyToText && <div className="chat-quoted-message">引用：{message.replyToText}</div>}{replySegments(message.text,message.role==='assistant'?(message.replyLayoutOverride ?? prefs.replyLayout):0).map((part,index)=><p className="mes_text" key={index}>{part}</p>)}
+                  {message.replyToText && <div className="chat-quoted-message">引用：{message.replyToText}</div>}{message.imagePath?.startsWith('data:image/')&&<img className="chat-message-image" src={message.imagePath} alt="聊天图片" onClick={()=>window.open(message.imagePath,'_blank')}/>}
+                  {message.attachmentPath?.startsWith('data:')&&<a className="chat-message-file" href={message.attachmentPath} download={message.attachmentName||'附件'}><FilePlus2 size={19}/><span>{message.attachmentName||'附件'}<small>{formatFileSize(message.attachmentSize||0)}</small></span></a>}
+                  {replySegments(message.text,message.role==='assistant'?(message.replyLayoutOverride ?? prefs.replyLayout):0).map((part,index)=><p className="mes_text" key={index}>{part}</p>)}
                 </div>
                 {prefs.showTime&&<time className="chat-message-time">{formatTime(message.time)}</time>}
               </div>
@@ -362,15 +381,19 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
       {showJumpLatest&&<button className="chat-jump-latest" onClick={jumpToLatest} aria-label="回到最新消息"><ChevronDown size={20}/></button>}
     </div>
     <footer className="chat-composer">
+      <input ref={imageInputRef} className="chat-hidden-file-input" type="file" accept="image/*" onChange={e=>{const file=e.currentTarget.files?.[0];if(file)void handlePickedFile(file,'image');e.currentTarget.value='';}}/>
+      <input ref={fileInputRef} className="chat-hidden-file-input" type="file" onChange={e=>{const file=e.currentTarget.files?.[0];if(file)void handlePickedFile(file,'file');e.currentTarget.value='';}}/>
+      {showEmojiPicker&&<div className="chat-emoji-panel">{emojiList.map(emoji=><button key={emoji} onClick={()=>insertEmoji(emoji)}>{emoji}</button>)}</div>}
+      {pendingMedia&&<div className="chat-pending-attachment">{pendingMedia.kind==='image'?<img src={pendingMedia.data} alt="待发送图片"/>:<div className="chat-pending-file"><FilePlus2 size={19}/><span>{pendingMedia.name}<small>{formatFileSize(pendingMedia.size)}</small></span></div>}<button onClick={()=>setPendingMedia(null)} aria-label="移除附件"><X size={16}/></button></div>}
       {replyingTo && <div className="chat-replying-preview"><span><b>回复 {replyingTo.role==='assistant'?(prefs.partnerName||'宋祁'):'我'}</b><small>{replyingTo.text.slice(0,90)}</small></span><button onClick={()=>setReplyingTo(null)} aria-label="取消引用"><X size={16}/></button></div>}
       <div className="chat-quick-replies">{(prefs.quickReplies.length?prefs.quickReplies:[]).map(item => <button key={item} onClick={() => quickReply(item)}>{item}</button>)}</div>
       <div className="chat-input-shell">
         <div className="chat-attach-wrap">
           <button className="chat-add-button" aria-label="更多功能" onClick={() => setShowAttach(v => !v)}><Plus size={23}/></button>
           {showAttach && <div className="chat-attach-menu">
-            <button onClick={() => notify('图片选择功能将在原生文件能力迁移时接入。')}><ImagePlus size={18}/>图片</button>
-            <button onClick={() => notify('文件选择功能将在原生文件能力迁移时接入。')}><FilePlus2 size={18}/>文件</button>
-            <button onClick={() => notify('表情包面板正在迁移。')}><Smile size={18}/>表情与贴纸</button>
+            <button onClick={() => imageInputRef.current?.click()}><ImagePlus size={18}/>相册图片</button>
+            <button onClick={() => fileInputRef.current?.click()}><FilePlus2 size={18}/>本地文件</button>
+            <button onClick={() => {setShowEmojiPicker(v=>!v);setShowAttach(false)}}><Smile size={18}/>表情</button>
           </div>}
         </div>
         <textarea ref={inputRef} rows={1} value={draft} placeholder="说点什么吧…" onChange={e => {setDraft(e.target.value);resizeComposer(e.currentTarget);}} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && prefs.enterSend) { e.preventDefault(); send(); } }}/>
