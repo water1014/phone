@@ -463,11 +463,30 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
   function downloadTextFile(name:string,content:string,mime='text/plain;charset=utf-8'){
     const blob=new Blob([content],{type:mime});const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download=name;document.body.appendChild(link);link.click();link.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1500);
   }
-  function exportChat(selectedOnly=false){
-    const rows=selectedOnly?messages.filter(item=>selectedMessageIds.includes(item.id)):messages;
-    const payload={format:'xiaowo-chat-backup',version:1,conversationId,exportedAt:new Date().toISOString(),messages:rows};
-    downloadTextFile('小窝聊天备份-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify(payload,null,2),'application/json;charset=utf-8');
-    notify('已导出 '+rows.length+' 条原始消息');
+  async function exportChat(selectedOnly=false){
+    try{
+      // readChatArchive hydrates IndexedDB-backed generated files into portable data URLs.
+      const archived=await readChatArchive(conversationId);
+      const archivedById=new Map(archived.map(item=>[item.id,item]));
+      const portable=messages.map(message=>{
+        const stored=archivedById.get(message.id);
+        const storedFiles=stored?.generatedAttachments||[];
+        let missing=0;
+        const generatedAttachments=(message.generatedAttachments||[]).flatMap((file,index)=>{
+          const dataUrl=file.dataUrl?.startsWith('data:')?file.dataUrl:storedFiles[index]?.dataUrl||'';
+          if(!dataUrl.startsWith('data:')){missing++;return [];}
+          const {blobKey: _blobKey,...portableFile}=file;
+          return [{...portableFile,dataUrl}];
+        });
+        return {...message,generatedAttachments:generatedAttachments.length?generatedAttachments:undefined,__backupMissingFiles:missing} as ChatMessage & {__backupMissingFiles:number};
+      });
+      const selected=selectedOnly?portable.filter(item=>selectedMessageIds.includes(item.id)):portable;
+      const missingAttachments=selected.reduce((sum,item)=>sum+item.__backupMissingFiles,0);
+      const rows=selected.map(({__backupMissingFiles,...item})=>item);
+      const payload={format:'xiaowo-chat-backup',version:2,attachmentsIncluded:true,conversationId,exportedAt:new Date().toISOString(),missingAttachments,messages:rows};
+      downloadTextFile('小窝聊天备份-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify(payload,null,2),'application/json;charset=utf-8');
+      notify('已导出 '+rows.length+' 条原始消息'+(missingAttachments?'；有 '+missingAttachments+' 个附件因本机原文件缺失未能打包':'，附件数据已一并打包'));
+    }catch(error){notify(error instanceof Error?error.message:'导出失败');}
   }
   async function importChatBackup(file:File){
     try{
@@ -475,9 +494,20 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
       const incoming=Array.isArray(parsed)?parsed:parsed?.messages;
       if(!Array.isArray(incoming)||!incoming.every(item=>item&&typeof item.id==='string'&&typeof item.text==='string'&&['user','assistant'].includes(item.role)))throw new Error('文件不是有效的小窝聊天备份');
       const known=new Set(messages.map(item=>item.id));
-      const additions=incoming.filter(item=>!known.has(item.id)).map(item=>({...item,time:typeof item.time==='string'?item.time:new Date().toISOString()}));
+      let missingAttachments=0;
+      const additions=incoming.filter(item=>!known.has(item.id)).map(item=>{
+        const generatedAttachments=Array.isArray(item.generatedAttachments)?item.generatedAttachments.flatMap((file:any)=>{
+          if(!file||typeof file.name!=='string'||typeof file.mime!=='string')return [];
+          // Blob keys belong to the source device. Recreate local IndexedDB blobs from embedded data.
+          const {blobKey: _sourceBlobKey,...portableFile}=file;
+          if(typeof portableFile.dataUrl!=='string'||!portableFile.dataUrl.startsWith('data:')){missingAttachments++;return [];}
+          return [portableFile];
+        }):undefined;
+        const {generatedAttachments: _oldAttachments,...message}=item;
+        return {...message,generatedAttachments:generatedAttachments?.length?generatedAttachments:undefined,time:typeof item.time==='string'?item.time:new Date().toISOString()} as ChatMessage;
+      });
       setMessages(old=>[...old,...additions].sort((a,b)=>a.time.localeCompare(b.time)));
-      notify('已导入 '+additions.length+' 条新消息，原有记录已保留');
+      notify('已导入 '+additions.length+' 条新消息，原有记录已保留'+(missingAttachments?'；有 '+missingAttachments+' 个附件缺少原始数据，未恢复':'，附件将重新写入本机存储'));
     }catch(error){notify(error instanceof Error?error.message:'导入失败');}
   }
   function toggleCollapsed(message:ChatMessage){setMessages(old=>old.map(item=>item.id===message.id?{...item,expanded:!item.expanded}:item));}
