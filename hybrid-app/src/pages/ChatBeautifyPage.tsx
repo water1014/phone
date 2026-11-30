@@ -69,14 +69,26 @@ export function ChatBeautifyPage({ onBack }: Props) {
     if (file.size > 2 * 1024 * 1024) { setNotice('CSS 文件不能超过 2 MB'); return; }
     setBusy(true);
     try {
-      const text = await file.text();
+      // Decode UTF-8 first, then fall back to GB18030 for legacy CSS files exported by older editors.
+      const bytes = await file.arrayBuffer();
+      let text: string;
+      try {
+        text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+      } catch {
+        text = new TextDecoder('gb18030').decode(bytes);
+      }
+      // Some shared CSS files contain invisible direction/zero-width markers before the first comment.
+      // Remove only leading format characters; preserve emoji, Chinese text and the original CSS body.
+      text = text.replace(/^[\\uFEFF\\u200B-\\u200F\\u202A-\\u202E\\u2060-\\u206F]+/, '');
       if (!text.includes('{') || !text.includes(':')) throw new Error('没有识别到有效 CSS 规则');
-      // Validate syntax before saving. Unsupported browser rules remain in the original file.
+      // Validate both the original stylesheet and the Xiaowo-scoped version before saving.
       const sheet = new CSSStyleSheet();
       sheet.replaceSync(text);
-      scopeChatCss(text);
+      const adapted = scopeChatCss(text);
+      const adaptedSheet = new CSSStyleSheet();
+      adaptedSheet.replaceSync(adapted);
       setCss(text);
-      update({ customChatCss: text, chatThemeName: file.name.replace(/\.css$/i, '') }, 'CSS 已导入并保存，返回聊天即可查看效果');
+      update({ customChatCss: text, chatThemeName: file.name.replace(/\\.css$/i, '') }, 'CSS 已导入，已清理隐藏字符并适配小窝聊天页');
     } catch (error) {
       setNotice('导入失败：' + (error instanceof Error ? error.message : 'CSS 格式有误'));
     } finally { setBusy(false); if (fileRef.current) fileRef.current.value = ''; }
