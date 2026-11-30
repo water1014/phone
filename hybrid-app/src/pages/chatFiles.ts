@@ -24,7 +24,7 @@ function stripFakeSandboxLinks(text:string):string{
  return text.replace(/\[[^\]]*\]\(sandbox:\/mnt\/data\/[^\s)]+\)/gi,"").replace(/sandbox:\/mnt\/data\/[^\s)]+/gi,"").replace(/\n{3,}/g,"\n\n").trim();
 }
 export function isHtmlFileResponse(text:string):boolean{
- return /sandbox:\/\/mnt\/data\/[^\s)]+\.html?(?:[?#][^\s)]*)?/i.test(text)||new RegExp(fence+"\\s*(?:html|htm)\\b","i").test(text)||/<!doctype\s+html|<html\b/i.test(text)||htmlFragmentStart.test(text);
+ return /sandbox:\/mnt\/data\/[^\s)]+\.html?(?:[?#][^\s)]*)?/i.test(text)||new RegExp(fence+"\\s*(?:html|htm)\\b","i").test(text)||/<!doctype\s+html|<html\b/i.test(text)||htmlFragmentStart.test(text);
 }
 const htmlFragmentStart=/<(?:!doctype\s+html|html\b|body\b|head\b|div\b|section\b|main\b|article\b|header\b|footer\b|nav\b|style\b|script\b|svg\b|table\b|form\b|button\b|canvas\b|ul\b|ol\b|li\b|p\b|h[1-6]\b)/i;
 export function stripChatFileBlocks(text:string,fallbackExtension?:string):string{
