@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
-import { ArrowLeft, Check, Download, FileCode2, RotateCcw, Upload, X } from 'lucide-react';
+import { ArrowLeft, Check, Download, FileCode2, ImagePlus, RotateCcw, Upload, X } from 'lucide-react';
 import { scopeChatCss } from './chatCss';
+import { readChatAsset, saveChatAsset, deleteChatAsset } from './chatStore';
 import './chat-beautify.css';
 
 type ThemePrefs = {
@@ -11,6 +12,7 @@ type ThemePrefs = {
   myTextColor?: string; partnerTextColor?: string; fontSize?: number;
   bubbleRadius?: number; chatInputRadius?: number; chatSpacing?: number;
   myBubbleOpacity?: number; partnerBubbleOpacity?: number;
+  myBubbleImageEnabled?:boolean;partnerBubbleImageEnabled?:boolean;
 };
 const KEY = 'xiaowo.chat.preferences.v1';
 const DEFAULT_CSS = `.chat-page { background: #fafafa; }
@@ -40,6 +42,10 @@ export function ChatBeautifyPage({ onBack }: Props) {
   const [editing, setEditing] = useState(false);
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
+  const [bubbleImages,setBubbleImages]=useState<{mine:string;partner:string}>({mine:'',partner:''});
+  const bubbleImageUrlsRef=useRef<string[]>([]);
+  const myBubbleFileRef=useRef<HTMLInputElement>(null);
+  const partnerBubbleFileRef=useRef<HTMLInputElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const activeCss = prefs.customChatCss || '';
   const cssEnabled = prefs.customChatCssEnabled !== false;
@@ -52,6 +58,19 @@ export function ChatBeautifyPage({ onBack }: Props) {
     document.head.appendChild(style);
     return () => style.remove();
   }, [activeCss, cssEnabled]);
+
+  useEffect(() => {
+    let cancelled=false;
+    void Promise.all([readChatAsset('my-bubble'),readChatAsset('partner-bubble')]).then(([mine,partner])=>{
+      if(cancelled)return;
+      const urls:string[]=[];
+      const mineUrl=mine?URL.createObjectURL(mine):'';if(mineUrl)urls.push(mineUrl);
+      const partnerUrl=partner?URL.createObjectURL(partner):'';if(partnerUrl)urls.push(partnerUrl);
+      bubbleImageUrlsRef.current=urls;
+      setBubbleImages({mine:mineUrl,partner:partnerUrl});
+    }).catch(()=>setNotice('气泡图片读取失败，原有纯色主题仍可使用'));
+    return()=>{cancelled=true;bubbleImageUrlsRef.current.forEach(url=>URL.revokeObjectURL(url));bubbleImageUrlsRef.current=[];};
+  },[]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape' && editing) setEditing(false); };
@@ -115,6 +134,26 @@ export function ChatBeautifyPage({ onBack }: Props) {
       setEditing(false);
     } catch (error) { setNotice('CSS 语法有误：' + (error instanceof Error ? error.message : '请检查代码')); }
   }
+  async function importBubbleImage(side:'mine'|'partner',file?:File){
+    if(!file)return;
+    if(!file.type.startsWith('image/')){setNotice('请选择 PNG、JPG、WebP 等图片文件');return;}
+    if(file.size>5*1024*1024){setNotice('气泡图片不能超过 5 MB');return;}
+    try{
+      await saveChatAsset(side==='mine'?'my-bubble':'partner-bubble',file);
+      const url=URL.createObjectURL(file);bubbleImageUrlsRef.current.push(url);
+      setBubbleImages(old=>({...old,[side]:url}));
+      update(side==='mine'?{myBubbleImageEnabled:true}:{partnerBubbleImageEnabled:true},side==='mine'?'我的气泡图片已保存并应用':'宋祁的气泡图片已保存并应用');
+      window.dispatchEvent(new CustomEvent('xiaowo:chat-bubble-images'));
+    }catch(error){setNotice('气泡图片保存失败：'+(error instanceof Error?error.message:'请稍后重试'));}
+  }
+  async function removeBubbleImage(side:'mine'|'partner'){
+    try{
+      await deleteChatAsset(side==='mine'?'my-bubble':'partner-bubble');
+      setBubbleImages(old=>({...old,[side]:''}));
+      update(side==='mine'?{myBubbleImageEnabled:false}:{partnerBubbleImageEnabled:false},'已移除气泡图片，恢复纯色气泡');
+      window.dispatchEvent(new CustomEvent('xiaowo:chat-bubble-images'));
+    }catch(error){setNotice('移除图片失败：'+(error instanceof Error?error.message:'请稍后重试'));}
+  }
   function reset() {
     setCss('');
     update({ customChatCss: '', customChatCssEnabled: true, chatThemeName: '雾白', chatPageColor:'#FAFAFA', chatHeaderColor:'#FAFAFA', chatComposerColor:'#FAFAFA', chatInputColor:'#FFFFFF', chatBorderColor:'#E7E7E7', myBubbleColor:'#333333', partnerBubbleColor:'#F1F1F1', myTextColor:'#FFFFFF', partnerTextColor:'#222222', fontSize:14, bubbleRadius:19, chatInputRadius:23, chatSpacing:13, myBubbleOpacity:1, partnerBubbleOpacity:1 }, '已恢复雾白默认主题');
@@ -128,7 +167,7 @@ export function ChatBeautifyPage({ onBack }: Props) {
     <div className="beautify-scroll">
       <section className="beautify-preview-card">
         <div className="beautify-card-heading"><div><b>实时预览</b><small>主题应用在聊天页面，不只是预览卡片</small></div><span className={activeCss && cssEnabled ? 'beautify-status active' : 'beautify-status'}>{activeCss ? (cssEnabled ? '已启用 CSS' : 'CSS 已暂停') : '默认样式'}</span></div>
-        <div className="beautify-phone-preview chat-page" style={{"--chat-font-size":`${prefs.fontSize ?? 14}px`,"--chat-bubble-radius":`${prefs.bubbleRadius ?? 19}px`,"--chat-message-gap":`${prefs.chatSpacing ?? 13}px`,"--chat-page-color":prefs.chatPageColor || '#FAFAFA',"--chat-header-color":prefs.chatHeaderColor || '#FAFAFA',"--chat-composer-color":prefs.chatComposerColor || '#FAFAFA',"--chat-input-color":prefs.chatInputColor || '#FFFFFF',"--chat-border-color":prefs.chatBorderColor || '#E7E7E7',"--my-bubble-color":prefs.myBubbleColor || '#333333',"--partner-bubble-color":prefs.partnerBubbleColor || '#F1F1F1',"--my-text-color":prefs.myTextColor || '#FFFFFF',"--partner-text-color":prefs.partnerTextColor || '#222222',"--my-bubble-opacity":prefs.myBubbleOpacity ?? 1,"--partner-bubble-opacity":prefs.partnerBubbleOpacity ?? 1,"--chat-input-radius":`${prefs.chatInputRadius ?? 23}px`} as CSSProperties}>
+        <div className="beautify-phone-preview chat-page" style={{"--chat-font-size":`${prefs.fontSize ?? 14}px`,"--chat-bubble-radius":`${prefs.bubbleRadius ?? 19}px`,"--chat-message-gap":`${prefs.chatSpacing ?? 13}px`,"--chat-page-color":prefs.chatPageColor || '#FAFAFA',"--chat-header-color":prefs.chatHeaderColor || '#FAFAFA',"--chat-composer-color":prefs.chatComposerColor || '#FAFAFA',"--chat-input-color":prefs.chatInputColor || '#FFFFFF',"--chat-border-color":prefs.chatBorderColor || '#E7E7E7',"--my-bubble-color":prefs.myBubbleColor || '#333333',"--partner-bubble-color":prefs.partnerBubbleColor || '#F1F1F1',"--my-text-color":prefs.myTextColor || '#FFFFFF',"--partner-text-color":prefs.partnerTextColor || '#222222',"--my-bubble-opacity":prefs.myBubbleOpacity ?? 1,"--partner-bubble-opacity":prefs.partnerBubbleOpacity ?? 1,"--chat-input-radius":`${prefs.chatInputRadius ?? 23}px`,"--my-bubble-image":bubbleImages.mine?`url("${bubbleImages.mine}")`:'none',"--partner-bubble-image":bubbleImages.partner?`url("${bubbleImages.partner}")`:'none'} as CSSProperties}>
           <header className="bp-header chat-header chat-header-custom">
             <button className="chat-header-button header-btn-back" aria-label="打开侧栏">‹</button>
             <div className="chat-person header-profile-section"><span className="chat-header-avatar header-avatar-container">宋</span><strong className="chat-header-title">宋祁</strong><span>在这里陪你</span></div>
@@ -179,6 +218,16 @@ export function ChatBeautifyPage({ onBack }: Props) {
         <div className="beautify-range-row"><label>我的气泡透明度</label><strong>{Math.round((prefs.myBubbleOpacity ?? 1)*100)}%</strong><input type="range" min="35" max="100" value={Math.round((prefs.myBubbleOpacity ?? 1)*100)} onChange={e => update({myBubbleOpacity:Number(e.target.value)/100})}/></div>
         <div className="beautify-range-row"><label>宋祁气泡透明度</label><strong>{Math.round((prefs.partnerBubbleOpacity ?? 1)*100)}%</strong><input type="range" min="35" max="100" value={Math.round((prefs.partnerBubbleOpacity ?? 1)*100)} onChange={e => update({partnerBubbleOpacity:Number(e.target.value)/100})}/></div>
         <div className="beautify-range-row"><label>输入框圆角</label><strong>{prefs.chatInputRadius ?? 23}px</strong><input type="range" min="10" max="32" value={prefs.chatInputRadius ?? 23} onChange={e => update({chatInputRadius:Number(e.target.value)})}/></div>
+      </section>
+      <section className="beautify-section">
+        <div className="beautify-section-title"><div className="beautify-file-icon"><ImagePlus size={18}/></div><div><b>自定义气泡图片</b><small>我方与宋祁分别设置，图片保存在本机，不占用聊天记录</small></div></div>
+        <div className="beautify-bubble-image-grid">
+          <div className="beautify-bubble-image-card"><div className="beautify-bubble-image-preview mine" style={bubbleImages.mine?{backgroundImage:`url("${bubbleImages.mine}")`}:undefined}>我的消息</div><b>我的气泡</b><div><button onClick={()=>myBubbleFileRef.current?.click()}><Upload size={14}/>{bubbleImages.mine?'更换图片':'上传图片'}</button><button disabled={!bubbleImages.mine} onClick={()=>void removeBubbleImage('mine')}>移除</button></div></div>
+          <div className="beautify-bubble-image-card"><div className="beautify-bubble-image-preview partner" style={bubbleImages.partner?{backgroundImage:`url("${bubbleImages.partner}")`}:undefined}>宋祁的消息</div><b>宋祁的气泡</b><div><button onClick={()=>partnerBubbleFileRef.current?.click()}><Upload size={14}/>{bubbleImages.partner?'更换图片':'上传图片'}</button><button disabled={!bubbleImages.partner} onClick={()=>void removeBubbleImage('partner')}>移除</button></div></div>
+        </div>
+        <input ref={myBubbleFileRef} type="file" accept="image/*" hidden onChange={event=>void importBubbleImage('mine',event.target.files?.[0])}/>
+        <input ref={partnerBubbleFileRef} type="file" accept="image/*" hidden onChange={event=>void importBubbleImage('partner',event.target.files?.[0])}/>
+        <p className="beautify-help">支持 PNG、JPG、WebP 等常见图片，单张最大 5 MB。图片会随气泡尺寸铺展；文字颜色仍可在上方分别调整。</p>
       </section>
       <section className="beautify-section">
         <div className="beautify-section-title"><div className="beautify-file-icon"><FileCode2 size={18}/></div><div><b>自定义 CSS 主题</b><small>导入 .css 原文件，保留完整 CSS 文本</small></div></div>
