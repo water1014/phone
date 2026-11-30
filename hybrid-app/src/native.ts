@@ -19,7 +19,7 @@ interface XiaowoNativePlugin {
   chatRequest(options:{url:string;headers:Record<string,string>;body:string;requestId:string}): Promise<{status:number;contentType:string;body?:string}>;
   cancelChatRequest(options:{requestId:string}): Promise<{success:boolean}>;
   saveGeneratedFile(options:{name:string;mime:string;base64:string}): Promise<{uri:string}>;
-  addListener(eventName:'chatDelta',listener:(event:{requestId:string;text:string;reasoning:string})=>void):Promise<{remove:()=>Promise<void>}>;
+  addListener(eventName:'chatDelta',listener:(event:{requestId:string;text:string;reasoning:string;usage?:Record<string,unknown>})=>void):Promise<{remove:()=>Promise<void>}>;
 }
 
 export const XiaowoNative = registerPlugin<XiaowoNativePlugin>('XiaowoNative');
