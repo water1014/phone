@@ -101,7 +101,7 @@ export function scopeChatCss(source: string): string {
       // accidentally rename matching words in custom properties or content.
       if (/^(?:-webkit-)?animation(?:-name)?$/i.test(property)) {
         keyframes.forEach((renamed, original) => {
-          const escaped = original.replace(/[.*+?^${}()|[\\]\\]/g, '\\$&');
+          const escaped = original.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
           const matcher = new RegExp('(^|[\\s,])' + escaped + '(?=($|[\\s,;]))', 'g');
           value = value.replace(matcher, '$1' + renamed);
         });
