@@ -181,20 +181,20 @@ export function ChatBeautifyPage({ onBack }: Props) {
         <div className="beautify-range-row"><label>输入框圆角</label><strong>{prefs.chatInputRadius ?? 23}px</strong><input type="range" min="10" max="32" value={prefs.chatInputRadius ?? 23} onChange={e => update({chatInputRadius:Number(e.target.value)})}/></div>
       </section>
       <section className="beautify-section">
-        <div className="beautify-section-title"><div className="beautify-file-icon"><FileCode2 size={18}/></div><div><b>糯米机 CSS 主题</b><small>导入 .css 原文件，保留完整 CSS 文本</small></div></div>
+        <div className="beautify-section-title"><div className="beautify-file-icon"><FileCode2 size={18}/></div><div><b>自定义 CSS 主题</b><small>导入 .css 原文件，保留完整 CSS 文本</small></div></div>
         <input ref={fileRef} type="file" accept=".css,text/css,.txt,text/plain" hidden onChange={event => importCss(event.target.files?.[0])}/>
         <div className="beautify-actions">
           <button className="beautify-import-button" onClick={() => fileRef.current?.click()} disabled={busy}><Upload size={19}/><span><b>{busy ? '正在读取主题…' : '选择 CSS 文件'}</b><small>从手机文件中导入 .css</small></span></button>
           <button onClick={() => downloadCss(activeCss || DEFAULT_CSS, (prefs.chatThemeName || 'xiaowo-chat-theme') + '.css')}><Download size={17}/>导出 CSS</button>
         </div>
         <div className="beautify-file-state"><span className={activeCss && cssEnabled ? 'file-dot active' : 'file-dot'}/><span>{activeCss ? (prefs.chatThemeName || '自定义主题') + ' · ' + activeCss.length.toLocaleString() + ' 字符' + (cssEnabled ? ' · 已启用' : ' · 已暂停') : '尚未导入主题文件'}</span>{activeCss && <button onClick={() => update({customChatCssEnabled:!cssEnabled}, cssEnabled ? '已暂停 CSS，基础样式仍可使用' : '已重新启用 CSS 主题')}>{cssEnabled ? '暂停主题' : '启用主题'}</button>}<button onClick={() => { setCss(activeCss); setEditing(true); }}>编辑 CSS</button></div>
-        <p className="beautify-help">CSS 原文件会完整保存在本机，聊天时会适配小窝已有的消息、头像、思考过程、顶栏和输入区结构。为避免外部样式影响整个 APK，@import 外链样式会跳过；糯叽机专属插件组件、脚本和小窝不存在的 DOM 结构无法仅靠 CSS 自动补齐。</p>
+        <p className="beautify-help">CSS 原文件会完整保存在本机，并作用于小窝自己的聊天页面。主题只负责外观，不会添加按钮或脚本；为避免样式影响其他页面，所有普通选择器都会限制在聊天区域内，@import 外链样式会跳过。</p>
       </section>
       <section className="beautify-section">
         <div className="beautify-section-title"><div className="beautify-file-icon"><FileCode2 size={18}/></div><div><b>自己制作聊天主题 · 入门说明</b><small>不需要导入别人的主题，从这里开始写</small></div></div>
         <div className="beautify-guide">
           <p><b>1. 从最简单的选择器开始</b></p>
-          <p>下面这些是小窝聊天页常用的类名，可以直接复制到「编辑 CSS」里：</p>
+          <p>下面这些是小窝聊天页原生类名，可以直接复制到「编辑 CSS」里：</p>
           <pre>{'.chat-page { background: #fafafa; }\n.chat-header { background: #fff; }\n.chat-message-area { background: #fafafa; }\n.chat-bubble.mine-bubble { background: #333; color: #fff; }\n.chat-bubble.partner-bubble { background: #f1f1f1; color: #222; }\n.chat-message-name { color: #888; }\n.chat-input-shell { border-radius: 20px; }'}</pre>
           <p><b>2. 常用部位</b></p>
           <ul>
@@ -226,7 +226,7 @@ export function ChatBeautifyPage({ onBack }: Props) {
     </div>
     {editing && <div className="beautify-editor-scrim" onClick={() => setEditing(false)}><section className="beautify-editor" onClick={event => event.stopPropagation()}>
       <header><div><b>编辑 CSS</b><small>保存后立即应用到聊天页</small></div><button onClick={() => setEditing(false)}><X size={19}/></button></header>
-      <textarea spellCheck={false} value={css} onChange={event => setCss(event.target.value)} placeholder=".mes_block { border-radius: 16px; }"/>
+      <textarea spellCheck={false} value={css} onChange={event => setCss(event.target.value)} placeholder=".chat-bubble { border-radius: 16px; }"/>
       <footer><button onClick={() => setEditing(false)}>取消</button><button className="primary" onClick={applyEditor}>保存并应用</button></footer>
     </section></div>}
   </section>;
