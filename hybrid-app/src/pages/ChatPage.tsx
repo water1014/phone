@@ -566,7 +566,7 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
           return value;
         };
         const generated=Array.isArray(item.generatedAttachments)?item.generatedAttachments.map((file:any)=>[file?.name||'',file?.size||0,file?.mime||'',portableIdentity(file?.dataUrl)]):[];
-        return JSON.stringify([item.role,item.time||'',item.text||'',portableIdentity(item.imagePath),portableIdentity(item.stickerUrl),portableIdentity(item.audioPath),item.attachmentName||'',item.attachmentSize||0,portableIdentity(item.attachmentPath),generated]);
+        return JSON.stringify([item.role,item.time||'',item.text||'',portableIdentity(item.imagePath),portableIdentity(item.stickerUrl),portableIdentity(item.audioPath),item.attachmentName||'',item.attachmentSize||0,item.attachmentText||'',portableIdentity(item.attachmentPath),generated,item.inputTokens??null,item.outputTokens??null,item.cacheHitTokens??null,item.cacheMissTokens??null,item.cacheCreationTokens??null]);
       };
       const knownFingerprints=new Set(messages.map(fingerprint));
       let missingAttachments=0;
@@ -590,7 +590,7 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
         const message={...rawMessage,id} as ChatMessage;
         for(const field of ['imagePath','stickerUrl','audioPath','attachmentPath'] as const){
           const value=message[field];
-          if(typeof value==='string'&&(value.startsWith('blob:')||value.startsWith('file:'))){message[field]=undefined;missingAttachments++;}
+          if(typeof value==='string'&&(/^(blob:|file:|content:)/i.test(value))){message[field]=undefined;missingAttachments++;}
         }
         const generatedAttachments=Array.isArray(item.generatedAttachments)?item.generatedAttachments.flatMap((attachment:any)=>{
           if(!attachment||typeof attachment.name!=='string'||typeof attachment.mime!=='string')return [];
