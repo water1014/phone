@@ -89,9 +89,19 @@ export function ChatBeautifyPage({ onBack }: Props) {
       const adaptedSheet = new CSSStyleSheet();
       adaptedSheet.replaceSync(adapted);
       setCss(text);
-      const hasExternalImports = text.toLowerCase().includes('@import');
+      const hasExternalImports = /@import\\b/i.test(text);
+      // A standalone CSS file has no reliable base URL inside the APK. Relative
+      // font/image URLs therefore cannot be resolved to the original folder.
+      const hasRelativeAssetUrls = Array.from(text.matchAll(/url\\(\\s*(['\"]?)(.*?)\\1\\s*\\)/gi)).some(match => {
+        const value = String(match[2] || '').trim();
+        return Boolean(value) && !/^(?:data:|blob:|https?:|\\/\\/|#)/i.test(value);
+      });
       const themeName = file.name.toLowerCase().endsWith('.css') ? file.name.slice(0, -4) : file.name;
-      update({ customChatCss: text, customChatCssEnabled: true, chatThemeName: themeName }, hasExternalImports ? 'CSS 已导入并启用；注意：@import 外部样式不会加载' : 'CSS 已导入并启用');
+      const warnings = [
+        hasExternalImports ? '@import 外链不会加载' : '',
+        hasRelativeAssetUrls ? '检测到相对路径图片/字体资源，APK 无法定位原文件夹，请改用绝对 HTTPS 或 data URL' : '',
+      ].filter(Boolean);
+      update({ customChatCss: text, customChatCssEnabled: true, chatThemeName: themeName }, warnings.length ? 'CSS 已导入并启用；注意：' + warnings.join('；') : 'CSS 已导入并启用');
     } catch (error) {
       setNotice('导入失败：' + (error instanceof Error ? error.message : 'CSS 格式有误'));
     } finally { setBusy(false); if (fileRef.current) fileRef.current.value = ''; }
