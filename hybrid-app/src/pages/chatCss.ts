@@ -54,8 +54,11 @@ function adaptLegacySelector(input: string): string {
 }
 
 export function scopeChatCss(source: string): string {
+  // Existing saved themes may predate the import cleanup. Strip hidden leading
+  // Unicode format markers before parsing, without touching visible text/emoji.
+  const cleanSource = source.replace(/^[\\uFEFF\\u200B-\\u200F\\u202A-\\u202E\\u2060-\\u206F]+/, '');
   const sheet = new CSSStyleSheet();
-  sheet.replaceSync(source);
+  sheet.replaceSync(cleanSource);
   const render = (rules: CSSRuleList): string => Array.from(rules).map(rule => {
     if (rule.type === CSSRule.STYLE_RULE) {
       const styleRule = rule as CSSStyleRule;
