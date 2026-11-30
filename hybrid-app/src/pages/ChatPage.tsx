@@ -188,7 +188,7 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
     });
     observer.observe(content);
     return()=>observer.disconnect();
-  },[archiveLoaded,visible.length]);
+  },[archiveLoaded,messages.length]);
   function jumpToLatest(){
     stickToLatestRef.current=true;
     setShowJumpLatest(false);
