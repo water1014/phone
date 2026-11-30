@@ -216,3 +216,17 @@
 .chat-reasoning.nuo-thinking-wrap .nuo-thinking-panel-text{margin:0;color:#0f1419;font-size:14px;line-height:1.55}
 .chat-message-row.mine .chat-reasoning.nuo-thinking-wrap{align-self:flex-end;margin-left:auto;margin-right:2px}
 .chat-tool-record{margin:0 0 7px}
+
+/* Sentence mode: each sentence is a real bubble, visually joined as one message group */
+.chat-message-content .chat-bubble-segment{display:block;width:fit-content;max-width:min(100%,560px);margin-top:5px}
+.chat-message-row.mine .chat-message-content .chat-bubble-segment{margin-left:auto}
+.chat-message-content .chat-bubble-segment:first-child{margin-top:0}
+.chat-message-content .chat-bubble-segment+.chat-bubble-segment{margin-top:4px}
+.chat-message-content .chat-bubble-segment-middle,
+.chat-message-content .chat-bubble-segment-last{border-top-left-radius:9px!important;border-top-right-radius:9px!important}
+.chat-message-row.mine .chat-message-content .chat-bubble-segment-middle,
+.chat-message-row.mine .chat-message-content .chat-bubble-segment-last{border-top-right-radius:9px!important;border-top-left-radius:9px!important}
+.chat-message-content .chat-bubble-segment-first:not(:last-child){border-bottom-left-radius:9px!important;border-bottom-right-radius:9px!important}
+.chat-message-row.mine .chat-message-content .chat-bubble-segment-first:not(:last-child){border-bottom-right-radius:9px!important;border-bottom-left-radius:9px!important}
+.chat-message-content .chat-bubble-segment-middle:not(:last-child){border-bottom-left-radius:9px!important;border-bottom-right-radius:9px!important}
+.chat-message-content .chat-bubble-segment-last{margin-bottom:0}
