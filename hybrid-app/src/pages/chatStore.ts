@@ -33,6 +33,7 @@ const FLUTTER_BACKUP_KEY = 'flutter-all-conversations';
 const WINDOW_INDEX_KEY='xiaowo.chat.windows.v1';
 export type ChatWindowInfo={id:string;title:string;createdAt:string;updatedAt:string;contactId?:string;messageCount?:number;lastMessage?:string;pinned?:boolean};
 const DELETED_WINDOW_KEY='xiaowo.chat.deletedWindows.v1';
+export function isChatWindowDeleted(id:string):boolean{return loadDeletedWindowIds().includes(id)}
 function loadDeletedWindowIds():string[]{try{const value=JSON.parse(localStorage.getItem(DELETED_WINDOW_KEY)||'[]');return Array.isArray(value)?value.filter((x):x is string=>typeof x==='string'):[]}catch{return []}}
 export function renameChatWindow(id:string,title:string):void{const clean=title.trim().slice(0,60);if(!clean)return;const item=loadChatWindowIndex().find(x=>x.id===id);if(item)upsertChatWindow({...item,title:clean});}
 export function setChatWindowPinned(id:string,pinned:boolean):void{const item=loadChatWindowIndex().find(x=>x.id===id);if(item)upsertChatWindow({...item,pinned});}
