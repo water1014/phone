@@ -458,7 +458,7 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
           const compactPrevious = !!previous && previous.role === message.role && prefs.compact;
           return <div className={'chat-message-group msg-bubble-wrapper '+legacyGroupState+(compactPrevious?' compact-previous':'')} key={message.id}>
             {dayChanged && <div className="chat-time-divider">{new Date(message.time).toLocaleDateString('zh-CN', { month: 'long', day: 'numeric' })}</div>}
-            <div className={'chat-message-row mes ' + (message.role === 'user' ? 'mine msg-me' : 'partner msg-them')} data-is-user={message.role === 'user' ? 'true' : 'false'} onContextMenu={event => {event.preventDefault();setActionMessageId(message.id);}}>
+            <div className={'chat-message-row mes ' + (!samePrevious?'first_mes ':'') + (!sameNext?'last_mes ':'') + (message.role === 'user' ? 'mine msg-me' : 'partner msg-them')} data-is-user={message.role === 'user' ? 'true' : 'false'} onContextMenu={event => {event.preventDefault();setActionMessageId(message.id);}}>
               {message.role === 'assistant' && <div className={'chat-message-avatar msg-avatar-them-container'+(!prefs.showAvatar?' chat-avatar-disabled':'')} aria-hidden="true">祁</div>}
               <div className="chat-message-content msg-content-stack">
                 {message.role==='assistant'&&prefs.showName&&<label className="chat-message-name msg-name-custom">{prefs.partnerName||'宋祁'}</label>}
