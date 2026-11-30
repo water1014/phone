@@ -89,8 +89,8 @@ export function scopeChatCss(source: string): string {
   const rewriteAnimations = (declarations: string) => {
     let output = declarations;
     keyframes.forEach((renamed, original) => {
-      const escaped = original.replace(/[.*+?^|[\]\\]/g, '\\$&');
-      output = output.replace(new RegExp('(^|[\\s,])' + escaped + '(?=($|[\\s,]))', 'g'), '$1' + renamed);
+      const escaped = original.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      output = output.replace(new RegExp('(^|[\\s,])' + escaped + '(?=($|[\\s,;]))', 'g'), '$1' + renamed);
     });
     return output;
   };
