@@ -399,8 +399,8 @@ await writeFile(gradleFile, gradle, 'utf8');
 
 const manifestPath = new URL('app/src/main/AndroidManifest.xml', root);
 let manifest = await readFile(manifestPath, 'utf8');
-const launcherActivity = manifest.match(/<activity\\b([^>]*)>[\\s\\S]*?<\\/activity>/g)?.find((block) => /android.intent.action.MAIN/.test(block) && /android.intent.category.LAUNCHER/.test(block));
-if (!launcherActivity || !/android:name=["'](?:\\.MainActivity|com\\.water1014\\.xiaowo\\.MainActivity)["']/.test(launcherActivity)) {
+const launcherActivity = manifest.match(/<activity\b([^>]*)>[\s\S]*?<\/activity>/g)?.find((block) => /android.intent.action.MAIN/.test(block) && /android.intent.category.LAUNCHER/.test(block));
+if (!launcherActivity || !/android:name=["'](?:\.MainActivity|com\.water1014\.xiaowo\.MainActivity)["']/.test(launcherActivity)) {
   throw new Error('Android launcher activity is not com.water1014.xiaowo.MainActivity; refusing to build an APK with an unregistered native bridge.');
 }
 if (!existsSync(mainActivity)) {
