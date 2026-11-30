@@ -350,10 +350,27 @@ public class MainActivity extends BridgeActivity {
 }
 `, 'utf8');
 
+// The Capacitor 7 template is Java-only by default. Our native bridge is Kotlin,
+// so enable the Kotlin Android Gradle plugin in the generated project before compiling.
+const rootGradleCandidates = [new URL('build.gradle', root), new URL('build.gradle.kts', root)];
+const rootGradleFile = rootGradleCandidates.find(existsSync);
+if (!rootGradleFile) throw new Error('Generated Android root Gradle file was not found.');
+let rootGradle = await readFile(rootGradleFile, 'utf8');
+if (!rootGradle.includes('org.jetbrains.kotlin:kotlin-gradle-plugin')) {
+  const buildscriptStart = rootGradle.indexOf('buildscript');
+  const dependenciesMatch = buildscriptStart >= 0
+    ? /dependencies\\s*\\{/.exec(rootGradle.slice(buildscriptStart))
+    : null;
+  if (!dependenciesMatch) throw new Error('Could not locate Android buildscript dependencies to enable Kotlin.');
+  const insertAt = buildscriptStart + dependenciesMatch.index + dependenciesMatch[0].length;
+  rootGradle = rootGradle.slice(0, insertAt) + '\\n        classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:2.0.21"' + rootGradle.slice(insertAt);
+  await writeFile(rootGradleFile, rootGradle, 'utf8');
+}
+
 const candidates = [new URL('app/build.gradle', root), new URL('app/build.gradle.kts', root)];
 const gradleFile = candidates.find(existsSync);
 if (!gradleFile) throw new Error('Generated Android app Gradle file was not found.');
-let gradle = await readFile(gradleFile, 'utf8');
+let gradle = await readFile(gradleFile, 'utf8');\nif (gradleFile.pathname.endsWith('.kts')) {\n  if (!gradle.includes('org.jetbrains.kotlin.android')) {\n    gradle = gradle.replace(/plugins\\s*\\{/, (block) => block + '\\n    id("org.jetbrains.kotlin.android")');\n  }\n} else if (!gradle.includes("apply plugin: 'kotlin-android'")) {\n  if (!/apply plugin:\\s*['"]com\\.android\\.application['"]/.test(gradle)) throw new Error('Could not locate Android application plugin to enable Kotlin compilation.');\n  gradle = gradle.replace(/apply plugin:\\s*['"]com\\.android\\.application['"]/, (line) => line + "\\napply plugin: 'kotlin-android'");\n}
 if (gradleFile.pathname.endsWith('.kts')) {
   gradle = gradle.replace(/versionCode\s*=\s*[^\n]+/, 'versionCode = 100');
   gradle = gradle.replace(/versionName\s*=\s*[^\n]+/, 'versionName = "1.1.0"');
