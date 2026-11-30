@@ -74,3 +74,7 @@ export function createChatMemory(content:string,category='重要记忆'):void{
   records.unshift({id:'manual-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),content:value,category,sourceConversationId:'manual',sourceCreatedAt:now,sourceText:value,createdAt:now,locked:false,origin:'manual',pending:false});
   save(records);
 }
+
+export type MemorySimilarity={record:ChatMemoryRecord;score:number;kind:'duplicate'|'possible-conflict'};
+function memoryTerms(value:string):Set<string>{return new Set((value.toLowerCase().match(/[\p{L}\p{N}]{2,}/gu)||[]).filter(x=>!['我的','我们','以后','现在','之前','一个','这个','那个','因为','所以'].includes(x)))}
+export function findSimilarChatMemories(value:string,excludeId?:string):MemorySimilarity[]{const input=value.trim();if(input.length<4)return [];const terms=memoryTerms(input);if(!terms.size)return [];const negation=/(不喜欢|不爱|讨厌|不要|不能|不再|不想|不是|不希望|别)/;return loadChatMemories().filter(item=>!item.pending&&item.id!==excludeId).map(record=>{const other=memoryTerms(record.content);let common=0;for(const term of terms)if(other.has(term))common++;const score=common/Math.max(1,new Set([...terms,...other]).size);const sameTopic=score>=0.28;const conflict=sameTopic&&negation.test(input)!==negation.test(record.content)&&score>=0.42;return {record,score,kind:conflict?'possible-conflict' as const:'duplicate' as const}}).filter(item=>item.score>=0.28).sort((a,b)=>b.score-a.score).slice(0,4)}
