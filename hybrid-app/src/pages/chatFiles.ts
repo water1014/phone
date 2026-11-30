@@ -8,10 +8,10 @@ export function extractChatFileBlocks(text:string,fallbackExtension?:string):Cha
  if(out.length||fallbackExtension?.toLowerCase()!=="html")return out;
  // Recover the common HTML fence format even when the model ignores our custom file protocol.
  const htmlFence=new RegExp(fence+"\\s*(?:html|htm)?\\s*\\n([\\s\\S]*?)\\n"+fence,"gi");
- while((m=htmlFence.exec(text))!==null){const source=m[1]||"";if(/<\\/?(?:html|head|body|!doctype|main|div|section|article)\\b/i.test(source)){out.push({filename:"index.html",content:source.trim()});break}}
+ while((m=htmlFence.exec(text))!==null){const source=m[1]||"";if(/<\/?(?:html|head|body|!doctype|main|div|section|article)\b/i.test(source)){out.push({filename:"index.html",content:source.trim()});break}}
  if(out.length)return out;
  // Also recover raw HTML pasted after a short explanation, without requiring fences.
- const rawStart=text.search(/<!doctype\\s+html|<html\\b/i);
+ const rawStart=text.search(/<!doctype\s+html|<html\b/i);
  if(rawStart>=0){const source=text.slice(rawStart).trim();if(source.length>20)out.push({filename:"index.html",content:source})}
  return out;
 }
