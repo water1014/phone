@@ -6,14 +6,22 @@ export function extractChatFileBlocks(text:string,fallbackExtension?:string):Cha
  const out:ChatFileBlock[]=[];let m:RegExpExecArray|null;const re=customFilePattern();
  while((m=re.exec(text))!==null){const filename=(m[1]||m[2]||m[3]||"").trim();if(filename)out.push({filename:safeFilename(filename),content:m[4]||""})}
  if(out.length||fallbackExtension?.toLowerCase()!=="html")return out;
- // Recover the common HTML fence format even when the model ignores our custom file protocol.
+ // Recover HTML even when the model ignores the dedicated file-block protocol.
  const htmlFence=new RegExp(fence+"\\s*(?:html|htm)?\\s*\\n([\\s\\S]*?)\\n"+fence,"gi");
- while((m=htmlFence.exec(text))!==null){const source=m[1]||"";if(/<\/?[a-z][a-z0-9-]*(?:\s|>|\/)/i.test(source)){out.push({filename:"index.html",content:source.trim()});break}}
+ while((m=htmlFence.exec(text))!==null){const source=m[1]||"";if(/<\/?[a-z][a-z0-9-]*(?:\s|>|\/)/i.test(source)){out.push({filename:suggestHtmlFilename(text),content:source.trim()});break}}
  if(out.length)return out;
- // Also recover raw HTML pasted after a short explanation, without requiring fences.
+ // Recover a complete raw HTML document after a short chat introduction.
  const rawStart=text.search(htmlFragmentStart);
- if(rawStart>=0){const source=text.slice(rawStart).trim();if(source.length>20)out.push({filename:"index.html",content:source})}
+ if(rawStart>=0){const source=text.slice(rawStart).trim();if(source.length>20)out.push({filename:suggestHtmlFilename(text),content:source})}
  return out;
+}
+function suggestHtmlFilename(text:string):string{
+ const match=text.match(/\[[^\]]*\]\(sandbox:\/mnt\/data\/([^\s)]+)\)/i);
+ const candidate=match?.[1]?.split(/[?#]/)[0]?.split("/").pop()||"index.html";
+ return /\.html?$/i.test(candidate)?safeFilename(candidate):"index.html";
+}
+function stripFakeSandboxLinks(text:string):string{
+ return text.replace(/\[[^\]]*\]\(sandbox:\/mnt\/data\/[^\s)]+\)/gi,"").replace(/sandbox:\/mnt\/data\/[^\s)]+/gi,"").replace(/\n{3,}/g,"\n\n").trim();
 }
 const htmlFragmentStart=/<(?:!doctype\s+html|html\b|body\b|head\b|div\b|section\b|main\b|article\b|header\b|footer\b|nav\b|style\b|script\b|svg\b|table\b|form\b|button\b|canvas\b|ul\b|ol\b|li\b|p\b|h[1-6]\b)/i;
 export function stripChatFileBlocks(text:string,fallbackExtension?:string):string{
@@ -23,6 +31,7 @@ export function stripChatFileBlocks(text:string,fallbackExtension?:string):strin
   const rawStart=clean.search(htmlFragmentStart);
   if(rawStart>=0)clean=clean.slice(0,rawStart);
  }
+ if(fallbackExtension?.toLowerCase()==="html")clean=stripFakeSandboxLinks(clean);
  return clean.replace(/\n{3,}/g,"\n\n").trim();
 }
 function toDataUrl(blob:Blob):Promise<string>{return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result||""));r.onerror=()=>reject(r.error||new Error("文件读取失败"));r.readAsDataURL(blob)})}
