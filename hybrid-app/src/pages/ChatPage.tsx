@@ -359,6 +359,7 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
           </div>;
         })}
       </div>}
+      {showJumpLatest&&<button className="chat-jump-latest" onClick={jumpToLatest} aria-label="回到最新消息"><ChevronDown size={20}/></button>}
     </div>
     <footer className="chat-composer">
       {replyingTo && <div className="chat-replying-preview"><span><b>回复 {replyingTo.role==='assistant'?(prefs.partnerName||'宋祁'):'我'}</b><small>{replyingTo.text.slice(0,90)}</small></span><button onClick={()=>setReplyingTo(null)} aria-label="取消引用"><X size={16}/></button></div>}
