@@ -224,7 +224,7 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
       const config=await loadChatApiConfig();
       const recentLimit=Math.max(0,Math.min(100,config.maxHistory??40));
       const recentMessages=recentLimit===0?history.slice(-1):history.slice(-(recentLimit+1));
-      const requestMessages:{role:'system'|'user'|'assistant';content:string}[]=[];
+      const requestMessages:{role:'system'|'user'|'assistant';content:any}[]=[];
       const triggers=new Set(['always',prefs.narratorEnabled===false?'narrator_off':'narrator_on',prefs.replyLayout===1?'reply_chat':'reply_long']);
       let managed:any[]=[];
       try{const parsed=JSON.parse(localStorage.getItem('xiaowo.promptManager.items.v1')||'[]');if(Array.isArray(parsed))managed=parsed}catch{}
