@@ -74,6 +74,7 @@ export function ChatBeautifyPage({ onBack }: Props) {
       // Validate syntax before saving. Unsupported browser rules remain in the original file.
       const sheet = new CSSStyleSheet();
       sheet.replaceSync(text);
+      scopeChatCss(text);
       setCss(text);
       update({ customChatCss: text, chatThemeName: file.name.replace(/\.css$/i, '') }, 'CSS 已导入并保存，返回聊天即可查看效果');
     } catch (error) {
@@ -84,6 +85,7 @@ export function ChatBeautifyPage({ onBack }: Props) {
     try {
       const sheet = new CSSStyleSheet();
       sheet.replaceSync(css);
+      scopeChatCss(css);
       update({ customChatCss: css, chatThemeName: '自定义 CSS' }, 'CSS 已保存并应用');
       setEditing(false);
     } catch (error) { setNotice('CSS 语法有误：' + (error instanceof Error ? error.message : '请检查代码')); }
@@ -141,7 +143,7 @@ export function ChatBeautifyPage({ onBack }: Props) {
           <button onClick={() => downloadCss(activeCss || DEFAULT_CSS, (prefs.chatThemeName || 'xiaowo-chat-theme') + '.css')}><Download size={17}/>导出 CSS</button>
         </div>
         <div className="beautify-file-state"><span className={activeCss ? 'file-dot active' : 'file-dot'}/><span>{activeCss ? (prefs.chatThemeName || '自定义主题') + ' · ' + activeCss.length.toLocaleString() + ' 字符' : '尚未导入主题文件'}</span><button onClick={() => { setCss(activeCss); setEditing(true); }}>编辑 CSS</button></div>
-        <p className="beautify-help">CSS 会保存在本机，并在聊天页加载。支持糯米机常见的 .mes、.mes_block、.mes_text 选择器，以及小窝自身的聊天结构选择器。外部网页专用的布局规则可能需要适配。</p>
+        <p className="beautify-help">CSS 原文件会完整保存在本机，聊天时自动适配糯叽机的消息、头像、思考过程、顶栏和输入区选择器。主题中依赖糯叽机专属功能或外部图片的部分，若小窝没有对应组件则不会生效。</p>
       </section>
       <section className="beautify-section">
         <div className="beautify-section-title"><div className="beautify-file-icon"><Check size={18}/></div><div><b>快速调整</b><small>不导入文件也可以先调整基础外观</small></div></div>
