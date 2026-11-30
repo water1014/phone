@@ -70,7 +70,7 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
   const [showJumpLatest,setShowJumpLatest]=useState(false);
   const [prefs,setPrefs]=useState<ChatPrefs>(loadPrefs);
   const [draft, setDraft] = useState('');
-  const [pendingMedia,setPendingMedia]=useState<{kind:'image'|'file';data:string;name:string;size:number;mime:string;sticker?:boolean}|null>(null);
+  const [pendingMedia,setPendingMedia]=useState<{kind:'image'|'file';data:string;name:string;size:number;mime:string;sticker?:boolean;extractedText?:string}|null>(null);
   const [stickers,setStickers]=useState<ChatSticker[]>([]);
   const [stickerCategories,setStickerCategories]=useState<string[]>(()=>{try{return JSON.parse(localStorage.getItem('xiaowo.chat.sticker-categories.v1')||'[\"默认\"]')}catch{return ['默认']}});
   const [showStickerLibrary,setShowStickerLibrary]=useState(false);
@@ -205,8 +205,16 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
   async function handlePickedFile(file:File,kind:'image'|'file'){
     const limit=kind==='image'?8:15;
     if(file.size>limit*1024*1024){notify(kind==='image'?'图片不能超过 8 MB':'文件不能超过 15 MB');return;}
-    try{const data=await readFileAsDataUrl(file);setPendingMedia({kind,data,name:file.name,size:file.size,mime:file.type||'application/octet-stream'});setShowAttach(false);}
-    catch(error){notify(error instanceof Error?error.message:'读取文件失败');}
+    try{
+      const data=await readFileAsDataUrl(file);
+      let extractedText:string|undefined;
+      if(kind==='file'&&(/^(text\/|application\/(json|xml))/.test(file.type)||/\.(txt|md|csv|json|xml|ya?ml|log)$/i.test(file.name))){
+        const raw=await file.text();
+        extractedText=raw.length>120000?raw.slice(0,120000)+'\\n[文件内容过长，后续内容未加入本轮上下文]':raw;
+      }
+      setPendingMedia({kind,data,name:file.name,size:file.size,mime:file.type||'application/octet-stream',extractedText});
+      setShowAttach(false);
+    }catch(error){notify(error instanceof Error?error.message:'读取文件失败');}
   }
   async function addSticker(file:File){
     if(!file.type.startsWith('image/')){notify('贴纸请使用图片文件');return;}
@@ -221,7 +229,7 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
   async function send() {
     const text = draft.trim();
     if ((!text&&!pendingMedia) || sending || !archiveLoaded) return;
-    const userMessage:ChatMessage={id:'user-'+Date.now(),role:'user',text,time:new Date().toISOString(),replyToText:replyingTo?.text,replyToMine:replyingTo?.role==='user',...(pendingMedia?.kind==='image'&&!pendingMedia.sticker?{imagePath:pendingMedia.data}:{}),...(pendingMedia?.sticker?{stickerUrl:pendingMedia.data}:{}),...(pendingMedia?.kind==='file'?{attachmentPath:pendingMedia.data,attachmentName:pendingMedia.name,attachmentSize:pendingMedia.size}:{})};
+    const userMessage:ChatMessage={id:'user-'+Date.now(),role:'user',text,time:new Date().toISOString(),replyToText:replyingTo?.text,replyToMine:replyingTo?.role==='user',...(pendingMedia?.kind==='image'&&!pendingMedia.sticker?{imagePath:pendingMedia.data}:{}),...(pendingMedia?.sticker?{stickerUrl:pendingMedia.data}:{}),...(pendingMedia?.kind==='file'?{attachmentPath:pendingMedia.data,attachmentName:pendingMedia.name,attachmentSize:pendingMedia.size,attachmentText:pendingMedia.extractedText}:{})};
     const assistantId='assistant-'+Date.now();
     const assistantMessage:ChatMessage={id:assistantId,role:'assistant',text:'',time:new Date().toISOString()};
     const history=[...messages,userMessage];
@@ -261,7 +269,7 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
       if(persona)requestMessages.push({role:'system',content:'当前聊天联系人的资料与角色设定：\n'+persona});
       for(const item of recentMessages){
         const quoted=item.replyToText?'[引用消息：'+(item.replyToMine?'我':(prefs.partnerName||'宋祁'))+'：'+item.replyToText+']\n':'';
-        const fileNote=item.attachmentName?'[用户附加文件：'+item.attachmentName+'，'+formatFileSize(item.attachmentSize||0)+'。文件已保存在聊天记录中。]\n':'';
+        const fileNote=item.attachmentName?'[用户附加文件：'+item.attachmentName+'，'+formatFileSize(item.attachmentSize||0)+'。'+(item.attachmentText?'文件内容如下：\\n'+item.attachmentText:'文件已保存在聊天记录中，当前格式未提取文本。')+']\\n':'';
         const imageData=item.imagePath||item.stickerUrl;
         if(imageData?.startsWith('data:image/')){requestMessages.push({role:item.role,content:[{type:'text',text:(quoted+fileNote+item.text)||(item.stickerUrl?'发送了一张贴纸。':'请看看这张图片。')},{type:'image_url',image_url:{url:imageData}}]});}
         else{requestMessages.push({role:item.role,content:quoted+fileNote+item.text});}

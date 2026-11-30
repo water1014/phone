@@ -18,6 +18,7 @@ export type StoredChatMessage = {
   attachmentPath?: string;
   attachmentName?: string;
   attachmentSize?: number;
+  attachmentText?: string;
   alternateReplies?: string[];
   selectedAlternative?: number;
   replyToText?: string;
