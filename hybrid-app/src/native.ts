@@ -70,7 +70,8 @@ export async function nativeChatRequest(
     }
   } catch (error) {
     if(signal.aborted)throw error;
-    return null;
+    const detail=error instanceof Error?error.message:String(error);
+    throw new Error('Android 原生网络请求失败：'+detail);
   } finally {
     if(listener)await listener.remove().catch(()=>{});
   }
