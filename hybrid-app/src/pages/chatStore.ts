@@ -152,6 +152,37 @@ export async function saveChatStickers(stickers:ChatSticker[]):Promise<void>{
 }
 
 
+export async function saveChatAsset(key:string,blob:Blob):Promise<void>{
+  const db=await openDb();
+  try{
+    await new Promise<void>((resolve,reject)=>{
+      const tx=db.transaction(FILE_STORE_NAME,'readwrite');
+      tx.objectStore(FILE_STORE_NAME).put(blob,`chat-theme:${key}`);
+      tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error('主题图片保存失败'));
+    });
+  }finally{db.close();}
+}
+export async function readChatAsset(key:string):Promise<Blob|null>{
+  const db=await openDb();
+  try{
+    return await new Promise<Blob|null>((resolve,reject)=>{
+      const request=db.transaction(FILE_STORE_NAME,'readonly').objectStore(FILE_STORE_NAME).get(`chat-theme:${key}`);
+      request.onsuccess=()=>resolve(request.result instanceof Blob?request.result:null);
+      request.onerror=()=>reject(request.error||new Error('主题图片读取失败'));
+    });
+  }finally{db.close();}
+}
+export async function deleteChatAsset(key:string):Promise<void>{
+  const db=await openDb();
+  try{
+    await new Promise<void>((resolve,reject)=>{
+      const tx=db.transaction(FILE_STORE_NAME,'readwrite');
+      tx.objectStore(FILE_STORE_NAME).delete(`chat-theme:${key}`);
+      tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error('主题图片删除失败'));
+    });
+  }finally{db.close();}
+}
+
 export async function readChatArchive(conversationId='hybrid-main'): Promise<StoredChatMessage[]> {
   try {
     const db = await openDb();
