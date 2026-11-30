@@ -117,7 +117,8 @@ export function scopeChatCss(source: string): string {
       const selectors = splitSelectors(styleRule.selectorText).map(adaptLegacySelector).map(selector => {
         // A selector rooted at html/body/:root is already scoped, including
         // compound forms such as body.chat, :root[data-theme], and body::before.
-        if (/^\\.chat-page(?:$|[\\s>+~.#:[\\]])/.test(selector)) return selector;
+        const rootSuffix = selector.slice('.chat-page'.length, '.chat-page'.length + 1);
+        if (selector === '.chat-page' || [' ', '>', '+', '~', '.', '#', ':', '['].includes(rootSuffix)) return selector;
         // Leading combinators are relative to the chat root, not the document.
         if (/^[>+~]/.test(selector)) return '.chat-page ' + selector;
         return '.chat-page ' + selector;
