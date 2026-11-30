@@ -35,7 +35,7 @@ export async function loadChatApiConfig():Promise<ChatApiConfig>{
   }
   return {
     provider,
-    baseUrl:saved.baseUrl||old['chat.api.url']||fallback.baseUrl,
+    baseUrl:saved.baseUrl==='https://opencode.ai/inference/go'?fallback.baseUrl:(saved.baseUrl||old['chat.api.url']||fallback.baseUrl),
     model:saved.model||old['chat.api.model']||fallback.model,
     apiKey:secureKey||sessionStorage.getItem('xiaowo.chat.api.preview-secret')||'',
     customHeaders:secureHeaders||sessionStorage.getItem('xiaowo.chat.api.preview-headers')||old['chat.api.headers']||''
