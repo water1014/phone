@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { scopeChatCss } from './chatCss';
-import { readChatArchive, writeChatArchive, migrateFlutterChatMessages, writeFlutterConversationBackup, searchFlutterConversationArchive, loadChatStickers, saveChatStickers, type ChatSticker, type StoredChatMessage } from './chatStore';
+import { readChatArchive, writeChatArchive, migrateFlutterChatMessages, writeFlutterConversationBackup, searchFlutterConversationArchive, loadChatStickers, saveChatStickers, readChatAsset, type ChatSticker, type StoredChatMessage } from './chatStore';
 import { readLegacyChatData, getRuntimeInfo, nativeSaveGeneratedFile } from '../native';
 import { migrateFlutterChatPreferences } from './chatPreferencesMigration';
 import { captureChatMemory, migrateFlutterMemories, searchChatMemories } from './chatMemory';
-import { loadChatApiConfig, streamChatReply } from './chatApi';
+import { loadChatApiConfig, streamChatReply, type ChatUsage } from './chatApi';
 import { buildChatFiles, extractChatFileBlocks, stripChatFileBlocks, stripChatFileBlocksForDisplay } from './chatFiles';
 import {
   ArrowUp, Pause, CalendarDays, FilePlus2, ImagePlus, Menu, MoreHorizontal,
@@ -15,7 +15,7 @@ import './chat.css';
 
 type ChatMessage = StoredChatMessage;
 type Props = { onOpenDrawer: () => void; onOpenSettings: () => void; onOpenArchive: () => void; conversationId:string; onCreateConversation:()=>void };
-type ChatPrefs = {showAvatar:boolean;showName:boolean;showTime:boolean;compact:boolean;enterSend:boolean;showBubbles:boolean;showReasoning:boolean;replyLayout:number;narratorEnabled?:boolean;worldbookEnabled?:boolean;worldbookJson?:string;additionalSystemPrompt?:string;myName?:string;fontSize:number;bubbleRadius:number;chatSpacing?:number;chatPageColor?:string;chatHeaderColor?:string;chatComposerColor?:string;chatInputColor?:string;chatBorderColor?:string;myBubbleColor?:string;partnerBubbleColor?:string;myTextColor?:string;partnerTextColor?:string;myBubbleOpacity?:number;partnerBubbleOpacity?:number;chatInputRadius?:number;customChatCss?:string;customChatCssEnabled?:boolean;partnerName:string;quickReplies:string[]};
+type ChatPrefs = {showAvatar:boolean;showName:boolean;showTime:boolean;compact:boolean;enterSend:boolean;showBubbles:boolean;showReasoning:boolean;replyLayout:number;narratorEnabled?:boolean;worldbookEnabled?:boolean;worldbookJson?:string;additionalSystemPrompt?:string;myName?:string;fontSize:number;bubbleRadius:number;chatSpacing?:number;chatPageColor?:string;chatHeaderColor?:string;chatComposerColor?:string;chatInputColor?:string;chatBorderColor?:string;myBubbleColor?:string;partnerBubbleColor?:string;myTextColor?:string;partnerTextColor?:string;myBubbleOpacity?:number;partnerBubbleOpacity?:number;chatInputRadius?:number;customChatCss?:string;customChatCssEnabled?:boolean;partnerName:string;quickReplies:string[];myBubbleImageEnabled?:boolean;partnerBubbleImageEnabled?:boolean};
 const DEFAULT_PREFS:ChatPrefs={showAvatar:false,showName:true,showTime:true,compact:true,enterSend:true,showBubbles:true,showReasoning:true,replyLayout:0,narratorEnabled:true,worldbookEnabled:false,worldbookJson:'',additionalSystemPrompt:'',myName:'我',fontSize:14,bubbleRadius:19,chatPageColor:'#FAFAFA',chatHeaderColor:'#FAFAFA',chatComposerColor:'#FAFAFA',chatInputColor:'#FFFFFF',chatBorderColor:'#E7E7E7',myBubbleColor:'#333333',partnerBubbleColor:'#F1F1F1',myTextColor:'#FFFFFF',partnerTextColor:'#222222',myBubbleOpacity:1,partnerBubbleOpacity:1,chatInputRadius:23,partnerName:'宋祁',quickReplies:['在吗','抱抱','晚安']};
 function loadPrefs():ChatPrefs{try{return {...DEFAULT_PREFS,...JSON.parse(localStorage.getItem('xiaowo.chat.preferences.v1')||'{}')};}catch{return DEFAULT_PREFS;}}
 function resolveWorldbookContexts(raw:string,context:string,activeContactId:string):{before:string;after:string}{
@@ -53,6 +53,7 @@ function retrieveOriginalMessages(archive:ChatMessage[],query:string,recentIds:S
     return {item,score};
   }).filter(x=>x.score>0).sort((a,b)=>b.score-a.score).slice(0,3).map(x=>x.item);
 }
+function formatTokenCount(value:number):string{return Math.max(0,Math.floor(value)).toLocaleString('zh-CN');}
 function replySegments(text:string, mode:number):string[] {
   const value=text.trim();
   if(mode!==1 || !value || value.includes('```') || value.split('\n').some(line=>/^\s*(#{1,6}\s|>|[-*+]\s|\d+[.)]\s|\|)/.test(line))) return [text];
@@ -66,6 +67,8 @@ function replySegments(text:string, mode:number):string[] {
 
 export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversationId, onCreateConversation }: Props) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [bubbleImages,setBubbleImages]=useState<{mine:string;partner:string}>({mine:'',partner:''});
+  const bubbleImageUrlsRef=useRef<string[]>([]);
   const [archiveLoaded, setArchiveLoaded] = useState(false);
   const [sending,setSending]=useState(false);
   const [showJumpLatest,setShowJumpLatest]=useState(false);
@@ -86,6 +89,7 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
   const [searching, setSearching] = useState(false);
   const [query, setQuery] = useState('');
   const [showMore, setShowMore] = useState(false);
+  const [showUsagePanel,setShowUsagePanel]=useState(false);
   const [showAttach, setShowAttach] = useState(false);
   const [dateFilter, setDateFilter] = useState('');
   const [toast, setToast] = useState('');
@@ -101,6 +105,37 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
   const stickToLatestRef = useRef(true);
   const touchTimer = useRef<number | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const usageTotals=useMemo(()=>{
+    const totals={input:0,output:0,cacheHit:0,cacheMiss:0,cacheCreation:0,responses:0,hasCache:false};
+    for(const item of messages){
+      if(item.role!=='assistant')continue;
+      const hasAny=[item.inputTokens,item.outputTokens,item.cacheHitTokens,item.cacheMissTokens,item.cacheCreationTokens].some(value=>typeof value==='number');
+      if(!hasAny)continue;
+      totals.responses++;
+      totals.input+=item.inputTokens||0;totals.output+=item.outputTokens||0;
+      totals.cacheHit+=item.cacheHitTokens||0;totals.cacheMiss+=item.cacheMissTokens||0;
+      totals.cacheCreation+=item.cacheCreationTokens||0;
+      if(typeof item.cacheHitTokens==='number'||typeof item.cacheMissTokens==='number')totals.hasCache=true;
+    }
+    return totals;
+  },[messages]);
+
+  useEffect(() => {
+    let cancelled=false;
+    const loadBubbleImages=async()=>{
+      try{
+        const [mine,partner]=await Promise.all([readChatAsset('my-bubble'),readChatAsset('partner-bubble')]);
+        if(cancelled)return;
+        const urls=[mine,partner].filter((blob):blob is Blob=>!!blob).map(blob=>URL.createObjectURL(blob));
+        bubbleImageUrlsRef.current.forEach(url=>URL.revokeObjectURL(url));
+        bubbleImageUrlsRef.current=urls;
+        setBubbleImages({mine:mine?urls[0]:'',partner:partner?urls[mine?1:0]:''});
+      }catch{/* bubble art is optional; keep color bubbles available */}
+    };
+    void loadBubbleImages();
+    window.addEventListener('xiaowo:chat-bubble-images',loadBubbleImages);
+    return()=>{cancelled=true;window.removeEventListener('xiaowo:chat-bubble-images',loadBubbleImages);bubbleImageUrlsRef.current.forEach(url=>URL.revokeObjectURL(url));bubbleImageUrlsRef.current=[];};
+  },[]);
 
   useEffect(() => {
     let cancelled = false;
@@ -381,8 +416,10 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
         if(latest)latest.content+='\n\n[本轮检索到的补充背景，仅供理解当前问题]\n'+dynamicContext.join('\n\n');
       }
       let streamedText='',streamedReasoning='';
+      let streamedUsage:ChatUsage|undefined;
       await streamChatReply(config,requestMessages,controller.signal,delta=>{
         streamedText+=delta.text;streamedReasoning+=delta.reasoning;
+        if(delta.usage)streamedUsage=delta.usage;
         setMessages(old=>old.map(item=>item.id===assistantId?{
           ...item,
           text:stripChatFileBlocksForDisplay(streamedText,wantsHtmlFile?'html':undefined),
@@ -390,6 +427,7 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
         }:item));
         if(stickToLatestRef.current)listRef.current?.scrollTo({top:listRef.current.scrollHeight,behavior:'auto'});
       });
+      if(streamedUsage)setMessages(old=>old.map(item=>item.id===assistantId?{...item,...streamedUsage}:item));
       const fileBlocks=extractChatFileBlocks(streamedText,wantsHtmlFile?'html':undefined);
       if(fileBlocks.length){try{const generatedAttachments=await buildChatFiles(fileBlocks);const displayText=stripChatFileBlocks(streamedText,wantsHtmlFile?'html':undefined).trim();setMessages(old=>old.map(item=>item.id===assistantId?{...item,text:displayText||'文件已制作完成。',generatedAttachments}:item))}catch(fileError){setMessages(old=>old.map(item=>item.id===assistantId?{...item,text:item.text+'\n\n（文件生成失败：'+(fileError instanceof Error?fileError.message:String(fileError))+'）'}:item))}}
       setMessages(old=>old.map(item=>item.id===assistantId&&!item.text.trim()?{...item,text:'（接口已完成响应，但没有返回文本内容）'}:item));
@@ -593,7 +631,7 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
     if (Number.isNaN(date.getTime())) return '';
     return date.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false });
   }
-  return <section className="chat-page" style={{'--chat-font-size':`${prefs.fontSize}px`,'--chat-bubble-radius':`${prefs.bubbleRadius}px`,'--chat-message-gap':`${prefs.chatSpacing ?? 13}px`,'--chat-page-color':prefs.chatPageColor || '#FAFAFA','--chat-header-color':prefs.chatHeaderColor || '#FAFAFA','--chat-composer-color':prefs.chatComposerColor || '#FAFAFA','--chat-input-color':prefs.chatInputColor || '#FFFFFF','--chat-border-color':prefs.chatBorderColor || '#E7E7E7','--my-bubble-color':prefs.myBubbleColor || '#333333','--partner-bubble-color':prefs.partnerBubbleColor || '#F1F1F1','--my-text-color':prefs.myTextColor || '#FFFFFF','--partner-text-color':prefs.partnerTextColor || '#222222','--my-bubble-opacity':prefs.myBubbleOpacity ?? 1,'--partner-bubble-opacity':prefs.partnerBubbleOpacity ?? 1,'--chat-input-radius':`${prefs.chatInputRadius ?? 23}px`} as CSSProperties}>
+  return <section className="chat-page" style={{'--my-bubble-image':bubbleImages.mine?`url("${bubbleImages.mine}")`:'none','--partner-bubble-image':bubbleImages.partner?`url("${bubbleImages.partner}")`:'none','--chat-font-size':`${prefs.fontSize}px`,'--chat-bubble-radius':`${prefs.bubbleRadius}px`,'--chat-message-gap':`${prefs.chatSpacing ?? 13}px`,'--chat-page-color':prefs.chatPageColor || '#FAFAFA','--chat-header-color':prefs.chatHeaderColor || '#FAFAFA','--chat-composer-color':prefs.chatComposerColor || '#FAFAFA','--chat-input-color':prefs.chatInputColor || '#FFFFFF','--chat-border-color':prefs.chatBorderColor || '#E7E7E7','--my-bubble-color':prefs.myBubbleColor || '#333333','--partner-bubble-color':prefs.partnerBubbleColor || '#F1F1F1','--my-text-color':prefs.myTextColor || '#FFFFFF','--partner-text-color':prefs.partnerTextColor || '#222222','--my-bubble-opacity':prefs.myBubbleOpacity ?? 1,'--partner-bubble-opacity':prefs.partnerBubbleOpacity ?? 1,'--chat-input-radius':`${prefs.chatInputRadius ?? 23}px`} as CSSProperties}>
     <header className="chat-header">
       <button className="chat-header-button" aria-label="打开侧栏" onClick={onOpenDrawer}><Menu size={22}/></button>
       <div className="chat-person header-profile-section"><span className="chat-header-avatar header-avatar-container">{(prefs.partnerName||'宋祁').trim().slice(0,1)}</span><strong className="chat-header-title">{prefs.partnerName||'宋祁'}</strong><span className="chat-header-subtitle"><i/>在这里陪你</span></div>
@@ -610,10 +648,12 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
           <button onClick={() => { exportChat(false); setShowMore(false); }}><span>⇩</span>导出聊天备份</button>
           <button onClick={() => { backupInputRef.current?.click(); setShowMore(false); }}><span>⇧</span>导入聊天备份</button>
           <button onClick={() => { setDateFilter(dateFilter ? '' : new Date().toISOString().slice(0,10)); setShowMore(false); }}><CalendarDays size={16}/>{dateFilter ? '显示全部日期' : '查看今天的消息'}</button>
+          <button onClick={() => { setShowUsagePanel(value=>!value); setShowMore(false); }}><span>⌁</span>输入输出与缓存统计</button>
           <button onClick={() => { setShowMore(false); onOpenSettings(); }}><Settings2 size={16}/>聊天设置</button>
         </div>}
       </div>
     </header>
+    {showUsagePanel&&<section className="chat-usage-summary"><div className="chat-usage-summary-heading"><strong>当前聊天 · 模型用量</strong><button onClick={()=>setShowUsagePanel(false)}>收起</button></div>{usageTotals.responses>0?<><div className="chat-usage-summary-grid"><div><span>输入 Token</span><b>{formatTokenCount(usageTotals.input)}</b></div><div><span>输出 Token</span><b>{formatTokenCount(usageTotals.output)}</b></div><div><span>缓存命中</span><b>{formatTokenCount(usageTotals.cacheHit)}</b></div><div><span>缓存未命中</span><b>{formatTokenCount(usageTotals.cacheMiss)}</b></div><div><span>缓存创建</span><b>{formatTokenCount(usageTotals.cacheCreation)}</b></div><div><span>缓存命中率</span><b>{usageTotals.hasCache&&usageTotals.cacheHit+usageTotals.cacheMiss>0?(usageTotals.cacheHit/(usageTotals.cacheHit+usageTotals.cacheMiss)*100).toFixed(1)+'%':'暂无数据'}</b></div></div><small>累计 {usageTotals.responses} 次有用量回报的回复。命中率按缓存命中 ÷（命中 + 未命中）计算。</small></>:<p>当前接口尚未返回 Token usage 数据。支持用量回报的模型会在回复完成后自动记录。</p>}</section>}
     {dateFilter && <div className="chat-date-filter"><CalendarDays size={14}/><span>日期筛选：{dateFilter}</span><button onClick={() => setDateFilter('')}><X size={14}/></button></div>}
     {messages.some(item=>item.pinned)&&<div className="chat-pinned-strip"><span>置顶</span><button onClick={()=>{const item=messages.find(value=>value.pinned);if(item){setQuery('');setDateFilter('');listRef.current?.scrollTo({top:0,behavior:'smooth'});}}}>{messages.filter(item=>item.pinned).length} 条置顶消息</button></div>}
     {batchMode&&<div className="chat-batch-toolbar"><span>已选 {selectedMessageIds.length} 条</span><button onClick={()=>setSelectedMessageIds(visible.map(item=>item.id))}>全选当前结果</button><button onClick={()=>exportChat(true)}>导出所选</button><button onClick={deleteSelected}>删除所选</button><button onClick={()=>{setBatchMode(false);setSelectedMessageIds([])}}>完成</button></div>}
@@ -656,6 +696,7 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
                 })()}
                 {!!message.reactions?.length&&<div className="chat-message-reactions">{message.reactions.map(emoji=><button key={emoji} onClick={()=>toggleReaction(message,emoji)}>{emoji}</button>)}</div>}
                 {prefs.showTime&&<time className="chat-message-time mes_timer">{formatTime(message.time)}</time>}
+                {message.role==='assistant'&&[message.inputTokens,message.outputTokens,message.cacheHitTokens,message.cacheMissTokens].some(value=>typeof value==='number')&&<div className="chat-usage-stats"><span>输入 {formatTokenCount(message.inputTokens||0)}</span><span>输出 {formatTokenCount(message.outputTokens||0)}</span>{typeof message.cacheHitTokens==='number'&&typeof message.cacheMissTokens==='number'&&<span>缓存命中率 {message.cacheHitTokens+message.cacheMissTokens>0?(message.cacheHitTokens/(message.cacheHitTokens+message.cacheMissTokens)*100).toFixed(1)+'%':'0%'}</span>}</div>}
               </div>
               {message.role === 'user' && <div className={'chat-message-avatar user-avatar mesAvatarWrapper msg-avatar-me-container'+(!prefs.showAvatar?' chat-avatar-disabled':'')} aria-hidden="true">我</div>}
             </div>
