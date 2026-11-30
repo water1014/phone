@@ -1,4 +1,4 @@
-import { registerPlugin } from '@capacitor/core';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 
 export interface XiaowoRuntimeInfo {
   available: boolean;
@@ -6,6 +6,7 @@ export interface XiaowoRuntimeInfo {
   packageId?: string;
   appVersion?: string;
   sdkInt?: number;
+  bridgeError?: string;
 }
 
 interface XiaowoNativePlugin {
@@ -23,10 +24,18 @@ interface XiaowoNativePlugin {
 export const XiaowoNative = registerPlugin<XiaowoNativePlugin>('XiaowoNative');
 
 export async function getRuntimeInfo(): Promise<XiaowoRuntimeInfo> {
+  const platform=Capacitor.getPlatform();
+  const native=Capacitor.isNativePlatform();
+  if(!native)return {available:false,platform:platform||'web'};
   try {
-    return await XiaowoNative.getRuntimeInfo();
-  } catch {
-    return { available: false, platform: 'web-preview' };
+    const info=await XiaowoNative.getRuntimeInfo();
+    return {...info,available:true,platform:info.platform||platform};
+  } catch(error) {
+    return {
+      available:true,
+      platform,
+      bridgeError:error instanceof Error?error.message:String(error)
+    };
   }
 }
 
