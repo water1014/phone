@@ -19,6 +19,7 @@ export type StoredChatMessage = {
   attachmentName?: string;
   attachmentSize?: number;
   attachmentText?: string;
+  generatedAttachments?: {name:string;size:number;mime:string;dataUrl:string}[];
   alternateReplies?: string[];
   selectedAlternative?: number;
   replyToText?: string;
