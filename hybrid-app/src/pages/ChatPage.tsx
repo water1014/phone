@@ -216,10 +216,27 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
       setShowAttach(false);
     }catch(error){notify(error instanceof Error?error.message:'读取文件失败');}
   }
-  async function addSticker(file:File){
-    if(!file.type.startsWith('image/')){notify('贴纸请使用图片文件');return;}
-    if(file.size>2*1024*1024){notify('单张贴纸不能超过 2 MB');return;}
-    try{const dataUrl=await readFileAsDataUrl(file);const category=stickerCategory==='全部'?'默认':stickerCategory;const item:ChatSticker={id:'sticker-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),name:file.name.replace(/\.[^.]+$/,'').slice(0,30)||'贴纸',category,dataUrl,createdAt:new Date().toISOString()};const next=[item,...stickers];setStickers(next);await saveChatStickers(next);if(!stickerCategories.includes(category)){const categories=[...stickerCategories,category];setStickerCategories(categories);localStorage.setItem('xiaowo.chat.sticker-categories.v1',JSON.stringify(categories));}setStickerCategory(category);notify('贴纸已加入「'+category+'」');}catch{notify('贴纸保存失败');}
+  async function addStickers(files:File[]){
+    const additions:ChatSticker[]=[];
+    for(const file of files){
+      if(!file.type.startsWith('image/')){notify(file.name+' 不是图片，已跳过');continue;}
+      if(file.size>2*1024*1024){notify(file.name+' 超过 2 MB，已跳过');continue;}
+      try{
+        const dataUrl=await readFileAsDataUrl(file);
+        const category=stickerCategory==='全部'?'默认':stickerCategory;
+        additions.push({id:'sticker-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),name:file.name.replace(/\.[^.]+$/,'').slice(0,30)||'贴纸',category,dataUrl,createdAt:new Date().toISOString()});
+      }catch{notify(file.name+' 读取失败，已跳过');}
+    }
+    if(!additions.length)return;
+    const next=[...additions,...stickers];
+    setStickers(next);
+    await saveChatStickers(next);
+    const category=additions[0].category;
+    const categories=Array.from(new Set([...stickerCategories,...additions.map(item=>item.category)]));
+    setStickerCategories(categories);
+    localStorage.setItem('xiaowo.chat.sticker-categories.v1',JSON.stringify(categories));
+    setStickerCategory(category);
+    notify('已添加 '+additions.length+' 张贴纸');
   }
   async function removeSticker(id:string){const next=stickers.filter(item=>item.id!==id);setStickers(next);await saveChatStickers(next);}
   function chooseSticker(item:ChatSticker){setPendingMedia({kind:'image',data:item.dataUrl,name:item.name,size:0,mime:'image/*',sticker:true});setShowStickerLibrary(false);setShowEmojiPicker(false);}
@@ -406,7 +423,7 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
     </div>
     <footer className="chat-composer">
       <input ref={imageInputRef} className="chat-hidden-file-input" type="file" accept="image/*" onChange={e=>{const file=e.currentTarget.files?.[0];if(file)void handlePickedFile(file,'image');e.currentTarget.value='';}}/>
-      <input ref={stickerInputRef} className="chat-hidden-file-input" type="file" accept="image/*" multiple onChange={e=>{const files=Array.from(e.currentTarget.files||[]);files.forEach(file=>void addSticker(file));e.currentTarget.value='';}}/>
+      <input ref={stickerInputRef} className="chat-hidden-file-input" type="file" accept="image/*" multiple onChange={e=>{const files=Array.from(e.currentTarget.files||[]);void addStickers(files);e.currentTarget.value='';}}/>
       <input ref={fileInputRef} className="chat-hidden-file-input" type="file" onChange={e=>{const file=e.currentTarget.files?.[0];if(file)void handlePickedFile(file,'file');e.currentTarget.value='';}}/>
       {showEmojiPicker&&<div className="chat-emoji-panel">{emojiList.map(emoji=><button key={emoji} onClick={()=>insertEmoji(emoji)}>{emoji}</button>)}</div>}
       {showStickerLibrary&&<div className="chat-sticker-library">
