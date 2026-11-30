@@ -14,7 +14,7 @@ import './chat.css';
 
 type ChatMessage = StoredChatMessage;
 type Props = { onOpenDrawer: () => void; onOpenSettings: () => void; onOpenArchive: () => void; conversationId:string; onCreateConversation:()=>void };
-type ChatPrefs = {showAvatar:boolean;showName:boolean;showTime:boolean;compact:boolean;enterSend:boolean;showBubbles:boolean;showReasoning:boolean;replyLayout:number;narratorEnabled?:boolean;worldbookEnabled?:boolean;worldbookJson?:string;additionalSystemPrompt?:string;myName?:string;fontSize:number;bubbleRadius:number;chatSpacing?:number;chatPageColor?:string;chatHeaderColor?:string;chatComposerColor?:string;chatInputColor?:string;chatBorderColor?:string;myBubbleColor?:string;partnerBubbleColor?:string;myTextColor?:string;partnerTextColor?:string;myBubbleOpacity?:number;partnerBubbleOpacity?:number;chatInputRadius?:number;customChatCss?:string;partnerName:string;quickReplies:string[]};
+type ChatPrefs = {showAvatar:boolean;showName:boolean;showTime:boolean;compact:boolean;enterSend:boolean;showBubbles:boolean;showReasoning:boolean;replyLayout:number;narratorEnabled?:boolean;worldbookEnabled?:boolean;worldbookJson?:string;additionalSystemPrompt?:string;myName?:string;fontSize:number;bubbleRadius:number;chatSpacing?:number;chatPageColor?:string;chatHeaderColor?:string;chatComposerColor?:string;chatInputColor?:string;chatBorderColor?:string;myBubbleColor?:string;partnerBubbleColor?:string;myTextColor?:string;partnerTextColor?:string;myBubbleOpacity?:number;partnerBubbleOpacity?:number;chatInputRadius?:number;customChatCss?:string;customChatCssEnabled?:boolean;partnerName:string;quickReplies:string[]};
 const DEFAULT_PREFS:ChatPrefs={showAvatar:false,showName:true,showTime:true,compact:true,enterSend:true,showBubbles:true,showReasoning:true,replyLayout:0,narratorEnabled:true,worldbookEnabled:false,worldbookJson:'',additionalSystemPrompt:'',myName:'我',fontSize:14,bubbleRadius:19,chatPageColor:'#FAFAFA',chatHeaderColor:'#FAFAFA',chatComposerColor:'#FAFAFA',chatInputColor:'#FFFFFF',chatBorderColor:'#E7E7E7',myBubbleColor:'#333333',partnerBubbleColor:'#F1F1F1',myTextColor:'#FFFFFF',partnerTextColor:'#222222',myBubbleOpacity:1,partnerBubbleOpacity:1,chatInputRadius:23,partnerName:'宋祁',quickReplies:['在吗','抱抱','晚安']};
 function loadPrefs():ChatPrefs{try{return {...DEFAULT_PREFS,...JSON.parse(localStorage.getItem('xiaowo.chat.preferences.v1')||'{}')};}catch{return DEFAULT_PREFS;}}
 function resolveWorldbookContexts(raw:string,context:string,activeContactId:string):{before:string;after:string}{
@@ -157,7 +157,7 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
     })();
     return()=>{cancelled=true};
   },[]);
-  useEffect(()=>{const css=prefs.customChatCss||'';if(!css.trim())return;const style=document.createElement('style');style.dataset.xiaowoChatTheme='true';style.textContent=scopeChatCss(css);document.head.appendChild(style);return()=>style.remove();},[prefs.customChatCss]);
+  useEffect(()=>{const css=prefs.customChatCss||'';if(!css.trim()||prefs.customChatCssEnabled===false)return;const style=document.createElement('style');style.dataset.xiaowoChatTheme='true';style.textContent=scopeChatCss(css);document.head.appendChild(style);return()=>style.remove();},[prefs.customChatCss,prefs.customChatCssEnabled]);
   useEffect(() => {
     const element=listRef.current;
     if(!element)return;
