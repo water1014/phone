@@ -62,13 +62,13 @@ export async function nativeChatRequest(
   headers:Record<string,string>,
   body:string,
   signal:AbortSignal,
-  onDelta:(delta:{text:string;reasoning:string})=>void
+  onDelta:(delta:{text:string;reasoning:string;usage?:Record<string,unknown>})=>void
 ) {
   const requestId='xw-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
   let listener:{remove:()=>Promise<void>}|null=null;
   try {
     listener=await XiaowoNative.addListener('chatDelta',event=>{
-      if(event.requestId===requestId)onDelta({text:event.text||'',reasoning:event.reasoning||'',usage:event.usage&&typeof event.usage==='object'?event.usage:undefined});
+      if(event.requestId===requestId)onDelta({text:event.text||'',reasoning:event.reasoning||'',usage:event.usage&&typeof event.usage==='object'?event.usage as Record<string,unknown>:undefined});
     });
     const abort=()=>{void XiaowoNative.cancelChatRequest({requestId}).catch(()=>{});};
     signal.addEventListener('abort',abort,{once:true});
