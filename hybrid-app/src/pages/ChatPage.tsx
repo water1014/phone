@@ -198,8 +198,8 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
       if(prefs.additionalSystemPrompt?.trim())requestMessages.push({role:'system',content:prefs.additionalSystemPrompt.trim()});
       let contacts:any[]=[];
       try{const parsed=JSON.parse(localStorage.getItem('xiaowo.contacts.v1')||'[]');if(Array.isArray(parsed))contacts=parsed}catch{}
-      const activeContactId=localStorage.getItem('xiaowo.contacts.active.v1')||'';
-      const activeContact=contacts.find(item=>item?.id===activeContactId)||contacts[0];
+      const activeContactId=conversationId.startsWith('contact-')?conversationId.slice('contact-'.length):(localStorage.getItem('xiaowo.contacts.active.v1')||'songqi');
+      const activeContact=contacts.find(item=>item?.id===activeContactId)||null;
       const persona=[activeContact?.bio?.trim()?('简介：'+activeContact.bio.trim()):'',activeContact?.prompt?.trim()?('角色设定：'+activeContact.prompt.trim()):''].filter(Boolean).join('\n\n');
       if(persona)requestMessages.push({role:'system',content:'当前聊天联系人的资料与角色设定：\n'+persona});
       for(const item of recentMessages){
