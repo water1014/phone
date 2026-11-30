@@ -89,7 +89,8 @@ export function ChatBeautifyPage({ onBack }: Props) {
       const adaptedSheet = new CSSStyleSheet();
       adaptedSheet.replaceSync(adapted);
       setCss(text);
-      const hasExternalImports = /@import\\b/i.test(text);\n      update({ customChatCss: text, customChatCssEnabled: true, chatThemeName: file.name.replace(/\\.css$/i, '') }, hasExternalImports ? 'CSS 已导入并启用；注意：@import 外部样式不会加载' : 'CSS 已导入并启用');
+      const hasExternalImports = /@import\b/i.test(text);
+      update({ customChatCss: text, customChatCssEnabled: true, chatThemeName: file.name.replace(/\.css$/i, '') }, hasExternalImports ? 'CSS 已导入并启用；注意：@import 外部样式不会加载' : 'CSS 已导入并启用');
     } catch (error) {
       setNotice('导入失败：' + (error instanceof Error ? error.message : 'CSS 格式有误'));
     } finally { setBusy(false); if (fileRef.current) fileRef.current.value = ''; }
