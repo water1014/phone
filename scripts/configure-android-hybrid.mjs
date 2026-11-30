@@ -66,7 +66,7 @@ class XiaowoNativePlugin : Plugin() {
                 result.put("contentType", conn.contentType ?: "")
                 call.resolve(result)
             } catch (error: Exception) {
-                call.reject("API request failed: ${error.message}", error)
+                call.reject("API request failed: \${error.message}", error)
             } finally {
                 connection?.disconnect()
                 executor.shutdown()
