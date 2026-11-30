@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Plus, Search, BookOpen, Camera, MessageCircle, Heart, Lock, Unlock, Trash2, X, Check, Image as ImageIcon } from 'lucide-react';
+import { ArrowLeft, Search, BookOpen, Camera, MessageCircle, Heart, Lock, Unlock, Trash2, X, Check, Image as ImageIcon } from 'lucide-react';
 import './diary.css';
 type DiaryEntry={id:string;kind:'long'|'photo'|'note';title:string;body:string;date:string;image:string;locked:boolean;favorite:boolean};
 const KEY='xiaowo.diary.entries.v1';
