@@ -56,6 +56,7 @@ export function stripChatFileBlocksForDisplay(text:string,fallbackExtension?:str
   if(closing<0)return stripChatFileBlocks(source.slice(0,start),fallbackExtension).trimEnd();
  }
  if(fallbackExtension?.toLowerCase()==="html"){
+  source=stripFakeSandboxLinks(source);
   const opening=new RegExp(fence+"\\s*(?:html|htm)\\s*\\n","gi");
   let match:RegExpExecArray|null,lastStart=-1;
   while((match=opening.exec(source))!==null)lastStart=match.index;
