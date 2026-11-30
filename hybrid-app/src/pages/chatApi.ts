@@ -30,7 +30,7 @@ export async function streamChatReply(config:ChatApiConfig,messages:{role:'syste
   if(config.provider==='opencode'&&!Object.keys(headers).some(key=>key.toLowerCase()==='x-opencode-session')){let session=localStorage.getItem('xiaowo.opencode.session');if(!session){const legacy=await readLegacyChatData();session=String(legacy.preferences?.['chat.opencode.session']||'').trim();if(!session)session='xw-'+(typeof crypto!=='undefined'&&'randomUUID'in crypto?crypto.randomUUID():Date.now().toString(36));localStorage.setItem('xiaowo.opencode.session',session)}headers['x-opencode-session']=session}
   const hasAuth=Object.entries(headers).some(([key,value])=>/^(authorization|x-api-key|api-key|apikey|token|cookie|anthropic-api-key)$/i.test(key)&&!!value.trim());if(!hasAuth)throw new Error('请先填写 API Key 或认证请求头');
   const streaming=config.stream!==false;
-  const requestBody=JSON.stringify({model:config.model.trim(),messages,stream:streaming,temperature:typeof config.temperature==='number'?config.temperature:1,...(config.provider==='deepseek'||config.provider==='openai'&&streaming?{stream_options:{include_usage:true}}:{})});
+  const requestBody=JSON.stringify({model:config.model.trim(),messages,stream:streaming,temperature:typeof config.temperature==='number'?config.temperature:1,...((config.provider==='deepseek'||config.provider==='openai')&&streaming?{stream_options:{include_usage:true}}:{})});
   const runtime=await getRuntimeInfo();
   for(const url of endpoints(config.baseUrl)){
     try{
