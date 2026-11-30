@@ -20,6 +20,31 @@ function adaptLegacySelector(input: string): string {
     .replace(/#send_textarea\b/g, '.chat-input-shell textarea')
     .replace(/#send_but\b/g, '.chat-send-button');
   selector = selector.replace(/#chat\b/g, '.chat-page');
+
+  // Map Nuojiji's real chat selectors onto Xiaowo's corresponding native nodes.
+  const aliases: Array<[RegExp, string]> = [
+    [/\.chat-header-custom\b/g, '.chat-header'],
+    [/\.chat-messages-area\b/g, '.chat-message-area'],
+    [/\.chat-message-list-custom\b/g, '.chat-message-list'],
+    [/\.input-area-custom\b/g, '.chat-composer'],
+    [/\.input-row-wrapper\b/g, '.chat-input-shell'],
+    [/\.input-box-custom\b/g, '.chat-input-shell textarea'],
+    [/\.input-btn-plus\b/g, '.chat-add-button'],
+    [/\.send-btn-custom\b/g, '.chat-send-button'],
+    [/\.msg-bubble-wrapper\b/g, '.chat-message-group'],
+    [/\.msg-content-stack\b/g, '.chat-message-content'],
+    [/\.msg-them\b/g, '.chat-message-row.partner'],
+    [/\.msg-me\b/g, '.chat-message-row.mine'],
+    [/\.bubble-them-custom\b/g, '.partner-bubble'],
+    [/\.bubble-me-custom\b/g, '.mine-bubble'],
+    [/\.header-btn-back\b/g, '.chat-header-button[aria-label="打开侧栏"]'],
+    [/\.header-profile-section\b/g, '.chat-person'],
+    [/\.chat-header-title\b/g, '.chat-person strong'],
+    [/\.header-avatar-container\b/g, '.chat-header-avatar'],
+    [/\.header-btn-video\b/g, '.chat-header-button[aria-label="搜索聊天"]'],
+    [/\.header-btn-info\b/g, '.chat-header-button[aria-label="更多"]'],
+  ];
+  for (const [pattern, target] of aliases) selector = selector.replace(pattern, target);
   selector = selector.replace(/\bhtml\b|\bbody\b|:root/g, '.chat-page');
   selector = selector.replace(/\.chat-page\s+\.chat-page/g, '.chat-page');
   return selector;
