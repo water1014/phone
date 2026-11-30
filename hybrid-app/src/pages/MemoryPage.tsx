@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { ArrowLeft, Bookmark, Check, Lock, LockOpen, Plus, Search, Trash2, X } from 'lucide-react';
-import { createChatMemory, deleteChatMemory, loadChatMemories, updateChatMemory, type ChatMemoryRecord } from './chatMemory';
+import { createChatMemory, deleteChatMemory, loadChatMemories, updateChatMemory, findSimilarChatMemories, type ChatMemoryRecord } from './chatMemory';
 import './memory-page.css';
 
 type Props={onBack:()=>void};
@@ -12,7 +12,7 @@ export function MemoryPage({onBack}:Props){
   const [editing,setEditing]=useState<ChatMemoryRecord|null>(null);
   const [draft,setDraft]=useState('');
   const [adding,setAdding]=useState(false);
-  const [newCategory,setNewCategory]=useState('重要记忆');
+  const [newCategory,setNewCategory]=useState('重要记忆');\n  const similar=useMemo(()=>draft.trim()?findSimilarChatMemories(draft,editing?.id):[],[draft,editing]);
   const refresh=()=>setRecords(loadChatMemories());
   const filtered=useMemo(()=>records.filter(item=>{
     const categoryMatch=category==='全部'||(category==='待确认'?item.pending:item.category===category);
@@ -45,7 +45,7 @@ export function MemoryPage({onBack}:Props){
     </div>
     {(adding||editing)&&<div className="memory-modal-scrim" onClick={()=>{setAdding(false);setEditing(null)}}><section className="memory-modal" onClick={e=>e.stopPropagation()}>
       <header><b>{adding?'添加一条记忆':'编辑记忆'}</b><button onClick={()=>{setAdding(false);setEditing(null)}}><X size={18}/></button></header>
-      <textarea autoFocus value={draft} onChange={e=>setDraft(e.target.value)} placeholder="写下想长期保留的内容"/>
+      <textarea autoFocus value={draft} onChange={e=>setDraft(e.target.value)} placeholder="写下想长期保留的内容"/>\n      {similar.length>0&&<div className="memory-similar-warning"><b>发现相近的已有记忆</b><span>这只是提醒，不会自动合并或覆盖。请检查是否重复，或是否记录了不同时间的变化。</span>{similar.map(item=><div key={item.record.id}><i>{item.kind==='possible-conflict'?'可能存在冲突':'内容相近'}</i><p>{item.record.content}</p></div>)}</div>}
       {adding&&<select value={newCategory} onChange={e=>setNewCategory(e.target.value)}>{categories.filter(x=>x!=='全部'&&x!=='待确认').map(x=><option key={x}>{x}</option>)}</select>}
       <footer><button onClick={()=>{setAdding(false);setEditing(null)}}>取消</button><button className="memory-save" onClick={adding?add:saveEdit}>保存</button></footer>
     </section></div>}
