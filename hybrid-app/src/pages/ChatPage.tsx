@@ -144,6 +144,8 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
 
   useEffect(() => {
     let cancelled = false;
+    if(scrollSaveTimerRef.current!==null){window.clearTimeout(scrollSaveTimerRef.current);scrollSaveTimerRef.current=null;}
+    pendingPrependRef.current=null;
     setArchiveLoaded(false);
     setMessages([]);
     setDisplayLimit(80);
@@ -234,7 +236,6 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
       },260);
     };
     element.addEventListener('scroll',onScroll,{passive:true});
-    onScroll();
     return()=>element.removeEventListener('scroll',onScroll);
   },[messages.length,archiveLoaded,conversationId]);
   useEffect(()=>()=>{if(scrollSaveTimerRef.current!==null)window.clearTimeout(scrollSaveTimerRef.current);},[]);
@@ -680,7 +681,7 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
     <header className="chat-header">
       <button className="chat-header-button" aria-label="打开侧栏" onClick={onOpenDrawer}><Menu size={22}/></button>
       <div className="chat-person header-profile-section"><span className="chat-header-avatar header-avatar-container">{(prefs.partnerName||'宋祁').trim().slice(0,1)}</span><strong className="chat-header-title">{prefs.partnerName||'宋祁'}</strong><span className="chat-header-subtitle"><i/>在这里陪你</span></div>
-      {searching && <div className="chat-search-tools"><input className="chat-search-input" autoFocus value={query} onChange={e => setQuery(e.target.value)} placeholder="搜索文字、文件名或附件内容"/><div className="chat-search-filters"><input aria-label="按日期筛选" type="date" value={dateFilter} onChange={e=>setDateFilter(e.target.value)}/><button className={searchType==='all'?'active':''} onClick={()=>setSearchType('all')}>全部</button><button className={searchType==='images'?'active':''} onClick={()=>setSearchType('images')}>图片</button><button className={searchType==='files'?'active':''} onClick={()=>setSearchType('files')}>文件/语音</button>{(query||dateFilter||searchType!=='all')&&<button onClick={()=>{setQuery('');setDateFilter('');setSearchType('all')}}>清除</button>}</div></div>
+      {searching && <div className="chat-search-tools"><input className="chat-search-input" autoFocus value={query} onChange={e => setQuery(e.target.value)} placeholder="搜索文字、文件名或附件内容"/><div className="chat-search-filters"><input aria-label="按日期筛选" type="date" value={dateFilter} onChange={e=>setDateFilter(e.target.value)}/><button className={searchType==='all'?'active':''} onClick={()=>setSearchType('all')}>全部</button><button className={searchType==='images'?'active':''} onClick={()=>setSearchType('images')}>图片</button><button className={searchType==='files'?'active':''} onClick={()=>setSearchType('files')}>文件/语音</button>{(query||dateFilter||searchType!=='all')&&<button onClick={()=>{setQuery('');setDateFilter('');setSearchType('all')}}>清除</button>}</div></div>}
       <button className="chat-header-button" aria-label="搜索聊天" onClick={() => { setSearching(v => !v); setQuery(''); }}><Search size={20}/></button>
       <div className="chat-more-wrap">
         <button className="chat-header-button" aria-label="更多" onClick={() => setShowMore(v => !v)}><MoreHorizontal size={23}/></button>
