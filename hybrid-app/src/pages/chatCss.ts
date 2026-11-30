@@ -19,7 +19,7 @@ function scopeDocumentRootTokens(selector: string): string {
     const char = selector[index];
     if (quote) {
       output += char;
-      if (char === quote && selector[index - 1] !== '\\\\') quote = '';
+      if (char === quote && selector[index - 1] !== '\\') quote = '';
       index++;
       continue;
     }
@@ -27,13 +27,13 @@ function scopeDocumentRootTokens(selector: string): string {
     if (char === '[') bracketDepth++;
     if (char === ']') bracketDepth = Math.max(0, bracketDepth - 1);
     if (bracketDepth === 0) {
-      if (selector.startsWith(':root', index) && !/[\\w-]/.test(selector[index + 5] || '')) {
+      if (selector.startsWith(':root', index) && !/[\w-]/.test(selector[index + 5] || '')) {
         output += '.chat-page'; index += 5; continue;
       }
       const previous = selector[index - 1] || '';
-      const atTypeSelectorStart = index === 0 || /[\\s>+~,(]/.test(previous);
+      const atTypeSelectorStart = index === 0 || /[\s>+~,(]/.test(previous);
       const rootName = selector.startsWith('html', index) ? 'html' : selector.startsWith('body', index) ? 'body' : '';
-      if (atTypeSelectorStart && rootName && !/[\\w-]/.test(selector[index + rootName.length] || '')) {
+      if (atTypeSelectorStart && rootName && !/[\w-]/.test(selector[index + rootName.length] || '')) {
         output += '.chat-page'; index += rootName.length; continue;
       }
     }
