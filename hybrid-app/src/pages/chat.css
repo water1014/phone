@@ -230,3 +230,26 @@
 .chat-message-row.mine .chat-message-content .chat-bubble-segment-first:not(:last-child){border-bottom-right-radius:9px!important;border-bottom-left-radius:9px!important}
 .chat-message-content .chat-bubble-segment-middle:not(:last-child){border-bottom-left-radius:9px!important;border-bottom-right-radius:9px!important}
 .chat-message-content .chat-bubble-segment-last{margin-bottom:0}
+
+/* Thinking is metadata, never a message bubble, even under imported themes. */
+.chat-page .chat-message-row .chat-reasoning-outside-bubble{
+  display:block;
+  width:fit-content;
+  max-width:100%;
+  margin:0 0 7px 2px;
+  padding:0!important;
+  background:transparent!important;
+  border:0!important;
+  border-radius:0!important;
+  box-shadow:none!important;
+}
+.chat-page .chat-message-row .chat-reasoning-outside-bubble>button{
+  background:transparent!important;
+  border:0!important;
+  box-shadow:none!important;
+}
+.chat-page .chat-message-row .chat-reasoning-outside-bubble .nuo-thinking-panel{
+  background:#fff;
+  border:1px solid #ebeef0;
+  box-shadow:0 4px 12px rgba(0,0,0,.04);
+}
