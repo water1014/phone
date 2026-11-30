@@ -15,14 +15,20 @@ const mime:Record<string,string>={html:"text/html;charset=utf-8",htm:"text/html;
 export async function buildChatFiles(blocks:ChatFileBlock[]){const result:{name:string;size:number;mime:string;dataUrl:string}[]=[];for(const b of blocks){const ext=b.filename.split(".").pop()?.toLowerCase()||"txt";let blob:Blob;if(ext==="docx")blob=await docxBlob(b.content);else if(ext==="xlsx")blob=await xlsxBlob(b.content);else if(ext==="pptx")blob=await pptxBlob(b.content);else if(ext==="pdf")blob=await pdfBlob(b.content);else blob=new Blob([b.content],{type:mime[ext]||"text/plain;charset=utf-8"});result.push({name:b.filename,size:blob.size,mime:blob.type||"application/octet-stream",dataUrl:await toDataUrl(blob)})}return result}
 
 export function stripChatFileBlocksForDisplay(text:string):string{
- const clean=stripChatFileBlocks(text);
  const marker=fence+"file";
- const start=text.lastIndexOf(marker);
+ // A streamed response can stop in the middle of the opening fence itself.
+ // Hide the longest suffix that could still become the file marker.
+ let partial=0;
+ for(let length=1;length<marker.length;length++){
+  if(text.endsWith(marker.slice(0,length)))partial=length;
+ }
+ const source=partial?text.slice(0,-partial):text;
+ const start=source.lastIndexOf(marker);
  if(start>=0){
-  const tail=text.slice(start);
+  const tail=source.slice(start);
   const firstLineEnd=tail.indexOf("\n");
   const closing=firstLineEnd>=0?tail.indexOf("\n"+fence,firstLineEnd+1):-1;
-  if(closing<0)return text.slice(0,start).trimEnd();
+  if(closing<0)return stripChatFileBlocks(source.slice(0,start)).trimEnd();
  }
- return clean;
+ return stripChatFileBlocks(source);
 }
