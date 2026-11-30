@@ -32,7 +32,7 @@ function adaptLegacySelector(input: string): string {
     [/\.input-action-bar-custom\b/g, '.chat-input-shell'],
     [/\.input-box-custom\b/g, '.chat-input-shell textarea'],
     [/\.input-btn-plus\b/g, '.chat-add-button'],
-[/\.msg-bubble-wrapper\b/g, '.chat-message-group'],
+    [/\.msg-bubble-wrapper\b/g, '.chat-message-group'],
     [/\.mes\b/g, '.chat-message-row'],
     [/\.mes_block\b/g, '.chat-bubble'],
     [/\.mes_reasoning\b/g, '.chat-reasoning-outside-bubble'],
@@ -92,13 +92,24 @@ export function scopeChatCss(source: string): string {
   };
   collectKeyframes(sheet.cssRules);
 
-  const rewriteAnimations = (declarations: string) => {
-    let output = declarations;
-    keyframes.forEach((renamed, original) => {
-      const escaped = original.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      output = output.replace(new RegExp('(^|[\\s,])' + escaped + '(?=($|[\\s,;]))', 'g'), '$1' + renamed);
-    });
-    return output;
+  const rewriteAnimations = (style: CSSStyleDeclaration) => {
+    const declarations: string[] = [];
+    for (let index = 0; index < style.length; index++) {
+      const property = style.item(index);
+      let value = style.getPropertyValue(property);
+      // Only rewrite animation declarations. Rewriting the whole cssText can
+      // accidentally rename matching words in custom properties or content.
+      if (/^(?:-webkit-)?animation(?:-name)?$/i.test(property)) {
+        keyframes.forEach((renamed, original) => {
+          const escaped = original.replace(/[.*+?^${}()|[\\]\\]/g, '\\$&');
+          const matcher = new RegExp('(^|[\\s,])' + escaped + '(?=($|[\\s,;]))', 'g');
+          value = value.replace(matcher, '$1' + renamed);
+        });
+      }
+      const priority = style.getPropertyPriority(property);
+      declarations.push(property + ':' + value + (priority ? ' !' + priority : '') + ';');
+    }
+    return declarations.join('');
   };
 
   const render = (rules: CSSRuleList): string => Array.from(rules).map(rule => {
@@ -123,7 +134,7 @@ export function scopeChatCss(source: string): string {
         if (/^[>+~]/.test(selector)) return '.chat-page ' + selector;
         return '.chat-page ' + selector;
       });
-      return selectors.join(',\n') + '{' + rewriteAnimations(styleRule.style.cssText) + '}';
+      return selectors.join(',\n') + '{' + rewriteAnimations(styleRule.style) + '}';
     }
     if ('cssRules' in rule) {
       const grouping = rule as CSSGroupingRule;
