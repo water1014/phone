@@ -214,7 +214,7 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
         const lowerName=file.name.toLowerCase();
         const isPdf=file.type==='application/pdf'||lowerName.endsWith('.pdf');
         const isDocx=file.type==='application/vnd.openxmlformats-officedocument.wordprocessingml.document'||lowerName.endsWith('.docx');
-        const isPlainText=/^(text\\/|application\\/(json|xml))/.test(file.type)||/\\.(txt|md|csv|json|xml|ya?ml|log)$/i.test(file.name);
+        const isPlainText=/^(text\/|application\/(json|xml))/.test(file.type)||/\.(txt|md|csv|json|xml|ya?ml|log)$/i.test(file.name);
         try{
           if(isPlainText){
             extractedText=await file.text();
@@ -228,10 +228,10 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
               const page=await pdf.getPage(pageNumber);
               const content=await page.getTextContent();
               const pageText=content.items.filter((item):item is typeof item & {str:string}=>'str' in item).map(item=>item.str).join(' ');
-              if(pageText.trim())pages.push('[第 '+pageNumber+' 页]\\n'+pageText);
-              if(pages.join('\\n').length>=120000)break;
+              if(pageText.trim())pages.push('[第 '+pageNumber+' 页]\n'+pageText);
+              if(pages.join('\n').length>=120000)break;
             }
-            extractedText=pages.join('\\n\\n');
+            extractedText=pages.join('\n\n');
             if(pdf.numPages>pageLimit)extractionNotice='PDF 超过 80 页，本轮只提取前 80 页。';
             if(!extractedText.trim())extractionNotice='PDF 未提取到可复制文本，可能是扫描图片版 PDF。';
           }else if(isDocx){
@@ -241,7 +241,7 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
             if(result.messages?.length)extractionNotice='DOCX 中有部分内容可能无法完整提取。';
           }
           if(extractedText&&extractedText.length>120000){
-            extractedText=extractedText.slice(0,120000)+'\\n[文件内容过长，后续内容未加入本轮上下文]';
+            extractedText=extractedText.slice(0,120000)+'\n[文件内容过长，后续内容未加入本轮上下文]';
           }
         }catch(error){
           extractionNotice='文本提取失败：'+(error instanceof Error?error.message:'未知错误');
