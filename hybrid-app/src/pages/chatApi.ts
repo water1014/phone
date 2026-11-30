@@ -12,7 +12,7 @@ export type ChatApiConfig = {
 const CONFIG_KEY='xiaowo.chat.api.config.v1';
 const DEFAULTS:Record<ChatApiProvider,{baseUrl:string;model:string}>={
   deepseek:{baseUrl:'https://api.deepseek.com',model:'deepseek-reasoner'},
-  opencode:{baseUrl:'https://opencode.ai/inference/go',model:'deepseek-v4.1-flash'},
+  opencode:{baseUrl:'https://opencode.ai/inference/go/openai',model:'deepseek-v4.1-flash'},
   openai:{baseUrl:'',model:''}
 };
 
@@ -35,7 +35,7 @@ export async function loadChatApiConfig():Promise<ChatApiConfig>{
   }
   return {
     provider,
-    baseUrl:saved.baseUrl==='https://opencode.ai/inference/go'?fallback.baseUrl:(saved.baseUrl||old['chat.api.url']||fallback.baseUrl),
+    baseUrl:(provider==='opencode'&&(saved.baseUrl==='https://opencode.ai/inference/go'||old['chat.api.url']==='https://opencode.ai/inference/go'))?fallback.baseUrl:(saved.baseUrl||old['chat.api.url']||fallback.baseUrl),
     model:saved.model||old['chat.api.model']||fallback.model,
     apiKey:secureKey||sessionStorage.getItem('xiaowo.chat.api.preview-secret')||'',
     customHeaders:secureHeaders||sessionStorage.getItem('xiaowo.chat.api.preview-headers')||old['chat.api.headers']||''
@@ -137,7 +137,7 @@ export async function streamChatReply(
       return;
     }catch(error){
       if(signal.aborted)throw error;
-      if(error instanceof TypeError){lastError='网络连接失败，请检查网络或接口跨域设置';continue}
+      if(error instanceof TypeError){lastError=runtime.available&&runtime.platform==='android'?'Android 网络连接失败：'+error.message:'浏览器网络/CORS 错误：'+error.message;continue}
       throw error;
     }
   }

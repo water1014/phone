@@ -36,3 +36,7 @@
 .capi-card{padding:17px;border-radius:16px}
 .capi-save{min-height:48px;margin-top:3px}
 @media(max-width:380px){.capi-scroll{padding-left:13px;padding-right:13px}.capi-card{padding:14px}}
+
+.capi-test{height:46px;min-height:46px;display:flex;align-items:center;justify-content:center;border:1px solid #dcdcdc;border-radius:13px;background:#fff;color:#252525;font-size:12px;font-weight:600}
+.capi-test:disabled{opacity:.5}
+.capi-error strong,.capi-notice strong{display:block;margin-bottom:4px}
