@@ -71,7 +71,13 @@ export async function streamChatReply(
   Object.assign(headers,custom);
   if(config.provider==='opencode'&&!Object.keys(headers).some(key=>key.toLowerCase()==='x-opencode-session')){
     let session=localStorage.getItem('xiaowo.opencode.session');
-    if(!session){session='xw-'+(typeof crypto!=='undefined'&&'randomUUID'in crypto?crypto.randomUUID():Date.now().toString(36));localStorage.setItem('xiaowo.opencode.session',session)}
+    if(!session){
+      // Reuse the session created by the Flutter app before generating a new one.
+      const legacy=await readLegacyChatData();
+      session=String(legacy.preferences?.['chat.opencode.session']||'').trim();
+      if(!session)session='xw-'+(typeof crypto!=='undefined'&&'randomUUID'in crypto?crypto.randomUUID():Date.now().toString(36));
+      localStorage.setItem('xiaowo.opencode.session',session);
+    }
     headers['x-opencode-session']=session;
   }
   const hasAuth=Object.entries(headers).some(([key,value])=>/^(authorization|x-api-key|api-key|apikey|token|cookie|anthropic-api-key)$/i.test(key)&&!!value.trim());
@@ -85,12 +91,13 @@ export async function streamChatReply(
   for(const url of endpoints(config.baseUrl)){
     try{
       if(runtime.available&&runtime.platform==='android'){
+        // Android must use the native HTTP stack. Falling back to WebView fetch
+        // hides native errors behind misleading CORS/TypeError messages.
         const nativeResponse=await nativeChatRequest(url,headers,requestBody,signal,onDelta);
-        if(nativeResponse){
-          if(nativeResponse.status===404||nativeResponse.status===405){lastError='接口路径不存在：'+url;continue}
-          if(nativeResponse.status<200||nativeResponse.status>=300)throw new Error('HTTP '+nativeResponse.status+'：'+(nativeResponse.body||'').slice(0,320));
-          return;
-        }
+        if(!nativeResponse)throw new Error('Android 原生网络请求没有返回结果，请重启应用后重试');
+        if(nativeResponse.status===404||nativeResponse.status===405){lastError='接口路径不存在：'+url;continue}
+        if(nativeResponse.status<200||nativeResponse.status>=300)throw new Error('HTTP '+nativeResponse.status+'：'+(nativeResponse.body||'').slice(0,320));
+        return;
       }
       const response=await fetch(url,{method:'POST',headers,signal,body:requestBody});
       if(response.status===404||response.status===405){lastError='接口路径不存在：'+url;continue}
