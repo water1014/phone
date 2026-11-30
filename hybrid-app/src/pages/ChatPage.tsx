@@ -459,7 +459,7 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
           return <div className={'chat-message-group msg-bubble-wrapper '+legacyGroupState+(compactPrevious?' compact-previous':'')} key={message.id}>
             {dayChanged && <div className="chat-time-divider">{new Date(message.time).toLocaleDateString('zh-CN', { month: 'long', day: 'numeric' })}</div>}
             <div className={'chat-message-row mes ' + (message.role === 'user' ? 'mine msg-me' : 'partner msg-them')} data-is-user={message.role === 'user' ? 'true' : 'false'} onContextMenu={event => {event.preventDefault();setActionMessageId(message.id);}}>
-              {message.role === 'assistant' && prefs.showAvatar && <div className="chat-message-avatar msg-avatar-them-container">祁</div>}
+              {message.role === 'assistant' && <div className={'chat-message-avatar msg-avatar-them-container'+(!prefs.showAvatar?' chat-avatar-disabled':'')} aria-hidden="true">祁</div>}
               <div className="chat-message-content msg-content-stack">
                 <div className={'chat-bubble mes_block ' + (message.role === 'user' ? 'mine-bubble bubble-me-custom bubble-deco-me' : 'partner-bubble bubble-them-custom bubble-deco-them') + (message.role === 'assistant' && !prefs.showBubbles ? ' no-bubble' : '')} onTouchStart={() => startMessagePress(message.id)} onTouchEnd={cancelMessagePress} onTouchMove={cancelMessagePress} onTouchCancel={cancelMessagePress}>
                   {message.role==='assistant'&&prefs.showName&&<label className="chat-message-name">{prefs.partnerName||'宋祁'}</label>}
@@ -471,7 +471,7 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
                 </div>
                 {prefs.showTime&&<time className="chat-message-time">{formatTime(message.time)}</time>}
               </div>
-              {message.role === 'user' && prefs.showAvatar && <div className="chat-message-avatar user-avatar msg-avatar-me-container">我</div>}
+              {message.role === 'user' && <div className={'chat-message-avatar user-avatar msg-avatar-me-container'+(!prefs.showAvatar?' chat-avatar-disabled':'')} aria-hidden="true">我</div>}
             </div>
             {actionMessageId===message.id && <div className={'chat-message-actions '+(message.role==='user'?'mine-actions':'partner-actions')}><button onClick={()=>quoteMessage(message)}>引用</button>{message.role==='assistant'&&<button onClick={()=>toggleMessageLayout(message)}>{(message.replyLayoutOverride ?? prefs.replyLayout)===1?'长段':'分句'}</button>}<button onClick={()=>copyMessage(message)}>复制</button>{message.role==='user'&&<button onClick={()=>editMessage(message)}>编辑</button>}<button onClick={()=>deleteMessage(message)}>删除</button><button onClick={()=>setActionMessageId(null)}>关闭</button></div>}
           </div>;
