@@ -28,3 +28,74 @@
 .beautify-scroll{padding:17px 16px calc(30px + env(safe-area-inset-bottom))}
 .beautify-preview-card,.beautify-section{padding:16px;margin-bottom:14px;border-radius:16px}
 @media(max-width:380px){.beautify-scroll{padding-left:13px;padding-right:13px}}
+
+
+/* Mobile CSS studio: clear primary import action and safe-area-aware compact header. */
+.beautify-page{
+  position:relative;
+  box-sizing:border-box;
+  width:100%;
+  height:100%;
+  min-height:0;
+  overflow:hidden;
+  padding-top:0;
+}
+.beautify-header{
+  box-sizing:border-box;
+  height:calc(58px + env(safe-area-inset-top,0px));
+  min-height:calc(58px + env(safe-area-inset-top,0px));
+  flex:0 0 auto;
+  padding:env(safe-area-inset-top,0px) 12px 0;
+  gap:9px;
+  overflow:hidden;
+}
+.beautify-header h1{font-size:18px;line-height:1.15;white-space:nowrap}
+.beautify-header>div{min-width:0}
+.beautify-header>div>span{font-size:8px;letter-spacing:1px;white-space:nowrap}
+.beautify-icon-button{width:36px;height:36px;flex:0 0 36px;border-radius:11px}
+.beautify-scroll{
+  box-sizing:border-box;
+  width:100%;
+  min-width:0;
+  padding:12px 13px calc(22px + env(safe-area-inset-bottom,0px));
+  overscroll-behavior-y:contain;
+}
+.beautify-preview-card,.beautify-section{box-sizing:border-box;width:100%;min-width:0;padding:13px;border-radius:15px;margin-bottom:11px}
+.beautify-card-heading{gap:8px}
+.beautify-card-heading>div{min-width:0}
+.beautify-card-heading small{line-height:1.4}
+.beautify-phone-preview{width:100%;min-width:0}
+.beautify-actions{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:8px}
+.beautify-actions button{box-sizing:border-box;min-width:0;min-height:48px;height:auto;padding:7px 9px;border-radius:12px;white-space:normal}
+.beautify-actions .beautify-import-button{
+  justify-content:flex-start;
+  gap:10px;
+  border:1px solid #222;
+  background:#222;
+  color:#fff;
+  text-align:left;
+}
+.beautify-import-button>svg{flex:0 0 auto}
+.beautify-import-button>span{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0}
+.beautify-import-button b{font-size:12px;line-height:1.2;font-weight:600}
+.beautify-import-button small{font-size:9px;line-height:1.25;color:#d0d0d0}
+.beautify-actions .beautify-import-button:disabled{opacity:.55}
+.beautify-file-state{min-width:0;flex-wrap:wrap;row-gap:7px}
+.beautify-file-state>span:nth-child(2){overflow-wrap:anywhere}
+.beautify-help{font-size:10px;line-height:1.65}
+.beautify-color-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.beautify-color-item{min-width:0}
+.beautify-range-row{min-width:0}
+.beautify-range-row input{min-width:0}
+.beautify-editor-scrim{position:absolute;inset:0;z-index:50;box-sizing:border-box;padding:12px}
+.beautify-editor{box-sizing:border-box;width:100%;max-width:560px;height:min(82%,680px);min-height:260px}
+@media(min-width:520px){
+  .beautify-scroll{padding-left:20px;padding-right:20px}
+  .beautify-preview-card,.beautify-section{padding:16px}
+}
+@media(max-width:350px){
+  .beautify-header{padding-left:9px;padding-right:9px;gap:7px}
+  .beautify-actions{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}
+  .beautify-actions button{font-size:10px}
+  .beautify-import-button b{font-size:11px}
+}
