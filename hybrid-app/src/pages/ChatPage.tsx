@@ -210,7 +210,7 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
       let extractedText:string|undefined;
       if(kind==='file'&&(/^(text\/|application\/(json|xml))/.test(file.type)||/\.(txt|md|csv|json|xml|ya?ml|log)$/i.test(file.name))){
         const raw=await file.text();
-        extractedText=raw.length>120000?raw.slice(0,120000)+'\\n[文件内容过长，后续内容未加入本轮上下文]':raw;
+        extractedText=raw.length>120000?raw.slice(0,120000)+'\n[文件内容过长，后续内容未加入本轮上下文]':raw;
       }
       setPendingMedia({kind,data,name:file.name,size:file.size,mime:file.type||'application/octet-stream',extractedText});
       setShowAttach(false);
@@ -269,7 +269,7 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
       if(persona)requestMessages.push({role:'system',content:'当前聊天联系人的资料与角色设定：\n'+persona});
       for(const item of recentMessages){
         const quoted=item.replyToText?'[引用消息：'+(item.replyToMine?'我':(prefs.partnerName||'宋祁'))+'：'+item.replyToText+']\n':'';
-        const fileNote=item.attachmentName?'[用户附加文件：'+item.attachmentName+'，'+formatFileSize(item.attachmentSize||0)+'。'+(item.attachmentText?'文件内容如下：\\n'+item.attachmentText:'文件已保存在聊天记录中，当前格式未提取文本。')+']\\n':'';
+        const fileNote=item.attachmentName?'[用户附加文件：'+item.attachmentName+'，'+formatFileSize(item.attachmentSize||0)+'。'+(item.attachmentText?'文件内容如下：\n'+item.attachmentText:'文件已保存在聊天记录中，当前格式未提取文本。')+']\n':'';
         const imageData=item.imagePath||item.stickerUrl;
         if(imageData?.startsWith('data:image/')){requestMessages.push({role:item.role,content:[{type:'text',text:(quoted+fileNote+item.text)||(item.stickerUrl?'发送了一张贴纸。':'请看看这张图片。')},{type:'image_url',image_url:{url:imageData}}]});}
         else{requestMessages.push({role:item.role,content:quoted+fileNote+item.text});}
