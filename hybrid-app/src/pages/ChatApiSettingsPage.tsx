@@ -7,7 +7,7 @@ import './chat-api-settings.css';
 type Provider = ChatApiProvider;
 type Config = ChatApiConfig;
 type ExtraApi = { baseUrl:string; apiKey:string; model:string };
-type Preset = { id:string; name:string; config:Config };
+type Preset = { id:string; name:string; config:Config };\ntype VoiceApi = { baseUrl:string; apiKey:string; groupId:string; model:string; voiceId:string; speed:number; volume:number; pitch:number };\ntype ImageApi = { provider:'openai'|'novelai'; baseUrl:string; apiKey:string; model:string; width:number; height:number };
 const KEY='xiaowo.chat.api.config.v1';
 const EXTRA_KEY='xiaowo.chat.api.extra.v1';
 const PRESET_KEY='chat.api.presets';
@@ -17,7 +17,7 @@ const defaults:Record<Provider,{baseUrl:string;model:string}>={
   openai:{baseUrl:'',model:''}
 };
 const blank:Config={provider:'deepseek',...defaults.deepseek,apiKey:'',customHeaders:'',temperature:1,maxHistory:40,stream:true};
-const emptyExtra:ExtraApi={baseUrl:'',apiKey:'',model:''};
+const emptyExtra:ExtraApi={baseUrl:'',apiKey:'',model:''};\nconst emptyVoice:VoiceApi={baseUrl:'https://api.minimax.io/v1',apiKey:'',groupId:'',model:'speech-02-turbo',voiceId:'',speed:1,volume:1,pitch:0};\nconst emptyImage:ImageApi={provider:'openai',baseUrl:'',apiKey:'',model:'',width:1024,height:1024};
 type Props={onBack:()=>void};
 function modelsUrl(base:string){const clean=base.trim().replace(/\/+$/,'');return clean.endsWith('/v1')?clean+'/models':clean+'/v1/models';}
 async function fetchModels(api:ExtraApi,headersText=''):Promise<string[]>{
@@ -46,7 +46,7 @@ async function fetchModels(api:ExtraApi,headersText=''):Promise<string[]>{
 export function ChatApiSettingsPage({onBack}:Props){
   const [config,setConfig]=useState<Config>(blank);
   const [secondary,setSecondary]=useState<ExtraApi>(emptyExtra);
-  const [embedding,setEmbedding]=useState<ExtraApi>(emptyExtra);
+  const [embedding,setEmbedding]=useState<ExtraApi>(emptyExtra);\n  const [voice,setVoice]=useState<VoiceApi>(emptyVoice);\n  const [imageApi,setImageApi]=useState<ImageApi>(emptyImage);\n  const [showVoiceKey,setShowVoiceKey]=useState(false);\n  const [showImageKey,setShowImageKey]=useState(false);
   const [presets,setPresets]=useState<Preset[]>([]);
   const [presetName,setPresetName]=useState('');
   const [selectedPreset,setSelectedPreset]=useState('');
@@ -73,7 +73,7 @@ export function ChatApiSettingsPage({onBack}:Props){
       ]);
       if(!live)return;
       setConfig(stored);
-      try{const parsed=JSON.parse(extraRaw||'{}');setSecondary({...emptyExtra,...parsed.secondary});setEmbedding({...emptyExtra,...parsed.embedding})}catch{}
+      try{const parsed=JSON.parse(extraRaw||'{}');setSecondary({...emptyExtra,...parsed.secondary});setEmbedding({...emptyExtra,...parsed.embedding});setVoice({...emptyVoice,...parsed.voice});setImageApi({...emptyImage,...parsed.imageApi})}catch{}
       try{const parsed=JSON.parse(presetRaw||'[]');if(Array.isArray(parsed))setPresets(parsed)}catch{}
       setLoading(false);
     })();
@@ -101,7 +101,7 @@ export function ChatApiSettingsPage({onBack}:Props){
       const [keySaved,headersSaved,extraSaved]=await Promise.all([
         writeSecureValue('chat.api.key',config.apiKey.trim()),
         writeSecureValue('chat.api.headers',config.customHeaders.trim()),
-        writeSecureValue('chat.api.extra',JSON.stringify({secondary,embedding}))
+        writeSecureValue('chat.api.extra',JSON.stringify({secondary,embedding,voice,imageApi}))
       ]);
       if(!keySaved||!headersSaved||!extraSaved){
         sessionStorage.setItem('xiaowo.chat.api.preview-secret',config.apiKey.trim());
@@ -189,7 +189,22 @@ export function ChatApiSettingsPage({onBack}:Props){
         <div className="capi-inline-actions"><button onClick={()=>void pullModels('embedding')} disabled={!!modelBusy}><RefreshCw size={14}/> {modelBusy==='embedding'?'正在获取…':'拉取 Embedding 模型'}</button><button onClick={()=>setEmbedding(emptyExtra)}>清空</button></div>
         {embeddingModels.map(model=><button className="capi-model-chip" key={model} onClick={()=>setEmbedding(old=>({...old,model}))}>{model}</button>)}
       </section>
-      <section className="capi-card"><h2>06 · 语音与图片 API</h2><p className="capi-help">语音合成、语音识别和图片生成使用独立服务配置，不占用聊天模型的地址、Key 或模型。对应功能页接入后会读取各自配置。</p><div className="capi-feature-links"><span>语音 API <small>独立配置入口待接入语音模块</small></span><span>图片 API <small>独立配置入口待接入生图模块</small></span></div></section>
+      <section className="capi-card"><h2>06 · 语音 API（MiniMax）</h2><p className="capi-help">独立于聊天模型保存语音合成配置。当前先保存参数，语音发送与播放链路接入后会读取这些配置。</p>
+        <label className="capi-field"><span>语音 API 地址</span><input value={voice.baseUrl} onChange={e=>setVoice(old=>({...old,baseUrl:e.target.value}))} placeholder="https://api.minimax.io/v1"/></label>
+        <label className="capi-field"><span>语音 API Key</span><div className="capi-key"><input type={showVoiceKey?'text':'password'} value={voice.apiKey} onChange={e=>setVoice(old=>({...old,apiKey:e.target.value}))} placeholder="MiniMax API Key"/><button onClick={()=>setShowVoiceKey(v=>!v)}>{showVoiceKey?<EyeOff size={17}/>:<Eye size={17}/>}</button></div></label>
+        <label className="capi-field"><span>Group ID（可选）</span><input value={voice.groupId} onChange={e=>setVoice(old=>({...old,groupId:e.target.value}))} placeholder="按账号要求填写"/></label>
+        <label className="capi-field"><span>Voice Model</span><input value={voice.model} onChange={e=>setVoice(old=>({...old,model:e.target.value}))} placeholder="speech-02-turbo"/></label>
+        <label className="capi-field"><span>Voice ID</span><input value={voice.voiceId} onChange={e=>setVoice(old=>({...old,voiceId:e.target.value}))} placeholder="例如 female-shaonv"/></label>
+        <div className="capi-param-grid"><label className="capi-field"><span>语速（0.5–2）</span><input type="number" min=".5" max="2" step=".1" value={voice.speed} onChange={e=>setVoice(old=>({...old,speed:Math.max(.5,Math.min(2,Number(e.target.value)||1))}))}/></label><label className="capi-field"><span>音量（0–2）</span><input type="number" min="0" max="2" step=".1" value={voice.volume} onChange={e=>setVoice(old=>({...old,volume:Math.max(0,Math.min(2,Number(e.target.value)||0))}))}/></label><label className="capi-field"><span>音调（-12–12）</span><input type="number" min="-12" max="12" step="1" value={voice.pitch} onChange={e=>setVoice(old=>({...old,pitch:Math.max(-12,Math.min(12,Number(e.target.value)||0))}))}/></label></div>
+      </section>
+      <section className="capi-card"><h2>07 · 图片 API</h2><p className="capi-help">图片生成使用独立配置。GPT/OpenAI 兼容和 NovelAI 分开保存，不会覆盖聊天 API。</p>
+        <div className="capi-provider-grid"><button className={imageApi.provider==='openai'?'active':''} onClick={()=>setImageApi(old=>({...old,provider:'openai'}))}>OpenAI 兼容生图</button><button className={imageApi.provider==='novelai'?'active':''} onClick={()=>setImageApi(old=>({...old,provider:'novelai'}))}>NovelAI</button></div>
+        <label className="capi-field"><span>图片 API 地址</span><input value={imageApi.baseUrl} onChange={e=>setImageApi(old=>({...old,baseUrl:e.target.value}))} placeholder={imageApi.provider==='novelai'?'https://image.novelai.net':'https://api.openai.com/v1'}/></label>
+        <label className="capi-field"><span>图片 API Key</span><div className="capi-key"><input type={showImageKey?'text':'password'} value={imageApi.apiKey} onChange={e=>setImageApi(old=>({...old,apiKey:e.target.value}))} placeholder="图片服务 API Key"/><button onClick={()=>setShowImageKey(v=>!v)}>{showImageKey?<EyeOff size={17}/>:<Eye size={17}/>}</button></div></label>
+        <label className="capi-field"><span>图片模型 / 版本</span><input value={imageApi.model} onChange={e=>setImageApi(old=>({...old,model:e.target.value}))} placeholder={imageApi.provider==='novelai'?'例如 nai-diffusion-4-full':'例如 gpt-image-1'}/></label>
+        <div className="capi-param-grid"><label className="capi-field"><span>宽度</span><input type="number" min="256" max="2048" step="64" value={imageApi.width} onChange={e=>setImageApi(old=>({...old,width:Math.max(256,Math.min(2048,Number(e.target.value)||1024))}))}/></label><label className="capi-field"><span>高度</span><input type="number" min="256" max="2048" step="64" value={imageApi.height} onChange={e=>setImageApi(old=>({...old,height:Math.max(256,Math.min(2048,Number(e.target.value)||1024))}))}/></label></div>
+        <p className="capi-help">图片 API 配置已独立保存；具体生图调用、参考图编辑和 NovelAI 参数仍需在图片工作室功能接入时使用。</p>
+      </section>
       {error&&<div className="capi-error">{error}</div>}{notice&&<div className="capi-notice">{notice}</div>}{testResult&&<div className={testResult.startsWith('连接成功')?'capi-notice':'capi-error'}><strong>连接诊断</strong><br/>{testResult}</div>}
       <button className="capi-test" onClick={()=>void testConnection()} disabled={testing||saving}>{testing?'正在测试连接…':'测试主 API 连接'}</button>
       <button className="capi-save" onClick={()=>void save()} disabled={saving}><Save size={17}/>{saving?'正在保存…':'保存全部 API 配置'}</button>

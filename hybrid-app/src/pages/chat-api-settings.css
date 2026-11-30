@@ -58,3 +58,4 @@
 .capi-feature-links{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
 .capi-feature-links span{padding:11px;border:1px solid #eee;border-radius:11px;font-size:11px;color:#444}
 .capi-feature-links small{display:block;margin-top:5px;color:#999;font-size:9px;line-height:1.5}
+\n.capi-param-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.capi-param-grid .capi-field{min-width:0}.capi-param-grid input{padding:10px 7px}@media(max-width:360px){.capi-param-grid{grid-template-columns:1fr 1fr}}\n
