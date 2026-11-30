@@ -7,5 +7,5 @@
 .ct-header{height:62px;padding-left:16px;padding-right:16px}
 .ct-scroll{padding:18px 17px calc(104px + env(safe-area-inset-bottom))}
 .ct-me{padding-bottom:20px}
-.ct-contact-card{margin-bottom:12px;border-radius:15px}
+.ct-card{margin-bottom:12px;border-radius:15px}
 @media(max-width:380px){.ct-scroll{padding-left:13px;padding-right:13px}}

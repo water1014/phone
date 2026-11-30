@@ -20,5 +20,5 @@
 .wb-header{height:62px;padding-left:16px;padding-right:16px}
 .wb-scroll{padding:18px 17px calc(104px + env(safe-area-inset-bottom))}
 .wb-intro{margin-bottom:18px}
-.wb-card,.wb-entry-card{border-radius:15px}
+.wb-entry{margin-bottom:12px;border-radius:15px}.wb-folder{min-height:66px;margin-bottom:8px;border-radius:13px}
 @media(max-width:380px){.wb-scroll{padding-left:13px;padding-right:13px}}

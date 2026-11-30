@@ -9,8 +9,7 @@ input,textarea,select{font-size:16px;max-width:100%}
 .app-shell{min-height:100svh}
 @supports(height:100dvh){.app-shell{height:100dvh;min-height:100dvh}}
 .conversation-archive,.memory-page{padding-top:env(safe-area-inset-top)}
-.archive-detail-tools button{min-height:36px}
-.archive-row-actions button{width:34px;height:36px}
+.archive-detail-tools .archive-row-actions button{width:34px;height:36px}
 .archive-row-wrap .archive-row{padding-right:122px}
 .memory-actions button{min-height:36px;padding:5px 0}
 .memory-modal textarea{font-size:16px}
