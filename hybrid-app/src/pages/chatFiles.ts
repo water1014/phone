@@ -11,15 +11,16 @@ export function extractChatFileBlocks(text:string,fallbackExtension?:string):Cha
  while((m=htmlFence.exec(text))!==null){const source=m[1]||"";if(/<\/?[a-z][a-z0-9-]*(?:\s|>|\/)/i.test(source)){out.push({filename:"index.html",content:source.trim()});break}}
  if(out.length)return out;
  // Also recover raw HTML pasted after a short explanation, without requiring fences.
- const rawStart=text.search(/<!doctype\s+html|<html\b/i);
+ const rawStart=text.search(htmlFragmentStart);
  if(rawStart>=0){const source=text.slice(rawStart).trim();if(source.length>20)out.push({filename:"index.html",content:source})}
  return out;
 }
+const htmlFragmentStart=/<(?:!doctype\s+html|html\b|body\b|head\b|div\b|section\b|main\b|article\b|header\b|footer\b|nav\b|style\b|script\b|svg\b|table\b|form\b|button\b|canvas\b|ul\b|ol\b|li\b|p\b|h[1-6]\b)/i;
 export function stripChatFileBlocks(text:string,fallbackExtension?:string):string{
  let clean=text.replace(customFilePattern(),"");
  if(fallbackExtension?.toLowerCase()==="html"){
   clean=clean.replace(new RegExp(fence+"\\s*(?:html|htm)?\\s*\\n[\\s\\S]*?\\n"+fence,"gi"),"");
-  const rawStart=clean.search(/<!doctype\s+html|<html\b/i);
+  const rawStart=clean.search(htmlFragmentStart);
   if(rawStart>=0)clean=clean.slice(0,rawStart);
  }
  return clean.replace(/\n{3,}/g,"\n\n").trim();
@@ -50,7 +51,7 @@ export function stripChatFileBlocksForDisplay(text:string,fallbackExtension?:str
   let match:RegExpExecArray|null,lastStart=-1;
   while((match=opening.exec(source))!==null)lastStart=match.index;
   if(lastStart>=0&&source.indexOf(fence,lastStart+fence.length)<0)return source.slice(0,lastStart).trimEnd();
-  const rawStart=source.search(/<!doctype\s+html|<html\b/i);
+  const rawStart=source.search(htmlFragmentStart);
   if(rawStart>=0)return source.slice(0,rawStart).trimEnd();
  }
  return stripChatFileBlocks(source,fallbackExtension);
