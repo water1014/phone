@@ -396,6 +396,21 @@ const rootGradleCandidates = [new URL('build.gradle', root), new URL('build.grad
 const rootGradleFile = rootGradleCandidates.find(existsSync);
 if (!rootGradleFile) throw new Error('Generated Android root Gradle file was not found.');
 let rootGradle = await readFile(rootGradleFile, 'utf8');
+
+// Prefer a Maven Central mirror in CI to avoid transient 429 rate limits from
+// repo.maven.apache.org. Keep mavenCentral() as a fallback repository.
+const addMavenCentralMirror = (source) => source.replace(
+  /mavenCentral\(\)/g,
+  "maven { url 'https://maven.aliyun.com/repository/central' }\\n        mavenCentral()"
+);
+rootGradle = addMavenCentralMirror(rootGradle);
+const settingsCandidates = [new URL('settings.gradle', root), new URL('settings.gradle.kts', root)];
+for (const settingsFile of settingsCandidates) {
+  if (existsSync(settingsFile)) {
+    const settings = await readFile(settingsFile, 'utf8');
+    await writeFile(settingsFile, addMavenCentralMirror(settings), 'utf8');
+  }
+}
 if (!rootGradle.includes('org.jetbrains.kotlin:kotlin-gradle-plugin')) {
   const buildscriptStart = rootGradle.indexOf('buildscript');
   const dependenciesMatch = buildscriptStart >= 0
