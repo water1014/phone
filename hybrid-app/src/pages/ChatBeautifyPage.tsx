@@ -126,19 +126,23 @@ export function ChatBeautifyPage({ onBack }: Props) {
           <div className="chat-message-area chat-messages-area">
             <div className="bp-messages chat-message-list chat-message-list-custom">
               <div className="bp-message chat-message-group msg-bubble-wrapper is-single">
-                <div className="chat-message-row mes partner msg-them" data-is-user="false">
-                  <span className="chat-message-avatar msg-avatar-them-container">祁</span>
+                <div className="chat-message-row mes partner msg-them first_mes last_mes" data-is-user="false">
+                  <span className="chat-message-avatar mesAvatarWrapper msg-avatar-them-container">祁</span>
                   <div className="chat-message-content msg-content-stack">
+                    <div className="chat-message-name mes_name msg-name-custom">宋祁</div>
+                    <div className="chat-reasoning mes_reasoning nuo-thinking-wrap"><button type="button" className="nuo-thinking-panel">思考过程 · 预览示例</button></div>
                     <div className="chat-bubble mes_block partner-bubble bubble-them-custom bubble-deco-them"><p className="mes_text">今天想和你一起把聊天界面布置得漂亮一点。</p></div>
+                    <time className="chat-message-time mes_timer">20:18</time>
                   </div>
                 </div>
               </div>
               <div className="bp-message chat-message-group msg-bubble-wrapper is-single">
-                <div className="chat-message-row mes mine msg-me" data-is-user="true">
+                <div className="chat-message-row mes mine msg-me first_mes last_mes" data-is-user="true">
                   <div className="chat-message-content msg-content-stack">
                     <div className="chat-bubble mes_block mine-bubble bubble-me-custom bubble-deco-me"><p className="mes_text">好呀，我们慢慢调成喜欢的样子。</p></div>
+                    <time className="chat-message-time mes_timer">20:19</time>
                   </div>
-                  <span className="chat-message-avatar user-avatar msg-avatar-me-container">我</span>
+                  <span className="chat-message-avatar user-avatar mesAvatarWrapper msg-avatar-me-container">我</span>
                 </div>
               </div>
             </div>
