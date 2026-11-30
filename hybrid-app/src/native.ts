@@ -68,7 +68,7 @@ export async function nativeChatRequest(
   let listener:{remove:()=>Promise<void>}|null=null;
   try {
     listener=await XiaowoNative.addListener('chatDelta',event=>{
-      if(event.requestId===requestId)onDelta({text:event.text||'',reasoning:event.reasoning||''});
+      if(event.requestId===requestId)onDelta({text:event.text||'',reasoning:event.reasoning||'',usage:event.usage&&typeof event.usage==='object'?event.usage:undefined});
     });
     const abort=()=>{void XiaowoNative.cancelChatRequest({requestId}).catch(()=>{});};
     signal.addEventListener('abort',abort,{once:true});
