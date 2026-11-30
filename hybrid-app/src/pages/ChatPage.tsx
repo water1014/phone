@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { scopeChatCss } from './chatCss';
 import { readChatArchive, writeChatArchive, migrateFlutterChatMessages, writeFlutterConversationBackup, searchFlutterConversationArchive, loadChatStickers, saveChatStickers, type ChatSticker, type StoredChatMessage } from './chatStore';
-import { readLegacyChatData } from '../native';
+import { readLegacyChatData, getRuntimeInfo, nativeSaveGeneratedFile } from '../native';
 import { migrateFlutterChatPreferences } from './chatPreferencesMigration';
 import { captureChatMemory, migrateFlutterMemories, searchChatMemories } from './chatMemory';
 import { loadChatApiConfig, streamChatReply } from './chatApi';
@@ -425,6 +425,18 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
     setDraft(value);
     inputRef.current?.focus();
   }
+  async function saveGeneratedAttachment(file:{name:string;mime:string;dataUrl:string}){
+    try{
+      const runtime=await getRuntimeInfo();
+      if(runtime.available&&runtime.platform==='android'){
+        await nativeSaveGeneratedFile(file.name,file.mime,file.dataUrl);
+        notify('已保存到 下载/小窝/'+file.name);
+      }else{
+        const link=document.createElement('a');link.href=file.dataUrl;link.download=file.name;document.body.appendChild(link);link.click();link.remove();
+        notify('已开始下载 '+file.name);
+      }
+    }catch(error){notify(error instanceof Error?error.message:'文件保存失败');}
+  }
   function formatFileSize(bytes:number){if(bytes<1024)return bytes+' B';if(bytes<1024*1024)return (bytes/1024).toFixed(1)+' KB';return (bytes/1024/1024).toFixed(1)+' MB'}
   function formatTime(value: string) {
     const date = new Date(value);
@@ -478,7 +490,7 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
                   return segments.map((part,index) => <div key={index} className={bubbleClass + (segments.length>1 ? ' chat-bubble-segment chat-bubble-segment-'+(index===0?'first':index===segments.length-1?'last':'middle') : '')} onTouchStart={() => startMessagePress(message.id)} onTouchEnd={cancelMessagePress} onTouchMove={cancelMessagePress} onTouchCancel={cancelMessagePress}>
                     {index===0 && (message.imagePath||message.stickerUrl)?.startsWith('data:image/') && <img className={'chat-message-image mes_img msg-image-wrapper'+(message.stickerUrl?' chat-message-sticker':'')} src={message.imagePath||message.stickerUrl} alt={message.stickerUrl?'聊天贴纸':'聊天图片'} onClick={()=>setImagePreview({src:message.imagePath||message.stickerUrl||'',alt:message.stickerUrl?'聊天贴纸':'聊天图片'})}/>}
                     {index===0 && message.attachmentPath?.startsWith('data:') && <a className="chat-message-file" href={message.attachmentPath} download={message.attachmentName||'附件'}><FilePlus2 size={19}/><span>{message.attachmentName||'附件'}<small>{formatFileSize(message.attachmentSize||0)}</small></span></a>}
-                    {index===0 && message.generatedAttachments?.map((file,fileIndex)=><a className="chat-message-file chat-generated-file" key={fileIndex} href={file.dataUrl} download={file.name}><FilePlus2 size={19}/><span>{file.name}<small>{formatFileSize(file.size)} · 点击保存</small></span></a>)}
+                    {index===0 && message.generatedAttachments?.map((file,fileIndex)=><button type="button" className="chat-message-file chat-generated-file" key={fileIndex} onClick={()=>void saveGeneratedAttachment(file)}><FilePlus2 size={19}/><span>{file.name}<small>{formatFileSize(file.size)} · 点击保存</small></span></button>)}
                     <p className="mes_text">{part}</p>
                   </div>);
                 })()}

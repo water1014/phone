@@ -36,6 +36,44 @@ class XiaowoNativePlugin : Plugin() {
         call.resolve(result)
     }
 
+
+    @PluginMethod
+    fun saveGeneratedFile(call: PluginCall) {
+        val name = call.getString("name")?.substringAfterLast("/")?.substringAfterLast("\\\\") ?: return call.reject("Missing file name")
+        val mime = call.getString("mime") ?: "application/octet-stream"
+        val encoded = call.getString("base64") ?: return call.reject("Missing file data")
+        try {
+            val bytes = android.util.Base64.decode(encoded, android.util.Base64.DEFAULT)
+            val resolver = context.contentResolver
+            val uri: android.net.Uri
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val values = android.content.ContentValues().apply {
+                    put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name)
+                    put(android.provider.MediaStore.MediaColumns.MIME_TYPE, mime)
+                    put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS + "/小窝")
+                    put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1)
+                }
+                uri = resolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                    ?: throw IllegalStateException("无法创建下载文件")
+                resolver.openOutputStream(uri)?.use { it.write(bytes) }
+                    ?: throw IllegalStateException("无法写入下载文件")
+                val ready = android.content.ContentValues().apply { put(android.provider.MediaStore.MediaColumns.IS_PENDING, 0) }
+                resolver.update(uri, ready, null, null)
+            } else {
+                val directory = java.io.File(context.getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS), "小窝")
+                if (!directory.exists()) directory.mkdirs()
+                val output = java.io.File(directory, name)
+                output.writeBytes(bytes)
+                uri = android.net.Uri.fromFile(output)
+            }
+            val result = JSObject()
+            result.put("uri", uri.toString())
+            call.resolve(result)
+        } catch (error: Exception) {
+            call.reject("文件保存失败: ${error.message}", error)
+        }
+    }
+
     private val activeChatRequests = java.util.concurrent.ConcurrentHashMap<String, java.net.HttpURLConnection>()
 
     @PluginMethod

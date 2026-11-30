@@ -18,6 +18,7 @@ interface XiaowoNativePlugin {
   apiRequest(options:{url:string;headers:Record<string,string>;method?:string}): Promise<{status:number;contentType:string;body:string}>;
   chatRequest(options:{url:string;headers:Record<string,string>;body:string;requestId:string}): Promise<{status:number;contentType:string;body?:string}>;
   cancelChatRequest(options:{requestId:string}): Promise<{success:boolean}>;
+  saveGeneratedFile(options:{name:string;mime:string;base64:string}): Promise<{uri:string}>;
   addListener(eventName:'chatDelta',listener:(event:{requestId:string;text:string;reasoning:string})=>void):Promise<{remove:()=>Promise<void>}>;
 }
 
@@ -95,4 +96,12 @@ export async function readLegacySecureValue(key:string): Promise<string> {
 export async function nativeApiRequest(url:string,headers:Record<string,string>,method='GET') {
   try { return await XiaowoNative.apiRequest({url,headers,method}); }
   catch (error) { throw new Error('Android 原生 API 请求失败：'+(error instanceof Error?error.message:String(error))); }
+}
+
+export async function nativeSaveGeneratedFile(name:string,mime:string,dataUrl:string):Promise<string>{
+  const runtime=await getRuntimeInfo();
+  if(!runtime.available||runtime.platform!=='android')throw new Error('当前不是 Android APK 环境');
+  const base64=dataUrl.includes(',')?dataUrl.slice(dataUrl.indexOf(',')+1):dataUrl;
+  const result=await XiaowoNative.saveGeneratedFile({name,mime,base64});
+  return result.uri;
 }
