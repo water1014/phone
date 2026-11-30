@@ -70,7 +70,7 @@ class XiaowoNativePlugin : Plugin() {
             result.put("uri", uri.toString())
             call.resolve(result)
         } catch (error: Exception) {
-            call.reject("文件保存失败: ${error.message}", error)
+            call.reject("文件保存失败: \\${error.message}", error)
         }
     }
 
