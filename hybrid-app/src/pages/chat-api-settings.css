@@ -1,9 +1,9 @@
-.chat-api-page{height:100%;min-height:0;display:flex;flex-direction:column;background:#f8f8f8;color:#202020}
+.chat-api-page{height:100%;min-height:0;display:flex;flex-direction:column;background:#f8f8f8;color:#202020;padding-top:env(safe-area-inset-top)}
 .capi-header{height:70px;flex-shrink:0;display:flex;align-items:center;gap:12px;padding:0 17px;border-bottom:1px solid #eaeaea;background:#fff}
 .capi-header>button{width:38px;height:38px;display:grid;place-items:center;border:1px solid #ededed;border-radius:12px;color:#555}
 .capi-header h1{font-size:17px;font-weight:650;margin:0}
 .capi-header p{font-size:10px;color:#999;margin:4px 0 0}
-.capi-scroll{min-height:0;overflow:auto;padding:14px 14px 28px;display:flex;flex-direction:column;gap:12px}
+.capi-scroll{min-height:0;overflow:auto;padding:14px 14px calc(28px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px}
 .capi-card{padding:16px;background:#fff;border:1px solid #e9e9e9;border-radius:18px}
 .capi-card h2{font-size:12px;font-weight:650;color:#555;margin:0 0 14px}
 .capi-provider-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-bottom:16px}
