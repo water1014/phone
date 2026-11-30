@@ -142,7 +142,7 @@
 
 /* Rebuild trigger: include the matching streamed-scroll fix from ChatPage.tsx. */
 
-/* Nuojiji CSS avatar fallback + compact mobile chat layout */
+/* Xiaowo compact mobile chat layout */
 .chat-avatar-disabled{display:none}
 .chat-header{height:60px}
 .chat-message-list{padding:14px 14px calc(18px + env(safe-area-inset-bottom))}
@@ -158,7 +158,7 @@
 .chat-add-button,.chat-send-button{width:40px;height:40px}
 @media(max-width:380px){.chat-message-content{max-width:86%}.chat-header{height:58px}.chat-composer{padding-left:11px;padding-right:11px}}
 
-/* Nuojiji theme support: metadata and reasoning live outside message bubbles */
+/* Xiaowo message metadata and reasoning layout */
 .chat-message-content{min-width:0}
 .chat-message-name.msg-name-custom{
   display:block;
@@ -175,7 +175,7 @@
   font-weight:500;
 }
 .chat-message-row.mine .chat-message-name.msg-name-custom{align-self:flex-end;margin:0 2px 5px 0}
-.chat-reasoning.nuo-thinking-wrap{
+.chat-reasoning.chat-thinking{
   position:relative;
   display:block;
   width:fit-content;
@@ -188,7 +188,7 @@
   box-shadow:none;
   border-radius:0;
 }
-.chat-reasoning.nuo-thinking-wrap>button{
+.chat-reasoning.chat-thinking>button{
   display:flex;
   align-items:center;
   gap:8px;
@@ -201,7 +201,7 @@
   font-size:12px;
   line-height:1.4;
 }
-.chat-reasoning.nuo-thinking-wrap .nuo-thinking-panel{
+.chat-reasoning.chat-thinking .chat-thinking-panel{
   position:relative;
   box-sizing:border-box;
   width:100%;
@@ -214,7 +214,7 @@
   border-radius:0!important;
   box-shadow:none!important;
 }
-.chat-reasoning.nuo-thinking-wrap .nuo-thinking-panel-text{
+.chat-reasoning.chat-thinking .chat-thinking-panel-text{
   margin:0;
   padding:0;
   color:var(--thinking-content-color,#777);
@@ -225,7 +225,7 @@
   line-height:1.7;
   white-space:pre-wrap;
 }
-.chat-message-row.mine .chat-reasoning.nuo-thinking-wrap{align-self:flex-end;margin-left:auto;margin-right:2px}
+.chat-message-row.mine .chat-reasoning.chat-thinking{align-self:flex-end;margin-left:auto;margin-right:2px}
 .chat-tool-record{margin:0 0 7px}
 
 /* Sentence mode: each sentence is a real bubble, visually joined as one message group */
@@ -242,7 +242,7 @@
 .chat-message-content .chat-bubble-segment-middle:not(:last-child){border-bottom-left-radius:9px!important;border-bottom-right-radius:9px!important}
 .chat-message-content .chat-bubble-segment-last{margin-bottom:0}
 
-/* Thinking is metadata, never a message bubble, even under imported themes. */
+/* Thinking is independent metadata, never part of a message bubble. */
 .chat-page .chat-message-row .chat-reasoning-outside-bubble{
   display:block;
   width:fit-content;
@@ -259,12 +259,6 @@
   border:0!important;
   box-shadow:none!important;
 }
-.chat-page .chat-message-row .chat-reasoning-outside-bubble .nuo-thinking-panel{
-  background:#fff;
-  border:1px solid #ebeef0;
-  box-shadow:0 4px 12px rgba(0,0,0,.04);
-}
-
 .chat-generated-file{margin-top:7px}
 
 /* Message interaction and archive tools */
