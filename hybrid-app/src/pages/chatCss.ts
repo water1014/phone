@@ -23,15 +23,19 @@ function adaptLegacySelector(input: string): string {
 
   // Map Nuojiji's real chat selectors onto Xiaowo's corresponding native nodes.
   const aliases: Array<[RegExp, string]> = [
+    [/\.chat-detail-screen\b/g, '.chat-page'],
     [/\.chat-header-custom\b/g, '.chat-header'],
     [/\.chat-messages-area\b/g, '.chat-message-area'],
     [/\.chat-message-list-custom\b/g, '.chat-message-list'],
     [/\.input-area-custom\b/g, '.chat-composer'],
     [/\.input-row-wrapper\b/g, '.chat-input-shell'],
+    [/\.input-action-bar-custom\b/g, '.chat-input-shell'],
     [/\.input-box-custom\b/g, '.chat-input-shell textarea'],
     [/\.input-btn-plus\b/g, '.chat-add-button'],
     [/\.msg-bubble-wrapper\b/g, '.chat-message-group'],
     [/\.msg-content-stack\b/g, '.chat-message-content'],
+    [/\.msg-image-wrapper\s+img\b/g, '.chat-message-image'],
+    [/\.msg-image-wrapper\b/g, '.chat-message-image'],
     [/\.msg-them\b/g, '.chat-message-row.partner'],
     [/\.msg-me\b/g, '.chat-message-row.mine'],
     [/\.bubble-them-custom\b/g, '.partner-bubble'],
