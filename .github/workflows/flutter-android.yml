@@ -96,6 +96,14 @@ jobs:
           manifest = Path("android/app/src/main/AndroidManifest.xml")
           source = manifest.read_text()
           permission = '    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"/>'
+          extra_permissions = [
+              'android.permission.MODIFY_AUDIO_SETTINGS',
+              'android.permission.ACCESS_NOTIFICATION_POLICY',
+          ]
+          for extra_permission in extra_permissions:
+              tag = f'<uses-permission android:name="{extra_permission}"/>'
+              if extra_permission not in source:
+                  source = source.replace("<application", f"    {tag}\\n    <application", 1)
           if "android.permission.QUERY_ALL_PACKAGES" not in source:
               source = source.replace("<application", permission + "\n    <application", 1)
 
@@ -170,6 +178,152 @@ jobs:
                                       result.error("APP_LIST_FAILED", error.message, null)
                                   }
                               }
+                              "getDeviceInfo" -> {
+                                  result.success(mapOf(
+                                      "brand" to Build.BRAND,
+                                      "manufacturer" to Build.MANUFACTURER,
+                                      "model" to Build.MODEL,
+                                      "device" to Build.DEVICE,
+                                      "androidVersion" to Build.VERSION.RELEASE,
+                                      "sdkInt" to Build.VERSION.SDK_INT
+                                  ))
+                              }
+                              "getBatteryStatus" -> {
+                                  try {
+                                      val manager = getSystemService(Context.BATTERY_SERVICE) as BatteryManager
+                                      val level = manager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY).coerceIn(0, 100)
+                                      val intent = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+                                      val status = intent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
+                                      val plugged = intent?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0
+                                      val charging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL
+                                      result.success(mapOf(
+                                          "level" to level,
+                                          "charging" to charging,
+                                          "status" to when (status) {
+                                              BatteryManager.BATTERY_STATUS_CHARGING -> "charging"
+                                              BatteryManager.BATTERY_STATUS_FULL -> "full"
+                                              BatteryManager.BATTERY_STATUS_DISCHARGING -> "discharging"
+                                              BatteryManager.BATTERY_STATUS_NOT_CHARGING -> "not_charging"
+                                              else -> "unknown"
+                                          },
+                                          "plugged" to when (plugged) {
+                                              BatteryManager.BATTERY_PLUGGED_AC -> "ac"
+                                              BatteryManager.BATTERY_PLUGGED_USB -> "usb"
+                                              BatteryManager.BATTERY_PLUGGED_WIRELESS -> "wireless"
+                                              else -> "none"
+                                          }
+                                      ))
+                                  } catch (error: Exception) {
+                                      result.error("BATTERY_READ_FAILED", error.message, null)
+                                  }
+                              }
+                              "openApp" -> {
+                                  val target = call.argument<String>("packageName")?.trim().orEmpty()
+                                  val launch = if (target.isEmpty()) null else packageManager.getLaunchIntentForPackage(target)
+                                  if (launch == null) {
+                                      result.success(false)
+                                  } else {
+                                      launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                      startActivity(launch)
+                                      result.success(true)
+                                  }
+                              }
+                              "getSoundState" -> {
+                                  try {
+                                      val audio = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                                      val notifications = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                                      fun volume(stream: Int): Map<String, Int> {
+                                          val max = audio.getStreamMaxVolume(stream).coerceAtLeast(1)
+                                          val current = audio.getStreamVolume(stream).coerceIn(0, max)
+                                          return mapOf("current" to current, "max" to max, "percent" to (current * 100 / max))
+                                      }
+                                      result.success(mapOf(
+                                          "ringerMode" to when (audio.ringerMode) {
+                                              AudioManager.RINGER_MODE_NORMAL -> "normal"
+                                              AudioManager.RINGER_MODE_VIBRATE -> "vibrate"
+                                              else -> "silent"
+                                          },
+                                          "dnd" to when (notifications.currentInterruptionFilter) {
+                                              NotificationManager.INTERRUPTION_FILTER_ALL -> "off"
+                                              NotificationManager.INTERRUPTION_FILTER_PRIORITY -> "priority"
+                                              NotificationManager.INTERRUPTION_FILTER_ALARMS -> "alarms"
+                                              NotificationManager.INTERRUPTION_FILTER_NONE -> "total_silence"
+                                              else -> "unknown"
+                                          },
+                                          "dndAccessGranted" to notifications.isNotificationPolicyAccessGranted,
+                                          "music" to volume(AudioManager.STREAM_MUSIC),
+                                          "ring" to volume(AudioManager.STREAM_RING),
+                                          "notification" to volume(AudioManager.STREAM_NOTIFICATION),
+                                          "alarm" to volume(AudioManager.STREAM_ALARM)
+                                      ))
+                                  } catch (error: Exception) {
+                                      result.error("SOUND_STATE_FAILED", error.message, null)
+                                  }
+                              }
+                              "setSound" -> {
+                                  try {
+                                      val audio = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                                      val notifications = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                                      val mode = call.argument<String>("mode")
+                                      val streamName = call.argument<String>("stream")
+                                      val level = call.argument<Int>("level")
+                                      val dnd = call.argument<String>("dnd")
+                                      val changed = mutableListOf<String>()
+                                      if (mode != null) {
+                                          audio.ringerMode = when (mode) {
+                                              "normal" -> AudioManager.RINGER_MODE_NORMAL
+                                              "vibrate" -> AudioManager.RINGER_MODE_VIBRATE
+                                              "silent" -> AudioManager.RINGER_MODE_SILENT
+                                              else -> throw IllegalArgumentException("Unsupported ringer mode")
+                                          }
+                                          changed.add("ringerMode")
+                                      }
+                                      if (streamName != null && level != null) {
+                                          val stream = when (streamName) {
+                                              "music" -> AudioManager.STREAM_MUSIC
+                                              "ring" -> AudioManager.STREAM_RING
+                                              "notification" -> AudioManager.STREAM_NOTIFICATION
+                                              "alarm" -> AudioManager.STREAM_ALARM
+                                              else -> throw IllegalArgumentException("Unsupported audio stream")
+                                          }
+                                          val max = audio.getStreamMaxVolume(stream)
+                                          val target = (level.coerceIn(0, 100) * max / 100.0).toInt().coerceIn(0, max)
+                                          audio.setStreamVolume(stream, target, 0)
+                                          changed.add("volume:$streamName")
+                                      } else if (streamName != null || level != null) {
+                                          throw IllegalArgumentException("Volume change requires both stream and level")
+                                      }
+                                      if (dnd != null) {
+                                          if (!notifications.isNotificationPolicyAccessGranted) {
+                                              result.success(mapOf(
+                                                  "success" to false,
+                                                  "permissionRequired" to true,
+                                                  "message" to "需要先在 Android 系统设置中授予小窝勿扰访问权限"
+                                              ))
+                                              return@setMethodCallHandler
+                                          }
+                                          notifications.setInterruptionFilter(
+                                              if (dnd == "on") NotificationManager.INTERRUPTION_FILTER_PRIORITY
+                                              else if (dnd == "off") NotificationManager.INTERRUPTION_FILTER_ALL
+                                              else throw IllegalArgumentException("Unsupported DND state")
+                                          )
+                                          changed.add("dnd")
+                                      }
+                                      result.success(mapOf("success" to true, "changed" to changed))
+                                  } catch (error: SecurityException) {
+                                      result.success(mapOf(
+                                          "success" to false,
+                                          "permissionRequired" to true,
+                                          "message" to (error.message ?: "Android 系统权限不足")
+                                      ))
+                                  } catch (error: Exception) {
+                                      result.error("SOUND_CHANGE_FAILED", error.message, null)
+                                  }
+                              }
+                              "openNotificationPolicySettings" -> {
+                                  startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                                  result.success(null)
+                              }
                               "openAccessibilitySettings" -> {
                                   startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
                                   result.success(null)
@@ -189,8 +343,14 @@ jobs:
           imports = """
           import android.content.ComponentName
           import android.content.Intent
+          import android.content.IntentFilter
+          import android.content.Context
           import android.provider.Settings
           import android.content.pm.PackageManager
+          import android.os.BatteryManager
+          import android.os.Build
+          import android.media.AudioManager
+          import android.app.NotificationManager
           import io.flutter.embedding.engine.FlutterEngine
           import io.flutter.plugin.common.MethodChannel
           """
