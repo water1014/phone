@@ -39,7 +39,6 @@ class _AppFocusLockPageState extends State<AppFocusLockPage> {
   bool _loading = true;
   bool _serviceEnabled = false;
   bool _checkingService = false;
-  bool _generatingMessages = false;
 
   @override
   void initState() { super.initState(); _load(); _refreshService(); }
