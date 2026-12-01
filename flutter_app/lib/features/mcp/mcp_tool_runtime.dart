@@ -5,6 +5,7 @@ import 'package:path_provider/path_provider.dart';
 import 'mcp_store.dart';
 import '../chat/chat_memory_store.dart';
 import '../music/music_page.dart';
+import '../workshop/workshop_store.dart';
 
 typedef ToolApproval = Future<bool> Function(String title, String detail);
 
@@ -88,6 +89,28 @@ class McpToolRuntime {
     }
 
     switch (name) {
+      case 'list_workshop_apps':
+        final apps = await WorkshopStore.listProjects(publishedOnly: true);
+        return jsonEncode(apps.map((app) => {
+          'id': app.id,
+          'name': app.name,
+          'description': app.description,
+          'files': app.files,
+        }).toList());
+      case 'read_workshop_app':
+        final appId = (arguments['app_id'] ?? '').toString().trim();
+        if (appId.isEmpty) throw Exception('请提供工坊应用编号');
+        final apps = await WorkshopStore.listProjects(publishedOnly: true);
+        if (!apps.any((app) => app.id == appId)) throw Exception('应用不存在或尚未发布，宋祁只能读取已发布的工坊应用');
+        return WorkshopStore.readAppContext(appId);
+      case 'write_workshop_app_data':
+        final appId = (arguments['app_id'] ?? '').toString().trim();
+        final rawData = arguments['data'];
+        if (appId.isEmpty || rawData is! Map) throw Exception('请提供应用编号和 JSON 数据对象');
+        final apps = await WorkshopStore.listProjects(publishedOnly: true);
+        if (!apps.any((app) => app.id == appId)) throw Exception('应用不存在或尚未发布，不能写入');
+        final updated = await WorkshopStore.writeAppData(appId, Map<String, dynamic>.from(rawData));
+        return jsonEncode({'success': true, 'app': updated.name, 'saved': 'data.json', 'data': await WorkshopStore.readAppData(appId)});
       case 'search_memories':
         final query = (arguments['query'] ?? '').toString();
         final matches = await ChatMemoryStore.searchMemories(query, limit: 8);
