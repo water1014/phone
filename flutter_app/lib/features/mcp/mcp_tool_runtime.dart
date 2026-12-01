@@ -148,6 +148,17 @@ class McpToolRuntime {
         if (project == null) throw Exception('没有找到这个工坊项目');
         final existed = project.files.contains(fileName);
         final updated = await WorkshopStore.writeFile(projectId, fileName, content);
+        if (updated.name == 'AI生成文件') {
+          final root = await getApplicationDocumentsDirectory();
+          final directory = Directory('${root.path}/chat_generated');
+          if (!await directory.exists()) await directory.create(recursive: true);
+          final target = File('${directory.path}/$fileName');
+          final temporary = File('${target.path}.tmp-${DateTime.now().microsecondsSinceEpoch}');
+          await temporary.writeAsString(content, flush: true);
+          if (await target.exists()) await target.delete();
+          await temporary.rename(target.path);
+          await File('${target.path}.source.txt').writeAsString(content, flush: true);
+        }
         return jsonEncode({
           'success': true,
           'project_id': updated.id,
@@ -165,6 +176,13 @@ class McpToolRuntime {
         if (project == null) throw Exception('没有找到这个工坊项目');
         if (!project.files.contains(fileName)) throw Exception('项目中不存在文件：$fileName');
         final updated = await WorkshopStore.deleteFile(projectId, fileName);
+        if (project.name == 'AI生成文件') {
+          final root = await getApplicationDocumentsDirectory();
+          final local = File('${root.path}/chat_generated/$fileName');
+          if (await local.exists()) await local.delete();
+          final sidecar = File('${local.path}.source.txt');
+          if (await sidecar.exists()) await sidecar.delete();
+        }
         return jsonEncode({
           'success': true,
           'project_id': updated.id,
@@ -721,6 +739,13 @@ class McpToolRuntime {
           final project = await WorkshopStore.getProject(projectId);
           if (project == null || !project.files.contains(filename)) throw Exception('工坊项目中没有找到这个文件');
           await WorkshopStore.deleteFile(projectId, filename);
+          if (project.name == 'AI生成文件') {
+            final root = await getApplicationDocumentsDirectory();
+            final local = File('${root.path}/chat_generated/$filename');
+            if (await local.exists()) await local.delete();
+            final sidecar = File('${local.path}.source.txt');
+            if (await sidecar.exists()) await sidecar.delete();
+          }
           deleted = true;
         } else {
           final projectDeleted = await WorkshopStore.deleteGeneratedFile(filename);
