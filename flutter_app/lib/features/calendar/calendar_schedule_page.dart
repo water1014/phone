@@ -62,6 +62,30 @@ class _CalendarSchedulePageState extends State<CalendarSchedulePage> {
         }
       } catch (_) {}
     }
+    final assistantRaw = prefs.getString('xiaowo.assistant.schedules.v1');
+    if (assistantRaw != null) {
+      try {
+        final decoded = jsonDecode(assistantRaw);
+        if (decoded is List) {
+          for (final item in decoded.whereType<Map>()) {
+            final map = Map<String, dynamic>.from(item);
+            final timestamp = (map['timestamp'] as num?)?.toInt();
+            final title = (map['title'] ?? '').toString().trim();
+            if (timestamp == null || title.isEmpty) continue;
+            final date = DateTime.fromMillisecondsSinceEpoch(timestamp);
+            loaded.add(_CalendarEvent(
+              id: 'assistant:${map['id']}',
+              title: title,
+              note: (map['note'] ?? '').toString(),
+              date: date,
+              time: '${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}',
+              category: '宋祁',
+              done: map['done'] == true,
+            ));
+          }
+        }
+      } catch (_) {}
+    }
     final courseRaw = prefs.getString(_courseStorageKey);
     final loadedCourses = <_CourseItem>[];
     if (courseRaw != null) {
@@ -93,10 +117,28 @@ class _CalendarSchedulePageState extends State<CalendarSchedulePage> {
 
   Future<void> _persist() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(
-      _storageKey,
-      jsonEncode(_events.map((event) => event.toJson()).toList()),
-    );
+    final ownEvents = _events.where((event) => !event.id.startsWith('assistant:')).toList();
+    final assistantEvents = _events.where((event) => event.id.startsWith('assistant:')).toList();
+    await prefs.setString(_storageKey, jsonEncode(ownEvents.map((event) => event.toJson()).toList()));
+    final raw = prefs.getString('xiaowo.assistant.schedules.v1') ?? '[]';
+    final decoded = jsonDecode(raw);
+    final existing = decoded is List
+        ? decoded.whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList()
+        : <Map<String, dynamic>>[];
+    final updated = <Map<String, dynamic>>[];
+    for (final event in assistantEvents) {
+      final id = event.id.substring('assistant:'.length);
+      final previous = existing.where((item) => item['id'] == id).firstOrNull ?? <String, dynamic>{};
+      updated.add({
+        ...previous,
+        'id': id,
+        'title': event.title,
+        'note': event.note,
+        'timestamp': DateTime(event.date.year, event.date.month, event.date.day, int.tryParse(event.time.split(':').first) ?? event.date.hour, int.tryParse(event.time.split(':').last) ?? event.date.minute).millisecondsSinceEpoch,
+        'done': event.done,
+      });
+    }
+    await prefs.setString('xiaowo.assistant.schedules.v1', jsonEncode(updated));
   }
 
   Future<void> _persistCourses() async {
