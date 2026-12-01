@@ -9,7 +9,7 @@ class ChatPreferences {
     this.showTime = true,
     this.compact = true,
     this.enterSend = true,
-    this.showReasoning = true,
+    this.showReasoning = false,
     this.narratorEnabled = true,
     this.additionalSystemPrompt = '',
     this.worldbookEnabled = false,
@@ -184,13 +184,21 @@ abstract final class ChatPreferenceStore {
       await prefs.setBool('chat.showAvatar', false);
       await prefs.setBool('chat.avatarSettingMigrated.v1', true);
     }
+    final reasoningDefaultMigrated = prefs.getBool('chat.reasoningDefaultHidden.v1') ?? false;
+    if (!reasoningDefaultMigrated) {
+      // Older builds defaulted this on and wrote that default on unrelated
+      // preference saves. Start with it hidden once, while preserving any
+      // explicit choice made after this migration.
+      await prefs.setBool('chat.showReasoning', false);
+      await prefs.setBool('chat.reasoningDefaultHidden.v1', true);
+    }
     value.value = ChatPreferences(
       showAvatar: showAvatar,
       showName: prefs.getBool('chat.showName') ?? true,
       showTime: prefs.getBool('chat.showTime') ?? true,
       compact: prefs.getBool('chat.compact') ?? true,
       enterSend: prefs.getBool('chat.enterSend') ?? true,
-      showReasoning: prefs.getBool('chat.showReasoning') ?? true,
+      showReasoning: prefs.getBool('chat.showReasoning') ?? false,
       narratorEnabled: prefs.getBool('chat.narratorEnabled') ?? true,
       additionalSystemPrompt: prefs.getString('chat.additionalSystemPrompt') ?? '',
       worldbookEnabled: prefs.getBool('chat.worldbookEnabled') ?? false,
