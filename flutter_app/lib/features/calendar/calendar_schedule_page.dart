@@ -128,7 +128,7 @@ class _CalendarSchedulePageState extends State<CalendarSchedulePage> {
     final updated = <Map<String, dynamic>>[];
     for (final event in assistantEvents) {
       final id = event.id.substring('assistant:'.length);
-      final previous = existing.where((item) => item['id'] == id).firstOrNull ?? <String, dynamic>{};
+      final previous = existing.firstWhere((item) => item['id'] == id, orElse: () => <String, dynamic>{});
       updated.add({
         ...previous,
         'id': id,
