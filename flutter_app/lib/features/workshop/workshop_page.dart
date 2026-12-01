@@ -659,13 +659,42 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> with WidgetsBin
     }
   }
 
+  void _showBridgeHelp() {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('小窝数据接口'),
+        content: const SingleChildScrollView(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Text('发布应用后，宋祁可以在聊天中读取应用介绍、源码摘要和 data.json，也可以在获得确认后更新应用数据。'),
+            SizedBox(height: 12),
+            Text('读取数据', style: TextStyle(fontWeight: FontWeight.w600)),
+            SizedBox(height: 5),
+            SelectableText('const data = await Xiaowo.getData();'),
+            SizedBox(height: 12),
+            Text('保存数据', style: TextStyle(fontWeight: FontWeight.w600)),
+            SizedBox(height: 5),
+            SelectableText('await Xiaowo.setData({ todos: [], count: 0 });'),
+            SizedBox(height: 12),
+            Text('监听宋祁更新的数据', style: TextStyle(fontWeight: FontWeight.w600)),
+            SizedBox(height: 5),
+            SelectableText('Xiaowo.onDataChange(data => render(data));'),
+            SizedBox(height: 12),
+            Text('数据保存在本机。setData 会整体替换 data.json，请先读取旧数据再合并，避免覆盖已有字段。'),
+          ]),
+        ),
+        actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('知道了'))],
+      ),
+    );
+  }
+
   Future<void> _askAiToBuild() async {
     final project = _project;
     if (project == null) return;
     final prompt = '''请帮我制作一个可以在手机上运行的小应用，项目名称是「${project.name}」。
 用途和需求：${project.description.isEmpty ? '请先根据应用名称设计一个实用、完整、易用的版本' : project.description}
 
-请输出一个完整、可直接运行的单文件 HTML 应用，文件名必须是 index.html，CSS 和 JavaScript 都内嵌在 HTML 中。
+请输出一个完整、可直接运行的单文件 HTML 应用，文件名必须是 index.html，CSS 和 JavaScript 都内嵌在 HTML 中。\n如果需要保存业务数据，请使用小窝桥接接口：await Xiaowo.getData() 读取 JSON 对象，await Xiaowo.setData(newData) 保存完整 JSON 对象，Xiaowo.onDataChange(data => render(data)) 监听宋祁在聊天中写入的数据。首次调用请放在页面加载完成后；保存时先读取并合并旧数据，不要无故覆盖字段。
 要求：
 1. 适配手机屏幕，交互完整，视觉简洁精致。
 2. 不依赖外部 CDN、服务器或第三方在线资源，尽量离线可用。
@@ -778,7 +807,7 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> with WidgetsBin
         title: Text(project?.name ?? '项目编辑器', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
         actions: [
           IconButton(tooltip: '编辑项目资料', onPressed: _saving ? null : _editProjectDetails, icon: const Icon(Icons.edit_outlined)),
-          IconButton(tooltip: '让宋祁帮我制作', onPressed: _askAiToBuild, icon: const Icon(Icons.auto_awesome_outlined)),
+          IconButton(tooltip: '小窝数据接口', onPressed: _showBridgeHelp, icon: const Icon(Icons.hub_outlined)),\n          IconButton(tooltip: '让宋祁帮我制作', onPressed: _askAiToBuild, icon: const Icon(Icons.auto_awesome_outlined)),
           IconButton(tooltip: '导入文件', onPressed: _importFile, icon: const Icon(Icons.file_upload_outlined)),
           IconButton(tooltip: '预览应用', onPressed: _preview, icon: const Icon(Icons.play_arrow_rounded)),
           IconButton(tooltip: '保存', onPressed: _saving ? null : () => _save(), icon: const Icon(Icons.save_outlined)),
