@@ -233,6 +233,27 @@ button {
     return updated;
   }
 
+  static Future<WorkshopProject> deleteFile(String id, String fileName) async {
+    final safeName = validateFileName(fileName);
+    if (safeName == 'index.html') {
+      throw StateError('不能删除应用入口 index.html');
+    }
+    final project = await getProject(id);
+    if (project == null) throw StateError('项目不存在');
+    if (!project.files.contains(safeName)) throw StateError('项目中没有这个文件');
+    if (project.files.length <= 1) throw StateError('项目至少需要保留一个文件');
+    final directory = await _projectDirectory(id);
+    final updated = project.copyWith(
+      files: project.files.where((name) => name != safeName).toList(),
+      updatedAt: DateTime.now(),
+    );
+    await _writeMetadata(directory, updated);
+    final file = File('${directory.path}/$safeName');
+    if (await file.exists()) await file.delete();
+    await refreshPublished();
+    return updated;
+  }
+
   static Future<WorkshopProject> addFile(String id, String fileName) async {
     final safeName = validateFileName(fileName);
     final project = await getProject(id);
