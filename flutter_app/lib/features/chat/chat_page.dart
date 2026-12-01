@@ -1385,7 +1385,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
           }
         }
         if (cancelToken.isCancelled || !hasReplySlot()) return;
-        final outputSize = await outputFile.length();
+        final outputSize = generatedBytes.length;
         final current = _messages[replyIndex];
         setState(() {
           _messages[replyIndex] = _ChatMessage(
