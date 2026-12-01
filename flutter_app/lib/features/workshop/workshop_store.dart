@@ -222,7 +222,7 @@ button {
   static Future<WorkshopProject> saveGeneratedFile({
     required String fileName,
     required String content,
-    bool overwriteExisting = false,
+    bool overwriteExisting = true,
   }) async {
     final safeName = validateFileName(fileName);
     final projects = await listProjects();
@@ -250,6 +250,22 @@ button {
       targetName = '$stem ($suffix)$extension';
     }
     return writeFile(project.id, targetName, content);
+  }
+
+  static Future<WorkshopProject?> findGeneratedFilesProject() async {
+    final projects = await listProjects();
+    for (final project in projects) {
+      if (project.name == 'AI生成文件') return project;
+    }
+    return null;
+  }
+
+  static Future<bool> deleteGeneratedFile(String fileName) async {
+    final safeName = validateFileName(fileName);
+    final project = await findGeneratedFilesProject();
+    if (project == null || !project.files.contains(safeName)) return false;
+    await deleteFile(project.id, safeName);
+    return true;
   }
 
   static Future<String> readFile(String id, String fileName) async {
@@ -619,8 +635,6 @@ button {
   ) async {
     final oldSafe = validateFileName(oldName);
     final newSafe = validateFileName(newName);
-    if (oldSafe == 'index.html') throw StateError('不能重命名应用入口 index.html');
-    if (newSafe == 'index.html') throw StateError('不能覆盖应用入口 index.html');
     if (oldSafe == newSafe) {
       final unchanged = await getProject(id);
       if (unchanged == null) throw StateError('项目不存在');
