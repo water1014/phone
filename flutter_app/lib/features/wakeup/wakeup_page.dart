@@ -141,7 +141,7 @@ class _WakeupPageState extends State<WakeupPage> {
         const Spacer(),
         Text((value * 100).round().toString() + '%', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
       ]),
-      Slider(value: value.clamp(0, 1),
+      Slider(value: value.clamp(0, 1).toDouble(),
         onChanged: (v) => setState(() {
           if (name == 'Drive') _drive = v;
           if (name == 'Tone') _tone = v;
