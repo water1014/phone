@@ -12,6 +12,7 @@ class _WakeupPageState extends State<WakeupPage> {
   static const _stateKey = 'xiaowo.wakeup.state.v1';
   static const _eventsKey = 'xiaowo.wakeup.events.v1';
   double _drive = .45, _tone = .5, _drift = .2;
+  int _startHour = 8, _endHour = 23, _minInterval = 90, _dailyLimit = 3;
   bool _paused = true, _loading = true;
   List<Map<String, dynamic>> _events = [];
 
@@ -27,6 +28,10 @@ class _WakeupPageState extends State<WakeupPage> {
       _tone = (state['tone'] as num?)?.toDouble() ?? .5;
       _drift = (state['drift'] as num?)?.toDouble() ?? .2;
       _paused = state['paused'] as bool? ?? true;
+      _startHour = ((state['startHour'] as num?)?.toInt() ?? 8).clamp(0, 23);
+      _endHour = ((state['endHour'] as num?)?.toInt() ?? 23).clamp(0, 23);
+      _minInterval = ((state['minIntervalMinutes'] as num?)?.toInt() ?? 90).clamp(15, 720);
+      _dailyLimit = ((state['dailyLimit'] as num?)?.toInt() ?? 3).clamp(1, 20);
       _events = events.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).take(80).toList();
     } catch (_) { _events = []; }
     if (mounted) setState(() => _loading = false);
@@ -36,6 +41,8 @@ class _WakeupPageState extends State<WakeupPage> {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_stateKey, jsonEncode({
       'drive': _drive, 'tone': _tone, 'drift': _drift, 'paused': _paused,
+      'startHour': _startHour, 'endHour': _endHour,
+      'minIntervalMinutes': _minInterval, 'dailyLimit': _dailyLimit,
       'updatedAt': DateTime.now().toIso8601String(),
     }));
     _events.insert(0, {
@@ -75,7 +82,7 @@ class _WakeupPageState extends State<WakeupPage> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
               const Expanded(child: Text('唤醒状态', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600))),
-              Text(_paused ? '已暂停' : '配置已开启',
+              Text(_paused ? '已暂停' : '配置已开启 · 等待后台调度接入',
                 style: TextStyle(fontSize: 11, color: _paused ? Colors.black54 : const Color(0xFF39734A))),
             ]),
             const SizedBox(height: 8),
@@ -93,6 +100,58 @@ class _WakeupPageState extends State<WakeupPage> {
         _control('Drive', '短期激活驱动力', _drive),
         _control('Tone', '近期活跃底色', _tone),
         _control('Drift', '惯性随机波动', _drift),
+        const SizedBox(height: 14),
+        Container(
+          padding: const EdgeInsets.all(15),
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(15),
+            border: Border.all(color: const Color(0xFFE6E7EA))),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('后台唤醒规则', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 5),
+            const Text('先在这里设定宋祁可以主动活动的时间和频率。真正的 Android 定时任务与主动消息执行器仍需接入，当前修改只保存规则，不会在后台自动发消息。',
+              style: TextStyle(fontSize: 11, height: 1.55, color: Color(0xFF858A92))),
+            const SizedBox(height: 14),
+            Row(children: [
+              const Expanded(child: Text('允许活动时段', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500))),
+              DropdownButton<int>(
+                value: _startHour,
+                underline: const SizedBox.shrink(),
+                items: List.generate(24, (hour) => DropdownMenuItem(value: hour, child: Text('${hour.toString().padLeft(2, '0')}:00'))),
+                onChanged: (value) => value == null ? null : _updateRule(() => _startHour = value, '调整允许活动开始时间'),
+              ),
+              const Padding(padding: EdgeInsets.symmetric(horizontal: 5), child: Text('至', style: TextStyle(fontSize: 11, color: Color(0xFF858A92)))),
+              DropdownButton<int>(
+                value: _endHour,
+                underline: const SizedBox.shrink(),
+                items: List.generate(24, (hour) => DropdownMenuItem(value: hour, child: Text('${hour.toString().padLeft(2, '0')}:00'))),
+                onChanged: (value) => value == null ? null : _updateRule(() => _endHour = value, '调整允许活动结束时间'),
+              ),
+            ]),
+            const SizedBox(height: 8),
+            Row(children: [
+              const Expanded(child: Text('最短唤醒间隔', style: TextStyle(fontSize: 12))),
+              Text(_intervalLabel(_minInterval), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+            ]),
+            Slider(
+              value: _minInterval.toDouble(), min: 15, max: 720, divisions: 47,
+              onChanged: (value) => setState(() => _minInterval = value.round()),
+              onChangeEnd: (_) => _save('调整最短唤醒间隔', '最短间隔：${_intervalLabel(_minInterval)}'),
+            ),
+            Row(children: [
+              const Expanded(child: Text('每日主动次数上限', style: TextStyle(fontSize: 12))),
+              Text('$_dailyLimit 次', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+            ]),
+            Slider(
+              value: _dailyLimit.toDouble(), min: 1, max: 20, divisions: 19,
+              onChanged: (value) => setState(() => _dailyLimit = value.round()),
+              onChangeEnd: (_) => _save('调整每日主动次数上限', '每日最多 $_dailyLimit 次'),
+            ),
+            Align(alignment: Alignment.centerRight, child: TextButton(
+              onPressed: () => _save('保存后台唤醒规则', '时段 ${_startHour.toString().padLeft(2, '0')}:00 至 ${_endHour.toString().padLeft(2, '0')}:00；间隔 ${_intervalLabel(_minInterval)}；每日上限 $_dailyLimit 次'),
+              child: const Text('保存规则'),
+            )),
+          ]),
+        ),
         const SizedBox(height: 15),
         Row(children: [
           const Text('唤醒与行动记录', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
@@ -129,6 +188,18 @@ class _WakeupPageState extends State<WakeupPage> {
       ],
     ),
   );
+
+  Future<void> _updateRule(VoidCallback update, String title) async {
+    setState(update);
+    await _save(title, '允许时段 ${_startHour.toString().padLeft(2, '0')}:00 至 ${_endHour.toString().padLeft(2, '0')}:00');
+  }
+
+  String _intervalLabel(int minutes) {
+    if (minutes < 60) return '$minutes 分钟';
+    final hours = minutes ~/ 60;
+    final rest = minutes % 60;
+    return rest == 0 ? '$hours 小时' : '$hours 小时 $rest 分钟';
+  }
 
   Widget _control(String name, String description, double value) => Container(
     margin: const EdgeInsets.only(bottom: 8), padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
