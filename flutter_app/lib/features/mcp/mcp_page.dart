@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../app/widgets/app_side_drawer.dart';
 import 'mcp_store.dart';
@@ -14,7 +15,7 @@ class McpPage extends StatefulWidget {
   State<McpPage> createState() => _McpPageState();
 }
 
-class _McpPageState extends State<McpPage> {
+class _McpPageState extends State<McpPage> with WidgetsBindingObserver {
   int _tab = 0;
   bool _loading = true;
   String? _loadError;
@@ -30,7 +31,25 @@ class _McpPageState extends State<McpPage> {
   bool _permissionLoading = true;
 
   @override
-  void initState() { super.initState(); _load(); _loadDevicePermissions(); }
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _load();
+    _loadDevicePermissions();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_loadDevicePermissions());
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
 
   Future<void> _loadDevicePermissions() async {
     if (mounted) setState(() => _permissionLoading = true);
