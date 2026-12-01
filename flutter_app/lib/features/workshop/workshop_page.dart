@@ -411,7 +411,9 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> with WidgetsBin
       final project = await WorkshopStore.getProject(widget.projectId);
       if (project == null) throw StateError('项目不存在');
       if (project.files.isEmpty) throw StateError('项目没有可编辑文件，请重新导入或新建文件');
-      final selected = project.files.contains(_selectedFile) ? _selectedFile! : project.files.first;
+      final selected = project.files.contains(_selectedFile)
+          ? _selectedFile!
+          : project.files.contains('index.html') ? 'index.html' : project.files.first;
       final content = await WorkshopStore.readFile(project.id, selected);
       if (!mounted) return;
       setState(() {
@@ -613,14 +615,23 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> with WidgetsBin
     }
   }
 
-  Future<bool> _confirmReplaceImportedFile(String name) async {
+  String _importTargetName(String sourceName) {
+    final lower = sourceName.toLowerCase();
+    if (lower.endsWith('.html') || lower.endsWith('.htm')) return 'index.html';
+    return sourceName;
+  }
+
+  Future<bool> _confirmReplaceImportedFile(String name, {String? sourceName}) async {
     final project = _project;
     if (project == null || !project.files.contains(name)) return true;
+    final importingHtml = sourceName != null && (sourceName.toLowerCase().endsWith('.html') || sourceName.toLowerCase().endsWith('.htm'));
     return await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('替换已有文件？'),
-        content: Text('项目中已经有「$name」。继续导入会覆盖当前文件内容。'),
+        title: Text(importingHtml ? '替换应用入口？' : '替换已有文件？'),
+        content: Text(importingHtml
+            ? '「$sourceName」将作为应用首页，替换当前不可删除的 index.html。原来的其他文件会保留。'
+            : '项目中已经有「$name」。继续导入会覆盖当前文件内容。'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
@@ -635,6 +646,29 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> with WidgetsBin
     ) == true;
   }
 
+  Future<void> _setAsEntry(String fileName) async {
+    if (_saving || _project == null || fileName == 'index.html') return;
+    final lower = fileName.toLowerCase();
+    if (!lower.endsWith('.html') && !lower.endsWith('.htm')) return;
+    final saved = await _save(quiet: true);
+    if (!saved || !mounted) return;
+    try {
+      final content = await WorkshopStore.readFile(widget.projectId, fileName);
+      final updated = await WorkshopStore.writeFile(widget.projectId, 'index.html', content);
+      if (!mounted) return;
+      setState(() {
+        _project = updated;
+        _selectedFile = 'index.html';
+        _editor.text = content;
+        _dirty = false;
+        _saveStatus = '已设为应用入口';
+      });
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('「$fileName」现在是应用首页，预览会打开它')));
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('设置应用入口失败：$error')));
+    }
+  }
+
   Future<void> _importFile() async {
     try {
       final result = await FilePicker.platform.pickFiles(
@@ -645,8 +679,9 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> with WidgetsBin
       if (result == null || result.files.isEmpty || !mounted) return;
       final picked = result.files.single;
       if (picked.size > 25 * 1024 * 1024) throw StateError('单个文件不能超过 25 MB');
-      final name = WorkshopStore.validateFileName(picked.name);
-      if (!await _confirmReplaceImportedFile(name) || !mounted) return;
+      final sourceName = WorkshopStore.validateFileName(picked.name);
+      final name = _importTargetName(sourceName);
+      if (!await _confirmReplaceImportedFile(name, sourceName: sourceName) || !mounted) return;
       final bytes = picked.bytes ??
           (picked.path == null ? null : await File(picked.path!).readAsBytes());
       if (bytes == null) throw StateError('无法读取所选文件');
@@ -877,8 +912,9 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> with WidgetsBin
         ),
       );
       if (selected == null || !mounted) return;
-      final name = WorkshopStore.validateFileName(selected.uri.pathSegments.last);
-      if (!await _confirmReplaceImportedFile(name) || !mounted) return;
+      final sourceName = WorkshopStore.validateFileName(selected.uri.pathSegments.last);
+      final name = _importTargetName(sourceName);
+      if (!await _confirmReplaceImportedFile(name, sourceName: sourceName) || !mounted) return;
       final length = await selected.length();
       if (length > 25 * 1024 * 1024) throw StateError('单个文件不能超过 25 MB');
       final content = await selected.readAsString();
@@ -1016,12 +1052,15 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> with WidgetsBin
                               padding: EdgeInsets.zero,
                               iconSize: 17,
                               onSelected: (value) {
+                                if (value == 'entry') _setAsEntry(file);
                                 if (value == 'rename') _renameFile(file);
                                 if (value == 'delete') _deleteFile(file);
                               },
-                              itemBuilder: (_) => const [
-                                PopupMenuItem(value: 'rename', child: Text('重命名')),
-                                PopupMenuItem(value: 'delete', child: Text('删除文件')),
+                              itemBuilder: (_) => [
+                                if (file.toLowerCase().endsWith('.html') || file.toLowerCase().endsWith('.htm'))
+                                  const PopupMenuItem(value: 'entry', child: Row(children: [Icon(Icons.home_outlined, size: 18), SizedBox(width: 9), Text('设为应用入口')])) ,
+                                const PopupMenuItem(value: 'rename', child: Text('重命名')),
+                                const PopupMenuItem(value: 'delete', child: Text('删除文件')),
                               ],
                             ),
                         ]),
