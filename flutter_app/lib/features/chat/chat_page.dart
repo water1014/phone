@@ -481,9 +481,25 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
   }
 
   Future<void> _initializeChat() async {
-    await ChatPreferenceStore.load();
-    if (!mounted) return;
-    await _loadChat();
+    try {
+      await ChatPreferenceStore.load();
+      if (!mounted) return;
+      await _loadChat();
+    } catch (error) {
+      // Initialization is launched without awaiting it from initState.
+      // Convert storage/history failures into an in-page state instead of
+      // allowing an uncaught async exception to surface as a red screen.
+      if (!mounted) return;
+      setState(() {
+        _loadingHistory = false;
+        _messages.add(_ChatMessage(
+          text: '聊天记录暂时无法读取：${error.toString().replaceFirst('Exception: ', '')}',
+          mine: false,
+          isSystem: true,
+          time: DateTime.now(),
+        ));
+      });
+    }
   }
 
   String get _draftStorageKey => _activeConversationId.isEmpty
@@ -523,7 +539,9 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     _draftSaveTimer?.cancel();
     final storageKey = _draftStorageKey;
     _draftSaveTimer = Timer(const Duration(milliseconds: 350), () {
-      unawaited(_saveDraft(value, storageKey: storageKey));
+      unawaited(_saveDraft(value, storageKey: storageKey).catchError((error) {
+        debugPrint('Chat draft save failed: $error');
+      }));
     });
   }
 
@@ -692,7 +710,9 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     // Flush the latest text before leaving so a quick navigation does not
     // lose characters still waiting in the debounce timer.
     if (_input.text.isNotEmpty || _activeConversationId.isNotEmpty) {
-      unawaited(_saveDraft(_input.text));
+      unawaited(_saveDraft(_input.text).catchError((error) {
+        debugPrint('Final chat draft save failed: $error');
+      }));
     }
     _messagesScroll.removeListener(_handleScroll);
     _input.dispose();
