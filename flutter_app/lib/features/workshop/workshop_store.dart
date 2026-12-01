@@ -288,7 +288,7 @@ button {
     var totalBytes = 0;
     for (final entry in archive) {
       if (!entry.isFile) continue;
-      final archivePath = entry.name.replaceAll(r'\\', '/');
+      final archivePath = entry.name.replaceAll(String.fromCharCode(92), '/');
       final segments = archivePath.split('/');
       if (archivePath.startsWith('/') ||
           segments.isEmpty ||
