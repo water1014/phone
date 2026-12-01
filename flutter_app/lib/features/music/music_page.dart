@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:audio_service/audio_service.dart';
@@ -1297,7 +1298,7 @@ class _MusicPageState extends State<MusicPage> {
           ])),
         ])),
       ),
-      Expanded(child: _tab == 0 ? _homeContent() : _tab == 1 ? _playlistContent() : _discoverContent()),
+      Expanded(child: _tab == 0 ? _homeContent() : _tab == 1 ? _playlistContent() : _tab == 2 ? _discoverContent() : const _TogetherListeningPage()),
       if (_current != null) _miniPlayer(),
       Padding(
         padding: const EdgeInsets.fromLTRB(18, 2, 18, 10),
@@ -1309,6 +1310,7 @@ class _MusicPageState extends State<MusicPage> {
             _bottomTab(Icons.home_outlined, '首页', 0),
             _bottomTab(Icons.library_music_outlined, '歌单', 1),
             _bottomTab(Icons.search_rounded, '发现', 2),
+            _bottomTab(Icons.headphones_rounded, '一起听', 3),
           ]),
         ),
       ),
@@ -1546,4 +1548,188 @@ class _NetEaseLoginDialogState extends State<_NetEaseLoginDialog> {
       ),
     ],
   );
+}
+
+
+class _TogetherListeningPage extends StatefulWidget {
+  const _TogetherListeningPage();
+
+  @override
+  State<_TogetherListeningPage> createState() => _TogetherListeningPageState();
+}
+
+class _TogetherListeningPageState extends State<_TogetherListeningPage> {
+  final TextEditingController _roomInput = TextEditingController();
+  String _roomCode = '';
+  bool _isHost = false;
+
+  @override
+  void dispose() {
+    _roomInput.dispose();
+    super.dispose();
+  }
+
+  void _createRoom() {
+    final stamp = DateTime.now().millisecondsSinceEpoch.toString();
+    setState(() {
+      _roomCode = stamp.substring(stamp.length - 6);
+      _isHost = true;
+    });
+  }
+
+  void _joinRoom() {
+    final code = _roomInput.text.trim();
+    if (!RegExp(r'^\d{6}$').hasMatch(code)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('请输入 6 位房间号')),
+      );
+      return;
+    }
+    setState(() {
+      _roomCode = code;
+      _isHost = false;
+    });
+    FocusScope.of(context).unfocus();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final song = _MusicPageState._activePage?._current;
+    return _roomCode.isEmpty
+        ? ListView(
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
+            children: [
+              const Text('LISTEN TOGETHER', style: TextStyle(fontSize: 9, letterSpacing: 2.2, color: _muted, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 8),
+              const Text('一起听，让喜欢的歌有回应。', style: TextStyle(fontSize: 22, height: 1.35, color: _ink, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 6),
+              const Text('创建房间，邀请朋友加入同一段音乐时光。', style: TextStyle(fontSize: 11, color: _muted)),
+              const SizedBox(height: 22),
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(color: _ink, borderRadius: BorderRadius.circular(22)),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Icon(Icons.headphones_rounded, color: Colors.white, size: 28),
+                  const SizedBox(height: 18),
+                  const Text('开一个听歌房间', style: TextStyle(fontSize: 19, color: Colors.white, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 7),
+                  const Text('分享房间号，邀请对方来听你正在播放的音乐。', style: TextStyle(fontSize: 11, height: 1.6, color: Color(0xFFCCCCCC))),
+                  const SizedBox(height: 18),
+                  SizedBox(width: double.infinity, height: 46, child: FilledButton(
+                    onPressed: _createRoom,
+                    style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: _ink, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13))),
+                    child: const Text('创建一起听房间', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                  )),
+                ]),
+              ),
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.all(17),
+                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(19), border: Border.all(color: _line)),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Text('加入朋友的房间', style: TextStyle(fontSize: 14, color: _ink, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 6),
+                  const Text('输入对方分享的六位房间号', style: TextStyle(fontSize: 10, color: _muted)),
+                  const SizedBox(height: 13),
+                  Row(children: [
+                    Expanded(child: TextField(
+                      controller: _roomInput,
+                      keyboardType: TextInputType.number,
+                      maxLength: 6,
+                      decoration: InputDecoration(
+                        counterText: '',
+                        hintText: '六位房间号',
+                        filled: true,
+                        fillColor: const Color(0xFFF5F5F5),
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 13, vertical: 13),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                      ),
+                    )),
+                    const SizedBox(width: 9),
+                    SizedBox(height: 46, child: FilledButton(
+                      onPressed: _joinRoom,
+                      style: FilledButton.styleFrom(backgroundColor: _ink, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+                      child: const Text('加入'),
+                    )),
+                  ]),
+                ]),
+              ),
+              const SizedBox(height: 14),
+              const Text('跨设备实时连接与同步播放服务尚未接入。', style: TextStyle(fontSize: 10, height: 1.6, color: _muted)),
+            ],
+          )
+        : ListView(
+            padding: const EdgeInsets.fromLTRB(20, 10, 20, 28),
+            children: [
+              Row(children: [
+                IconButton(onPressed: () => setState(() => _roomCode = ''), icon: const Icon(Icons.chevron_left_rounded, color: _ink)),
+                const Expanded(child: Text('一起听房间', style: TextStyle(fontSize: 17, color: _ink, fontWeight: FontWeight.w700))),
+                const Text('本机预览', style: TextStyle(fontSize: 9, color: _muted)),
+              ]),
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(color: _ink, borderRadius: BorderRadius.circular(22)),
+                child: Column(children: [
+                  const Text('ROOM CODE', style: TextStyle(fontSize: 9, letterSpacing: 2.2, color: Color(0xFFBBBBBB))),
+                  const SizedBox(height: 8),
+                  Text(_roomCode, style: const TextStyle(fontSize: 34, letterSpacing: 7, color: Colors.white, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 14),
+                  Container(padding: const EdgeInsets.all(9), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(13)), child: QrImageView(data: 'xiaowo://together/$_roomCode', size: 118)),
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      await Clipboard.setData(ClipboardData(text: _roomCode));
+                      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('房间号已复制')));
+                    },
+                    icon: const Icon(Icons.copy_rounded, size: 15),
+                    label: const Text('复制房间号'),
+                    style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Color(0xFF666666))),
+                  ),
+                ]),
+              ),
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.all(17),
+                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: _line)),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Text('房间成员', style: TextStyle(fontSize: 13, color: _ink, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 14),
+                  Row(children: [
+                    const CircleAvatar(backgroundColor: Color(0xFFEDEDED), child: Icon(Icons.person_rounded, color: _ink)),
+                    const SizedBox(width: 11),
+                    Expanded(child: Text(_isHost ? '我 · 房间创建者' : '我 · 已加入', style: const TextStyle(fontSize: 11, color: _ink))),
+                    const Text('在线', style: TextStyle(fontSize: 10, color: _muted)),
+                  ]),
+                  const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Divider(height: 1, color: _line)),
+                  const Row(children: [
+                    CircleAvatar(backgroundColor: Color(0xFFF4F4F4), child: Icon(Icons.person_add_alt_1_rounded, color: _muted)),
+                    SizedBox(width: 11),
+                    Expanded(child: Text('等待另一位听众', style: TextStyle(fontSize: 11, color: _muted))),
+                    Text('待连接', style: TextStyle(fontSize: 10, color: _muted)),
+                  ]),
+                ]),
+              ),
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: _line)),
+                child: Row(children: [
+                  ClipRRect(borderRadius: BorderRadius.circular(10), child: song == null || song.cover.isEmpty
+                    ? Container(width: 54, height: 54, color: const Color(0xFFF0F0F0), child: const Icon(Icons.music_note_rounded, color: _muted))
+                    : Image.network(song.cover, width: 54, height: 54, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Container(width: 54, height: 54, color: const Color(0xFFF0F0F0), child: const Icon(Icons.music_note_rounded)))),
+                  const SizedBox(width: 11),
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(song?.name ?? '暂无播放歌曲', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: _ink, fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 4),
+                    Text(song?.artist ?? '先播放一首歌', style: const TextStyle(fontSize: 10, color: _muted)),
+                  ])),
+                  IconButton(onPressed: song == null ? null : () => _MusicPageState._audio.playing ? _MusicPageState._audio.pause() : _MusicPageState._audio.play(), icon: Icon(_MusicPageState._audio.playing ? Icons.pause_circle_filled_rounded : Icons.play_circle_fill_rounded, size: 34, color: _ink)),
+                ]),
+              ),
+              const SizedBox(height: 12),
+              const Text('当前房间仅为本机界面预览，另一台设备暂时无法通过房间号真正连入。', style: TextStyle(fontSize: 10, height: 1.6, color: _muted)),
+            ],
+          );
+  }
 }
