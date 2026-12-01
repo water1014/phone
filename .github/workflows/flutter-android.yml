@@ -62,25 +62,6 @@ jobs:
               if permission not in source:
                   source = source.replace('<application', f'    {tag}\n    <application', 1)
 
-          # Preserve MainActivity and its MethodChannels while inheriting the
-          # AudioService-aware activity required by the media service.
-          main_activity = next(Path("android/app/src/main/kotlin").rglob("MainActivity.kt"), None)
-          if main_activity is None:
-              raise SystemExit("Generated Flutter MainActivity.kt was not found")
-          kotlin = main_activity.read_text()
-          kotlin = kotlin.replace(
-              "import io.flutter.embedding.android.FlutterActivity",
-              "import com.ryanheise.audioservice.AudioServiceActivity",
-          )
-          kotlin = re.sub(
-              r"class MainActivity\s*:\s*FlutterActivity\s*\(\)",
-              "class MainActivity : AudioServiceActivity()",
-              kotlin,
-          )
-          if "class MainActivity : AudioServiceActivity()" not in kotlin:
-              raise SystemExit("Could not configure MainActivity as AudioServiceActivity")
-          main_activity.write_text(kotlin)
-
           components = '''
               <service android:name="com.ryanheise.audioservice.AudioService"
                   android:foregroundServiceType="mediaPlayback"
@@ -181,7 +162,7 @@ jobs:
           strings.write_text(current)
 
           activity_body = r'''
-          class MainActivity : FlutterActivity() {
+          class MainActivity : AudioServiceActivity() {
               override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
                   super.configureFlutterEngine(flutterEngine)
                   MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.water1014.xiaowo/device_control")
@@ -493,7 +474,7 @@ jobs:
           import io.flutter.plugin.common.MethodChannel
           """
           if "configureFlutterEngine" not in kotlin:
-              kotlin = kotlin.replace("import io.flutter.embedding.android.FlutterActivity", "import io.flutter.embedding.android.FlutterActivity\n" + imports.strip())
+              kotlin = kotlin.replace("import io.flutter.embedding.android.FlutterActivity", "import com.ryanheise.audioservice.AudioServiceActivity\\n" + imports.strip())
               kotlin = re.sub(r"class MainActivity\s*:\s*FlutterActivity\(\)", activity_body, kotlin)
               main_activity.write_text(kotlin)
 
