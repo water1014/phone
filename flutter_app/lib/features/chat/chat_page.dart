@@ -3871,10 +3871,6 @@ class _ReasoningFold extends StatefulWidget {
 class _ReasoningFoldState extends State<_ReasoningFold> {
   bool _expanded = false;
 
-  void _toggle() {
-    setState(() => _expanded = !_expanded);
-  }
-
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
