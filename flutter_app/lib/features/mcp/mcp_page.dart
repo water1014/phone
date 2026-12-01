@@ -16,6 +16,7 @@ class McpPage extends StatefulWidget {
 class _McpPageState extends State<McpPage> {
   int _tab = 0;
   bool _loading = true;
+  String? _loadError;
   bool _confirmWrites = true;
   Map<String, bool> _toolSettings = {};
   List<McpServerRecord> _servers = [];
@@ -28,18 +29,32 @@ class _McpPageState extends State<McpPage> {
   void initState() { super.initState(); _load(); }
 
   Future<void> _load() async {
-    final values = await Future.wait([
-      McpStore.loadServers(), McpStore.loadToolSettings(),
-      McpStore.confirmWrites(), McpStore.loadCalls(),
-    ]);
-    if (!mounted) return;
-    setState(() {
-      _servers = values[0] as List<McpServerRecord>;
-      _toolSettings = values[1] as Map<String, bool>;
-      _confirmWrites = values[2] as bool;
-      _calls = values[3] as List<McpCallRecord>;
-      _loading = false;
-    });
+    if (mounted) {
+      setState(() {
+        _loading = true;
+        _loadError = null;
+      });
+    }
+    try {
+      final values = await Future.wait([
+        McpStore.loadServers(), McpStore.loadToolSettings(),
+        McpStore.confirmWrites(), McpStore.loadCalls(),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        _servers = values[0] as List<McpServerRecord>;
+        _toolSettings = values[1] as Map<String, bool>;
+        _confirmWrites = values[2] as bool;
+        _calls = values[3] as List<McpCallRecord>;
+        _loading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _loadError = error.toString();
+      });
+    }
   }
 
   bool _enabled(String name, {bool fallback = false}) => _toolSettings[name] ?? fallback;
@@ -50,41 +65,31 @@ class _McpPageState extends State<McpPage> {
   }
 
   Future<void> _addServer() async {
-    final name = TextEditingController();
-    final url = TextEditingController();
-    final secret = TextEditingController();
     final result = await showDialog<_ServerDraft>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-        title: const Text('连接 MCP 服务', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
-        content: SizedBox(width: 420, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(controller: name, decoration: const InputDecoration(labelText: '服务名称', hintText: '例如：我的工具箱')),
-          const SizedBox(height: 12),
-          TextField(controller: url, keyboardType: TextInputType.url, decoration: const InputDecoration(labelText: 'MCP 服务地址', hintText: 'https://example.com/mcp')),
-          const SizedBox(height: 12),
-          TextField(controller: secret, obscureText: true, decoration: const InputDecoration(labelText: 'Bearer Token（可选）', helperText: '密钥会保存在 Android 安全存储中')),
-          const SizedBox(height: 8),
-          const Text('目前连接远程 HTTP MCP 服务。仅填写你信任的服务地址；连接后会读取它公开的工具名称和说明。', style: TextStyle(fontSize: 11, height: 1.5, color: _muted)),
-        ]))),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('取消')),
-          FilledButton(onPressed: () => Navigator.pop(dialogContext, _ServerDraft(name.text.trim(), url.text.trim(), secret.text.trim())),
-            style: FilledButton.styleFrom(backgroundColor: _ink, foregroundColor: Colors.white), child: const Text('连接')),
-        ],
-      ),
+      builder: (_) => const _McpServerDialog(),
     );
-    name.dispose(); url.dispose(); secret.dispose();
     if (!mounted || result == null) return;
     final uri = Uri.tryParse(result.url);
-    if (result.name.isEmpty || uri == null || !uri.hasScheme || !['http', 'https'].contains(uri.scheme) || uri.host.isEmpty) {
-      _notice('请填写名称和有效的 HTTP / HTTPS MCP 地址'); return;
+    if (result.name.isEmpty || uri == null || !uri.hasScheme ||
+        !['http', 'https'].contains(uri.scheme) || uri.host.isEmpty) {
+      _notice('请填写名称和有效的 HTTP / HTTPS MCP 地址');
+      return;
     }
-    final server = McpServerRecord(id: 'mcp_${DateTime.now().microsecondsSinceEpoch}', name: result.name, url: result.url);
-    if (result.secret.isNotEmpty) await McpStore.saveServerSecret(server.id, result.secret);
-    if (!mounted) return;
-    await _connect(server, addIfMissing: true);
+    final server = McpServerRecord(
+      id: 'mcp_${DateTime.now().microsecondsSinceEpoch}',
+      name: result.name,
+      url: result.url,
+    );
+    try {
+      if (result.secret.isNotEmpty) {
+        await McpStore.saveServerSecret(server.id, result.secret);
+      }
+      if (!mounted) return;
+      await _connect(server, addIfMissing: true);
+    } catch (error) {
+      if (mounted) _notice('保存 MCP 服务失败：$error');
+    }
   }
 
   Future<void> _connect(McpServerRecord server, {bool addIfMissing = false}) async {
@@ -165,8 +170,27 @@ class _McpPageState extends State<McpPage> {
       title: const Text('MCP', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: _ink)),
       actions: [IconButton(onPressed: _loading ? null : _load, tooltip: '刷新', icon: const Icon(Icons.refresh_rounded, color: _muted)), const SizedBox(width: 5)],
     ),
-    body: _loading ? const Center(child: CircularProgressIndicator(strokeWidth: 2, color: _ink)) :
-      RefreshIndicator(onRefresh: _load, child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 28), children: [
+    body: _loading
+        ? const Center(child: CircularProgressIndicator(strokeWidth: 2, color: _ink))
+        : _loadError != null
+            ? Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(28),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.cloud_off_outlined, size: 30, color: _muted),
+                      const SizedBox(height: 10),
+                      const Text('MCP 数据暂时无法读取', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: _ink)),
+                      const SizedBox(height: 6),
+                      Text(_loadError!, textAlign: TextAlign.center, style: const TextStyle(fontSize: 10, color: _muted)),
+                      const SizedBox(height: 14),
+                      OutlinedButton(onPressed: _load, child: const Text('重试')),
+                    ],
+                  ),
+                ),
+              )
+            : RefreshIndicator(onRefresh: _load, child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 28), children: [
         _hero(), const SizedBox(height: 16), _tabs(), const SizedBox(height: 16),
         if (_tab == 0) ..._builtInSection(),
         if (_tab == 1) ..._serverSection(),
@@ -424,4 +448,63 @@ class _ServerDraft {
   final String name;
   final String url;
   final String secret;
+}
+
+
+class _McpServerDialog extends StatefulWidget {
+  const _McpServerDialog();
+
+  @override
+  State<_McpServerDialog> createState() => _McpServerDialogState();
+}
+
+class _McpServerDialogState extends State<_McpServerDialog> {
+  late final TextEditingController _name;
+  late final TextEditingController _url;
+  late final TextEditingController _secret;
+
+  @override
+  void initState() {
+    super.initState();
+    _name = TextEditingController();
+    _url = TextEditingController();
+    _secret = TextEditingController();
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _url.dispose();
+    _secret.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    backgroundColor: Colors.white,
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+    title: const Text('连接 MCP 服务', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+    content: SizedBox(
+      width: 420,
+      child: SingleChildScrollView(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(controller: _name, decoration: const InputDecoration(labelText: '服务名称', hintText: '例如：我的工具箱')),
+          const SizedBox(height: 12),
+          TextField(controller: _url, keyboardType: TextInputType.url, decoration: const InputDecoration(labelText: 'MCP 服务地址', hintText: 'https://example.com/mcp')),
+          const SizedBox(height: 12),
+          TextField(controller: _secret, obscureText: true, decoration: const InputDecoration(labelText: 'Bearer Token（可选）', helperText: '密钥会保存在 Android 安全存储中')),
+          const SizedBox(height: 8),
+          const Text('目前连接远程 HTTP MCP 服务。仅填写你信任的服务地址；连接后会读取它公开的工具名称和说明。', style: TextStyle(fontSize: 11, height: 1.5, color: _muted)),
+        ]),
+      ),
+    ),
+    actions: [
+      TextButton(onPressed: () => Navigator.pop(context), child: const Text('取消')),
+      FilledButton(
+        onPressed: () => Navigator.pop(context, _ServerDraft(_name.text.trim(), _url.text.trim(), _secret.text.trim())),
+        style: FilledButton.styleFrom(backgroundColor: _ink, foregroundColor: Colors.white),
+        child: const Text('连接'),
+      ),
+    ],
+  );
 }
