@@ -96,14 +96,14 @@ jobs:
           source = manifest.read_text()
           permission = '    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"/>'
           if "android.permission.QUERY_ALL_PACKAGES" not in source:
-              source = source.replace("<application", permission + "\\n    <application", 1)
+              source = source.replace("<application", permission + "\n    <application", 1)
 
-          package_line = re.search(r"(?m)^package\\s+([A-Za-z0-9_.]+)", source)
+          package_line = re.search(r"(?m)^package\s+([A-Za-z0-9_.]+)", source)
           main_activity = next(Path("android/app/src/main/kotlin").rglob("MainActivity.kt"), None)
           if main_activity is None:
               raise SystemExit("Generated Flutter MainActivity.kt was not found")
           kotlin = main_activity.read_text()
-          package_match = re.search(r"(?m)^package\\s+([A-Za-z0-9_.]+)", kotlin)
+          package_match = re.search(r"(?m)^package\s+([A-Za-z0-9_.]+)", kotlin)
           if package_match is None:
               raise SystemExit("Could not determine generated Android package")
           package_name = package_match.group(1)
@@ -139,9 +139,9 @@ jobs:
           values = Path("android/app/src/main/res/values")
           values.mkdir(parents=True, exist_ok=True)
           strings = values / "strings.xml"
-          current = strings.read_text() if strings.exists() else '<?xml version="1.0" encoding="utf-8"?>\\n<resources>\\n</resources>\\n'
+          current = strings.read_text() if strings.exists() else '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n</resources>\n'
           if "app_focus_lock_service_description" not in current:
-              current = current.replace("</resources>", '    <string name="app_focus_lock_service_description">在打开被锁定的应用时显示专注提醒。</string>\\n</resources>')
+              current = current.replace("</resources>", '    <string name="app_focus_lock_service_description">在打开被锁定的应用时显示专注提醒。</string>\n</resources>')
           strings.write_text(current)
 
           activity_body = r'''
@@ -194,8 +194,8 @@ jobs:
           import io.flutter.plugin.common.MethodChannel
           """
           if "configureFlutterEngine" not in kotlin:
-              kotlin = kotlin.replace("import io.flutter.embedding.android.FlutterActivity", "import io.flutter.embedding.android.FlutterActivity\\n" + imports.strip())
-              kotlin = re.sub(r"class MainActivity\\s*:\\s*FlutterActivity\\(\\)", activity_body, kotlin)
+              kotlin = kotlin.replace("import io.flutter.embedding.android.FlutterActivity", "import io.flutter.embedding.android.FlutterActivity\n" + imports.strip())
+              kotlin = re.sub(r"class MainActivity\s*:\s*FlutterActivity\(\)", activity_body, kotlin)
               main_activity.write_text(kotlin)
 
           service_source = r'''
@@ -219,7 +219,8 @@ jobs:
           import android.view.View
           import org.json.JSONArray
           import org.json.JSONObject
-          import java.time.Instant
+          import java.text.SimpleDateFormat
+          import java.util.Locale
           import kotlin.random.Random
 
           class AppFocusLockAccessibilityService : AccessibilityService() {
@@ -253,17 +254,21 @@ jobs:
                       for (i in 0 until list.length()) {
                           val item = list.optJSONObject(i) ?: continue
                           if (item.optString("packageName") != target) continue
-                          val expiry = runCatching { Instant.parse(item.optString("until")).toEpochMilli() }.getOrDefault(0L)
+                          val expiry = runCatching { parseExpiry(item.optString("until")) }.getOrDefault(0L)
                           if (expiry > now) return item
                       }
                       null
                   } catch (_: Exception) { null }
               }
 
+              private fun parseExpiry(value: String): Long = runCatching {
+                  SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS", Locale.US).parse(value)?.time ?: 0L
+              }.getOrDefault(0L)
+
               private fun showLockCard(lock: JSONObject) {
                   hideLockCard()
                   val appName = lock.optString("appName", "这个应用")
-                  val until = runCatching { Instant.parse(lock.optString("until")).toEpochMilli() }.getOrDefault(System.currentTimeMillis())
+                  val until = runCatching { parseExpiry(lock.optString("until")) }.getOrDefault(System.currentTimeMillis())
                   val remaining = ((until - System.currentTimeMillis()).coerceAtLeast(0L) / 60000L)
                   val messages = listOf(
                       "先别急着点进去。留一点时间给自己，等会儿再决定也不迟。",
