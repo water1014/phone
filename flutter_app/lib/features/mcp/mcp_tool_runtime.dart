@@ -5,6 +5,7 @@ import 'package:path_provider/path_provider.dart';
 import 'mcp_store.dart';
 import '../chat/chat_memory_store.dart';
 import '../app_lock/app_focus_lock_messages.dart';
+import '../device/device_control_bridge.dart';
 import '../music/music_page.dart';
 import '../workshop/workshop_store.dart';
 
@@ -90,6 +91,63 @@ class McpToolRuntime {
     }
 
     switch (name) {
+      case 'read_device_info': {
+        final info = await XiaowoDeviceControlBridge.deviceInfo();
+        if (info.isEmpty) throw Exception('暂时无法读取手机设备信息');
+        return jsonEncode(info);
+      }
+      case 'read_battery': {
+        final battery = await XiaowoDeviceControlBridge.batteryStatus();
+        if (battery.isEmpty) throw Exception('暂时无法读取手机电量');
+        return jsonEncode(battery);
+      }
+      case 'list_installed_apps': {
+        final apps = await XiaowoDeviceControlBridge.installedApps();
+        return jsonEncode(apps);
+      }
+      case 'open_app': {
+        final packageName = (arguments['package_name'] ?? '').toString().trim();
+        if (packageName.isEmpty || !packageName.contains('.')) {
+          throw Exception('请提供有效的 Android 应用包名');
+        }
+        final opened = await XiaowoDeviceControlBridge.openApp(packageName);
+        if (!opened) throw Exception('没有找到可启动的应用：$packageName');
+        return jsonEncode({'success': true, 'packageName': packageName, 'message': '已请求系统打开应用'});
+      }
+      case 'read_sound_state': {
+        final state = await XiaowoDeviceControlBridge.soundState();
+        if (state.isEmpty) throw Exception('暂时无法读取手机声音状态');
+        return jsonEncode(state);
+      }
+      case 'set_sound_state': {
+        final mode = arguments['mode']?.toString();
+        final stream = arguments['stream']?.toString();
+        final level = (arguments['level'] as num?)?.toInt();
+        final dnd = arguments['dnd']?.toString();
+        if (mode == null && stream == null && dnd == null) {
+          throw Exception('请提供要调整的铃声模式、勿扰状态或音量参数');
+        }
+        if (level != null && (level < 0 || level > 100)) {
+          throw Exception('音量百分比必须在 0 到 100 之间');
+        }
+        if (stream != null && !const {'music', 'ring', 'notification', 'alarm'}.contains(stream)) {
+          throw Exception('不支持这个音量通道');
+        }
+        if (mode != null && !const {'normal', 'vibrate', 'silent'}.contains(mode)) {
+          throw Exception('不支持这个铃声模式');
+        }
+        if (dnd != null && !const {'on', 'off'}.contains(dnd)) {
+          throw Exception('勿扰状态只能是 on 或 off');
+        }
+        final result = await XiaowoDeviceControlBridge.setSound(
+          mode: mode, stream: stream, level: level, dnd: dnd,
+        );
+        return jsonEncode(result);
+      }
+      case 'open_notification_policy_settings': {
+        await XiaowoDeviceControlBridge.openNotificationPolicySettings();
+        return '已打开 Android 勿扰访问权限设置。是否授权由你在系统页面中决定。';
+      }
       case 'list_locked_apps': {
         final prefs = await SharedPreferences.getInstance();
         final raw = prefs.getString('xiaowo.app_focus_locks.v1');
