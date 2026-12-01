@@ -240,7 +240,7 @@ const xiaowoBuiltInTools = <XiaowoToolDefinition>[
   XiaowoToolDefinition(
     name: 'search_workspace_files',
     title: '搜索仓库文件',
-    description: '搜索小窝中由聊天生成并归档的文件名称、类型和大小，不会读取文件内容。',
+    description: '搜索聊天生成仓库和工坊「AI生成文件」项目中的文件名称、类型、大小和项目编号。修改前先搜索并读取原文件。',
     inputSchema: {
       'type': 'object',
       'properties': {
