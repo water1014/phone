@@ -1098,14 +1098,20 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                 }
               }
               executedToolCalls++;
-              await McpStore.recordCall(McpCallRecord(
-                name: toolName,
-                title: title,
-                arguments: jsonEncode(arguments),
-                result: resultText,
-                time: DateTime.now(),
-                success: succeeded,
-              ));
+              // A local history-write failure must never abort the assistant's
+              // main response after a tool has already completed.
+              try {
+                await McpStore.recordCall(McpCallRecord(
+                  name: toolName,
+                  title: title,
+                  arguments: jsonEncode(arguments),
+                  result: resultText,
+                  time: DateTime.now(),
+                  success: succeeded,
+                ));
+              } catch (error) {
+                debugPrint('MCP call history save failed: $error');
+              }
               requestMessages.add({
                 'role': 'tool',
                 'tool_call_id': callId,
