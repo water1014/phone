@@ -286,7 +286,6 @@ class _WorkshopPageState extends State<WorkshopPage> {
       child: Container(
         padding: const EdgeInsets.fromLTRB(15, 15, 11, 14),
         decoration: BoxDecoration(borderRadius: BorderRadius.circular(22), border: Border.all(color: const Color(0xFFE9E9E7)), boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .025), blurRadius: 15, offset: const Offset(0, 4))]),
-        ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Container(
