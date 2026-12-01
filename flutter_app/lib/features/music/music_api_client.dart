@@ -244,10 +244,15 @@ class MusicApiClient {
     payload: {'type': 3},
   );
 
-  Future<Map<String, dynamic>> qrCheck(String base, String key) => _eapiPost(
+  Future<Map<String, dynamic>> qrCheck(
+    String base,
+    String key, {
+    String cookie = '',
+  }) => _eapiPost(
     path: '/api/login/qrcode/client/login',
     endpoint: 'https://interface.music.163.com/eapi/login/qrcode/client/login',
     payload: {'key': key, 'type': 3},
+    cookie: cookie,
   );
   Future<Map<String, dynamic>> loginStatus(String base, String cookie) => _eapiPost(
     path: '/api/v1/user/info',
