@@ -217,6 +217,47 @@ const xiaowoBuiltInTools = <XiaowoToolDefinition>[
     },
   ),
   XiaowoToolDefinition(
+    name: 'read_current_app',
+    title: '识别当前前台应用',
+    description: '读取当前正在前台显示的应用名称和包名。需要你主动开启小窝的无障碍服务；未授权时只提示权限状态，不会自行开启。',
+    inputSchema: {'type': 'object', 'properties': {}},
+  ),
+  XiaowoToolDefinition(
+    name: 'open_accessibility_settings',
+    title: '打开无障碍权限设置',
+    description: '打开 Android 无障碍设置页面，由你自行决定是否启用小窝服务。',
+    write: true,
+    defaultEnabled: false,
+    inputSchema: {'type': 'object', 'properties': {}},
+  ),
+  XiaowoToolDefinition(
+    name: 'read_notification_access_status',
+    title: '查看通知读取权限',
+    description: '检查你是否已在 Android 系统中授予小窝通知读取权限，不读取通知内容。',
+    inputSchema: {'type': 'object', 'properties': {}},
+  ),
+  XiaowoToolDefinition(
+    name: 'read_notifications',
+    title: '读取手机通知',
+    description: '在你主动授予 Android 通知使用权后，读取当前通知或最近通知的来源应用、标题和文字。可按应用包名过滤；通知可能包含私人信息，只读取完成当前请求所需的内容。',
+    inputSchema: {
+      'type': 'object',
+      'properties': {
+        'scope': {'type': 'string', 'enum': ['current', 'recent'], 'description': 'current 当前仍显示的通知；recent 最近收到的通知历史'},
+        'package_name': {'type': 'string', 'description': '可选，按应用包名过滤'},
+        'limit': {'type': 'integer', 'description': '最多返回多少条，1 到 50，默认 30'},
+      },
+    },
+  ),
+  XiaowoToolDefinition(
+    name: 'open_notification_listener_settings',
+    title: '打开通知读取权限设置',
+    description: '打开 Android 通知使用权设置页面，由你自行决定是否允许小窝读取通知。',
+    write: true,
+    defaultEnabled: false,
+    inputSchema: {'type': 'object', 'properties': {}},
+  ),
+  XiaowoToolDefinition(
     name: 'read_device_info',
     title: '读取手机设备信息',
     description: '读取当前手机品牌、型号和 Android 系统版本。只读，不访问个人文件。',
