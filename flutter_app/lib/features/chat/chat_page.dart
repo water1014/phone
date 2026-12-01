@@ -1083,7 +1083,11 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                     arguments: arguments,
                     activeConversationId: _activeConversationId,
                     recentMessageKeys: recentMessageKeys,
-                    approve: _confirmMcpTool,
+                    approve: (approvalTitle, approvalDetail) async {
+                      if (cancelToken.isCancelled || !hasReplySlot()) return false;
+                      final approved = await _confirmMcpTool(approvalTitle, approvalDetail);
+                      return approved && !cancelToken.isCancelled && hasReplySlot();
+                    },
                   );
                 } catch (error) {
                   succeeded = false;
@@ -1105,7 +1109,9 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                 'name': toolName,
                 'content': resultText.length > 12000 ? resultText.substring(0, 12000) : resultText,
               });
+              if (cancelToken.isCancelled || !hasReplySlot()) break;
             }
+            if (cancelToken.isCancelled || !hasReplySlot()) break;
             if (toolRounds < maxToolRounds && executedToolCalls < maxToolCallsPerTurn) {
               plan = await _api.requestToolPlan(
                 config: config,
