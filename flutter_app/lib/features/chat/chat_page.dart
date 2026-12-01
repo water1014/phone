@@ -759,7 +759,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
           _hasCacheMetrics = (newCacheUsage['reported'] ?? 0) > 0;
         });
       }
-      if (config.apiKey.trim().isEmpty || config.baseUrl.trim().isEmpty || config.model.trim().isEmpty) {
+      if (!ChatApiClient.hasAuthentication(config) || config.baseUrl.trim().isEmpty || config.model.trim().isEmpty) {
         setState(() {
           _messages.add(_ChatMessage(
             text: '还没有配置聊天接口。打开「更多 → 聊天设置 → 聊天接口配置」，填入服务商和 API Key 后就可以开始聊天啦。',
