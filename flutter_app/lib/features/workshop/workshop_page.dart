@@ -981,7 +981,7 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> with WidgetsBin
             'txt', 'md', 'markdown', 'csv', 'xml', 'yaml', 'yml', 'log',
             'svg', 'dart', 'py', 'java', 'kt', 'kts', 'swift', 'c', 'h',
             'cpp', 'hpp', 'rs', 'go', 'php', 'rb', 'sh', 'bash', 'sql',
-            'toml', 'ini', 'conf', 'properties', 'gradle',
+            'toml', 'ini', 'conf', 'properties', 'gradle', 'pdf', 'docx', 'pptx', 'xlsx',
           };
           if (!name.startsWith('.') && !name.endsWith('.source.txt') &&
               !name.contains('.tmp-') && !name.contains('.bak-') &&
@@ -992,7 +992,7 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> with WidgetsBin
       }
       candidates.sort((a, b) => b.lastModifiedSync().compareTo(a.lastModifiedSync()));
       if (candidates.isEmpty || !mounted) {
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('仓库里没有可导入的网页或代码文件')));
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('仓库里没有可导入的文件')));
         return;
       }
       final selected = await showDialog<File>(
