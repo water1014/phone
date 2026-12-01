@@ -25,6 +25,7 @@ import 'chat_message.dart';
 import 'chat_conversation_store.dart';
 import 'chat_memory_store.dart';
 import 'chat_document_generator.dart';
+import '../workshop/workshop_store.dart';
 import '../mcp/mcp_tool_runtime.dart';
 import '../mcp/mcp_store.dart';
 import '../contacts/contact_store.dart';
@@ -1135,6 +1136,20 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                 }
               }
               executedToolCalls++;
+              if (hasReplySlot()) {
+                _updateStateEvenIfDisposed(() {
+                  final current = _messages[replyIndex];
+                  final activity = _toolActivity.putIfAbsent(current.time, () => <String>[]);
+                  final argsText = jsonEncode(arguments);
+                  final detail = [
+                    succeeded ? '✓ 执行完成' : '✕ 执行失败',
+                    '工具：$title（$toolName）',
+                    '参数：$argsText',
+                    '结果：$resultText',
+                  ].join('\\n');
+                  activity.add(detail.length > 5000 ? detail.substring(0, 5000) : detail);
+                });
+              }
               // A local history-write failure must never abort the assistant's
               // main response after a tool has already completed.
               try {
@@ -1442,11 +1457,29 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
           }
         }
         if (cancelToken.isCancelled || !hasReplySlot()) return;
+        var workshopSaved = false;
+        if (const {
+          'html', 'htm', 'txt', 'md', 'markdown', 'csv', 'json', 'xml',
+          'yaml', 'yml', 'log', 'css', 'js', 'mjs', 'ts', 'tsx', 'jsx',
+          'dart', 'py', 'java', 'kt', 'kts', 'swift', 'c', 'h', 'cpp',
+          'hpp', 'rs', 'go', 'php', 'rb', 'sh', 'bash', 'sql', 'toml',
+          'ini', 'conf', 'properties', 'gradle', 'svg',
+        }.contains(extension)) {
+          try {
+            await WorkshopStore.saveGeneratedFile(
+              fileName: outputName,
+              content: artifact.content,
+            );
+            workshopSaved = true;
+          } catch (error) {
+            debugPrint('Generated file workshop sync failed: $error');
+          }
+        }
         final outputSize = generatedBytes.length;
         final current = _messages[replyIndex];
         _updateStateEvenIfDisposed(() {
           _messages[replyIndex] = _ChatMessage(
-            text: artifact.message,
+            text: workshopSaved ? '${artifact.message}\\n已同步保存到工坊「AI生成文件」' : artifact.message,
             mine: current.mine,
             time: current.time,
             reasoning: current.reasoning,
@@ -2315,7 +2348,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                 padding: const EdgeInsets.only(left: 1, bottom: 6),
                 child: _ToolActivityView(key: ValueKey(message.time), items: List<String>.unmodifiable(_toolActivity[message.time]!)),
               ),
-            if (!mine && prefs.showReasoning && (message.reasoning ?? '').trim().isNotEmpty)
+            if (!mine && (message.reasoning ?? '').trim().isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(left: 1, bottom: 5),
                 child: _ReasoningFold(
@@ -3801,7 +3834,7 @@ class _ToolActivityViewState extends State<_ToolActivityView> {
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               Icon(Icons.build_outlined, size: 13, color: Color(0xFF888888)),
               SizedBox(width: 5),
-              Text('工具调用', style: TextStyle(fontSize: 10, color: Color(0xFF888888))),
+              Text('工具调用', style: TextStyle(fontSize: 10, color: Color(0xFF888888), fontWeight: FontWeight.w500)),
             ]),
           ),
           GestureDetector(
@@ -3823,11 +3856,11 @@ class _ToolActivityViewState extends State<_ToolActivityView> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: widget.items.map((item) => Padding(
                           padding: const EdgeInsets.only(bottom: 3),
-                          child: Text(item, style: const TextStyle(fontSize: 11, height: 1.55, color: Color(0xFF777777))),
+                          child: Text(item, style: const TextStyle(fontSize: 10, height: 1.5, color: Color(0xFF777777))),
                         )).toList(),
                       )
                     : Text(
-                        '内容已收起 · ${widget.items.length} 项，单击查看',
+                        '${widget.items.length} 项工具记录 · 单击查看',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(fontSize: 10, height: 1.6, color: Color(0xFF999999)),
@@ -3886,10 +3919,10 @@ class _ReasoningFoldState extends State<_ReasoningFold> {
             duration: const Duration(milliseconds: 160),
             alignment: Alignment.topLeft,
             child: Text(
-              _expanded ? widget.reasoning : '思考内容已收起，单击查看',
+              _expanded ? widget.reasoning : '思考内容已收起 · 单击查看',
               maxLines: _expanded ? null : 1,
               overflow: _expanded ? TextOverflow.visible : TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 11, height: 1.6, color: Color(0xFF777777)),
+              style: const TextStyle(fontSize: 10, height: 1.5, color: Color(0xFF777777)),
             ),
           ),
         ),
