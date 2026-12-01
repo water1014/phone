@@ -3732,43 +3732,50 @@ class _ReasoningFold extends StatefulWidget {
 class _ReasoningFoldState extends State<_ReasoningFold> {
   late bool _expanded = widget.isTyping;
 
-  void _toggle() => setState(() => _expanded = !_expanded);
+  void _toggle() {
+    setState(() => _expanded = !_expanded);
+  }
 
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      InkWell(
+      // The title is deliberately informational only. Folding is controlled
+      // by tapping the reasoning text itself, not the "Thinking" label.
+      Padding(
+        padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 2),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          const Icon(Icons.psychology_outlined, size: 13, color: Color(0xFF888888)),
+          const SizedBox(width: 5),
+          Text(
+            widget.isTyping ? 'Thinking…' : 'Thinking',
+            style: const TextStyle(fontSize: 10, color: Color(0xFF888888), fontWeight: FontWeight.w400),
+          ),
+        ]),
+      ),
+      GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: _toggle,
         onDoubleTap: _toggle,
-        borderRadius: BorderRadius.circular(5),
-        splashColor: Colors.transparent,
-        highlightColor: Colors.transparent,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 2),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            const Icon(Icons.psychology_outlined, size: 13, color: Color(0xFF888888)),
-            const SizedBox(width: 5),
-            Text(
-              widget.isTyping ? 'Thinking… · 双击折叠/展开' : 'Thinking · 双击折叠/展开',
-              style: const TextStyle(fontSize: 10, color: Color(0xFF888888), fontWeight: FontWeight.w400),
-            ),
-            const SizedBox(width: 4),
-            Icon(_expanded ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded, size: 15, color: const Color(0xFFAAAAAA)),
-          ]),
-        ),
-      ),
-      if (_expanded)
-        Container(
+        child: Container(
           width: double.infinity,
           margin: const EdgeInsets.only(left: 2, top: 2, bottom: 5),
           padding: const EdgeInsets.only(left: 9, top: 2, bottom: 3),
           decoration: const BoxDecoration(
             border: Border(left: BorderSide(color: Color(0xFFCCCCCC), width: 1)),
           ),
-          child: Text(widget.reasoning, style: const TextStyle(fontSize: 11, height: 1.6, color: Color(0xFF777777))),
+          child: AnimatedSize(
+            duration: const Duration(milliseconds: 160),
+            alignment: Alignment.topLeft,
+            child: Text(
+              widget.reasoning,
+              maxLines: _expanded ? null : 2,
+              overflow: _expanded ? TextOverflow.visible : TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 11, height: 1.6, color: Color(0xFF777777)),
+            ),
+          ),
         ),
+      ),
     ],
   );
 }
-
