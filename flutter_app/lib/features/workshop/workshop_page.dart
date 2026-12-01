@@ -965,12 +965,12 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> with WidgetsBin
               }
             },
             itemBuilder: (_) => const [
-              PopupMenuItem(value: 'ai', child: ListTile(dense: true, leading: Icon(Icons.auto_awesome_outlined), title: Text('让宋祁帮我制作'))),
-              PopupMenuItem(value: 'actions', child: ListTile(dense: true, leading: Icon(Icons.bolt_outlined), title: Text('应用动作配置'))),
-              PopupMenuItem(value: 'permissions', child: ListTile(dense: true, leading: Icon(Icons.security_outlined), title: Text('宋祁应用权限'))),
-              PopupMenuItem(value: 'bridge', child: ListTile(dense: true, leading: Icon(Icons.hub_outlined), title: Text('小窝数据接口'))),
-              PopupMenuItem(value: 'details', child: ListTile(dense: true, leading: Icon(Icons.edit_outlined), title: Text('项目资料'))),
-              PopupMenuItem(value: 'import', child: ListTile(dense: true, leading: Icon(Icons.file_upload_outlined), title: Text('导入文件'))),
+              PopupMenuItem(value: 'ai', child: Row(children: [Icon(Icons.auto_awesome_outlined, size: 19), SizedBox(width: 12), Text('让宋祁帮我制作')])),
+              PopupMenuItem(value: 'actions', child: Row(children: [Icon(Icons.bolt_outlined, size: 19), SizedBox(width: 12), Text('应用动作配置')])),
+              PopupMenuItem(value: 'permissions', child: Row(children: [Icon(Icons.security_outlined, size: 19), SizedBox(width: 12), Text('宋祁应用权限')])),
+              PopupMenuItem(value: 'bridge', child: Row(children: [Icon(Icons.hub_outlined, size: 19), SizedBox(width: 12), Text('小窝数据接口')])),
+              PopupMenuItem(value: 'details', child: Row(children: [Icon(Icons.edit_outlined, size: 19), SizedBox(width: 12), Text('项目资料')])),
+              PopupMenuItem(value: 'import', child: Row(children: [Icon(Icons.file_upload_outlined, size: 19), SizedBox(width: 12), Text('导入文件')])),
             ],
           ),
           const SizedBox(width: 5),
