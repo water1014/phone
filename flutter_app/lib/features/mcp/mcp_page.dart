@@ -328,11 +328,13 @@ class _McpPageState extends State<McpPage> with WidgetsBindingObserver {
     ).toList();
     const groups = <({String title, String subtitle, List<String> names})>[
       (title: '工坊与应用', subtitle: '创建网页 App、管理项目文件，并操作已发布应用', names: ['create_workshop_app', 'list_workshop_projects', 'list_workshop_files', 'read_workshop_file', 'write_workshop_file', 'delete_workshop_file', 'list_workshop_apps', 'read_workshop_app', 'write_workshop_app_data', 'call_workshop_app_action']),
-      (title: '记忆、聊天与日记', subtitle: '检索完整聊天和长期记忆，查看或写入日记与收藏', names: ['search_memories', 'search_chat_history', 'save_memory', 'list_diary_entries', 'create_diary_entry', 'list_stickers']),
+      (title: '联系人、世界书与记忆', subtitle: '查看角色设定、检索世界书和长期记忆', names: ['list_contacts', 'read_contact_profile', 'search_worldbook', 'search_memories', 'search_chat_history', 'save_memory']),
+      (title: '日记与收藏', subtitle: '查看或写入日记，读取收藏表情包', names: ['list_diary_entries', 'create_diary_entry', 'list_stickers']),
       (title: '音乐播放器', subtitle: '验证网易云账号、搜索歌曲、查看队列和控制播放', names: ['read_music_account_status', 'search_music', 'list_music_queue', 'play_music', 'pause_music', 'resume_music', 'next_music']),
       (title: '文件仓库', subtitle: '搜索、读取、保存、重命名和删除聊天生成文件', names: ['search_workspace_files', 'read_workspace_text_file', 'write_workspace_text_file', 'delete_workspace_file', 'rename_workspace_file']),
       (title: '手机与系统', subtitle: '读取设备状态、打开应用；通知和无障碍仍需 Android 系统授权', names: ['read_current_app', 'open_accessibility_settings', 'read_notification_access_status', 'read_notifications', 'open_notification_listener_settings', 'read_device_info', 'read_battery', 'list_installed_apps', 'open_app', 'read_sound_state', 'set_sound_state', 'open_notification_policy_settings']),
       (title: '日程与专注', subtitle: '管理日程、设置系统闹钟和应用专注锁', names: ['list_schedules', 'add_schedule', 'change_schedule', 'add_alarm', 'list_locked_apps', 'lock_app', 'unlock_app']),
+      (title: '生活记录与自动化', subtitle: '读取账本、心情、朋友圈、主动状态和已保存工作流', names: ['list_ledger_entries', 'read_mood_history', 'list_moments', 'read_wakeup_state', 'list_workflows']),
     ];
     return [
     _sectionHeading('手机权限', '前台应用识别和通知读取需要你在 Android 系统中主动授权'),
