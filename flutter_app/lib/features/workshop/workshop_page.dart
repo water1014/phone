@@ -213,7 +213,6 @@ class _WorkshopPageState extends State<WorkshopPage> {
           child: Container(
             height: 49,
             decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFE8E8E6)), boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .025), blurRadius: 12, offset: const Offset(0, 3))]),
-            ),
             child: Row(children: [
               const SizedBox(width: 13),
               const Icon(Icons.search_rounded, size: 18, color: AppColors.muted),
