@@ -1764,7 +1764,7 @@ class _NetEaseLoginDialogState extends State<_NetEaseLoginDialog> {
   Widget _togetherAvatar(IconData icon, String label) => Container(
     width: 42, height: 42,
     decoration: BoxDecoration(color: const Color(0xFFF0F0F0), shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2)),
-    child: Center(child: Icon(icon, size: 19, color: const Color(0xFF555555))),
+    child: Center(child: Tooltip(message: label, child: Icon(icon, size: 19, color: const Color(0xFF555555)))),
   );
 
   Widget _playlistContent() {
