@@ -834,7 +834,50 @@ class _WorkshopPreviewPageState extends State<WorkshopPreviewPage> {
   @override
   void initState() {
     super.initState();
+    WorkshopStore.appDataChanged.addListener(_onAppDataChanged);
     _prepare();
+  }
+
+  void _onAppDataChanged() {
+    if (WorkshopStore.appDataChanged.value != widget.projectId || _controller == null) return;
+    unawaited(_dispatchLatestData());
+  }
+
+  Future<void> _dispatchLatestData() async {
+    try {
+      final data = await WorkshopStore.readAppData(widget.projectId);
+      final encoded = jsonEncode(data);
+      await _controller?.runJavaScript("window.dispatchEvent(new CustomEvent('xiaowo:data',{detail:$encoded}));");
+    } catch (_) {}
+  }
+
+  Future<void> _handleBridgeMessage(JavaScriptMessage message) async {
+    final controller = _controller;
+    if (controller == null) return;
+    try {
+      final payload = jsonDecode(message.message);
+      if (payload is! Map) return;
+      final type = payload['type']?.toString();
+      final requestId = jsonEncode(payload['id']?.toString() ?? '');
+      if (type == 'getData') {
+        final data = await WorkshopStore.readAppData(widget.projectId);
+        await controller.runJavaScript("window.dispatchEvent(new CustomEvent('xiaowo:response',{detail:{id:$requestId,data:$data}}));");
+      } else if (type == 'setData') {
+        final data = payload['data'];
+        if (data is! Map) throw StateError('数据必须是 JSON 对象');
+        await WorkshopStore.writeAppData(widget.projectId, Map<String, dynamic>.from(data));
+        await controller.runJavaScript("window.dispatchEvent(new CustomEvent('xiaowo:response',{detail:{id:$requestId,success:true}}));");
+      }
+    } catch (error) {
+      final safeError = jsonEncode(error.toString());
+      await controller.runJavaScript("window.dispatchEvent(new CustomEvent('xiaowo:error',{detail:$safeError}));");
+    }
+  }
+
+  @override
+  void dispose() {
+    WorkshopStore.appDataChanged.removeListener(_onAppDataChanged);
+    super.dispose();
   }
 
   Future<void> _prepare() async {
@@ -852,10 +895,12 @@ class _WorkshopPreviewPageState extends State<WorkshopPreviewPage> {
       if (!await index.exists()) throw StateError('index.html 文件不存在');
       final controller = WebViewController();
       await controller.setJavaScriptMode(JavaScriptMode.unrestricted);
+      await controller.addJavaScriptChannel('Xiaowo', onMessageReceived: _handleBridgeMessage);
       await controller.setBackgroundColor(const Color(0xFFFAFAFA));
       await controller.setNavigationDelegate(NavigationDelegate(
         onPageFinished: (_) {
           if (!mounted) return;
+          unawaited(controller.runJavaScript(\"\"\"\n            (() => {\n              const pending = new Map();\n              let sequence = 0;\n              window.Xiaowo = {\n                getData: () => new Promise(resolve => {\n                  const id = String(++sequence);\n                  const listener = event => { if (event.detail?.id !== id) return; window.removeEventListener('xiaowo:response', listener); resolve(event.detail.data || {}); };\n                  window.addEventListener('xiaowo:response', listener);\n                  Xiaowo.postMessage(JSON.stringify({type:'getData', id}));\n                }),\n                setData: data => new Promise((resolve, reject) => {\n                  const id = String(++sequence);\n                  const listener = event => { if (event.detail?.id !== id) return; window.removeEventListener('xiaowo:response', listener); resolve(event.detail.success === true); };\n                  window.addEventListener('xiaowo:response', listener);\n                  Xiaowo.postMessage(JSON.stringify({type:'setData', id, data}));\n                }),\n                onDataChange: callback => window.addEventListener('xiaowo:data', event => callback(event.detail || {}))\n              };\n            })();\n          \"\"\"));
           setState(() {
             _loading = false;
             _error = null;
