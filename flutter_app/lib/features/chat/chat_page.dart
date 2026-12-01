@@ -451,6 +451,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
   String? _pendingFileName;
   int? _pendingFileSize;
   final List<_ChatMessage> _messages = [];
+  final Map<DateTime, List<String>> _toolActivity = {};
   String _activeConversationId = '';
   int _contextWindowLimit = 32768;
   String _contextModelKey = 'deepseek:deepseek-reasoner';
@@ -1059,12 +1060,14 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
               if (hasReplySlot()) {
                 setState(() {
                   final current = _messages[replyIndex];
-                  final status = '第 $toolRounds 轮工具调用：$title';
+                  final status = '第 $toolRounds 轮 · $title';
+                  final activity = _toolActivity.putIfAbsent(current.time, () => <String>[]);
+                  if (activity.isEmpty || activity.last != status) activity.add(status);
                   _messages[replyIndex] = _ChatMessage(
                     text: current.text,
                     mine: false,
                     time: current.time,
-                    reasoning: '${current.reasoning ?? ''}${current.reasoning == null || current.reasoning!.isEmpty ? '' : '\n'}$status',
+                    reasoning: current.reasoning,
                     isTyping: true,
                     inputTokens: plan.inputTokens ?? current.inputTokens,
                     outputTokens: plan.outputTokens ?? current.outputTokens,
@@ -2301,7 +2304,12 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                 padding: EdgeInsets.only(left: 2, bottom: 5),
                 child: Text('Thinking…', style: TextStyle(fontSize: 10, color: Color(0xFF888888), letterSpacing: .3)),
               ),
-            if (!mine && prefs.showReasoning && (message.reasoning ?? '').trim().isNotEmpty)
+            if (!mine && (_toolActivity[message.time]?.isNotEmpty ?? false))
+              Padding(
+                padding: const EdgeInsets.only(left: 1, bottom: 6),
+                child: _ToolActivityView(items: List<String>.unmodifiable(_toolActivity[message.time]!)),
+              ),
+            if (!mine && (message.reasoning ?? '').trim().isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(left: 1, bottom: 5),
                 child: _ReasoningFold(
@@ -3800,6 +3808,38 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
   }
 }
 
+class _ToolActivityView extends StatelessWidget {
+  const _ToolActivityView({required this.items});
+
+  final List<String> items;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
+    decoration: BoxDecoration(
+      color: const Color(0xFFF5F5F5),
+      borderRadius: BorderRadius.circular(9),
+      border: Border.all(color: const Color(0xFFEAEAEA)),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(Icons.build_outlined, size: 12, color: Color(0xFF777777)),
+          SizedBox(width: 5),
+          Text('工具调用', style: TextStyle(fontSize: 10, color: Color(0xFF777777), fontWeight: FontWeight.w600)),
+        ]),
+        const SizedBox(height: 4),
+        for (final item in items)
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Text(item, style: const TextStyle(fontSize: 10, height: 1.45, color: Color(0xFF666666))),
+          ),
+      ],
+    ),
+  );
+}
+
 class _ReasoningFold extends StatefulWidget {
   const _ReasoningFold({super.key, required this.reasoning, required this.isTyping});
 
@@ -3811,7 +3851,7 @@ class _ReasoningFold extends StatefulWidget {
 }
 
 class _ReasoningFoldState extends State<_ReasoningFold> {
-  late bool _expanded = widget.isTyping;
+  bool _expanded = false;
 
   void _toggle() {
     setState(() => _expanded = !_expanded);
@@ -3849,8 +3889,8 @@ class _ReasoningFoldState extends State<_ReasoningFold> {
             duration: const Duration(milliseconds: 160),
             alignment: Alignment.topLeft,
             child: Text(
-              widget.reasoning,
-              maxLines: _expanded ? null : 2,
+              _expanded ? widget.reasoning : '点击此处查看思考过程',
+              maxLines: _expanded ? null : 1,
               overflow: _expanded ? TextOverflow.visible : TextOverflow.ellipsis,
               style: const TextStyle(fontSize: 11, height: 1.6, color: Color(0xFF777777)),
             ),
