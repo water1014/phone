@@ -43,33 +43,24 @@ class _WorkshopPageState extends State<WorkshopPage> {
   }
 
   Future<void> _create() async {
-    final name = TextEditingController();
-    final description = TextEditingController();
     try {
-      final result = await showDialog<bool>(
+      final draft = await showDialog<_WorkshopProjectDraft>(
         context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: const Text('新建应用'),
-          content: Column(mainAxisSize: MainAxisSize.min, children: [
-            TextField(controller: name, autofocus: true, maxLength: 32, decoration: const InputDecoration(labelText: '应用名称', hintText: '例如：每日心情记录')),
-            const SizedBox(height: 8),
-            TextField(controller: description, maxLines: 2, maxLength: 100, decoration: const InputDecoration(labelText: '简单描述', hintText: '这个小应用可以做什么')),
-          ]),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('取消')),
-            FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('创建工作区')),
-          ],
-        ),
+        builder: (dialogContext) => const _WorkshopCreateDialog(),
       );
-      if (result != true || !mounted) return;
-      final project = await WorkshopStore.createProject(name: name.text, description: description.text);
+      if (draft == null || !mounted) return;
+      final project = await WorkshopStore.createProject(
+        name: draft.name,
+        description: draft.description,
+      );
       if (!mounted) return;
       await _openEditor(project.id);
     } catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('创建失败：$error')));
-    } finally {
-      name.dispose();
-      description.dispose();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('创建失败：$error')),
+        );
+      }
     }
   }
 
@@ -667,4 +658,87 @@ class _StatusTag extends StatelessWidget {
     decoration: BoxDecoration(color: active ? const Color(0xFFE9F2EC) : const Color(0xFFF1F1F1), borderRadius: BorderRadius.circular(20)),
     child: Text(label, style: TextStyle(fontSize: 9, color: active ? const Color(0xFF477354) : AppColors.muted)),
   );
+}
+
+
+class _WorkshopProjectDraft {
+  const _WorkshopProjectDraft({required this.name, required this.description});
+
+  final String name;
+  final String description;
+}
+
+class _WorkshopCreateDialog extends StatefulWidget {
+  const _WorkshopCreateDialog();
+
+  @override
+  State<_WorkshopCreateDialog> createState() => _WorkshopCreateDialogState();
+}
+
+class _WorkshopCreateDialogState extends State<_WorkshopCreateDialog> {
+  late final TextEditingController _name;
+  late final TextEditingController _description;
+
+  @override
+  void initState() {
+    super.initState();
+    _name = TextEditingController();
+    _description = TextEditingController();
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _description.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: Colors.white,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      title: const Text('新建应用'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextField(
+            controller: _name,
+            autofocus: true,
+            maxLength: 32,
+            decoration: const InputDecoration(
+              labelText: '应用名称',
+              hintText: '例如：每日心情记录',
+            ),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _description,
+            maxLines: 2,
+            maxLength: 100,
+            decoration: const InputDecoration(
+              labelText: '简单描述',
+              hintText: '这个小应用可以做什么',
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('取消'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(
+            context,
+            _WorkshopProjectDraft(
+              name: _name.text.trim(),
+              description: _description.text.trim(),
+            ),
+          ),
+          child: const Text('创建工作区'),
+        ),
+      ],
+    );
+  }
 }
