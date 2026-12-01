@@ -57,7 +57,7 @@ class _WakeupPageState extends State<WakeupPage> {
       if (key == 'Tone') _tone = value;
       if (key == 'Drift') _drift = value;
     });
-    await _save('调整' + key, '当前值 ' + (value * 100).round().toString() + '%');
+    await _save('调整$key', '当前值 ${(value * 100).round()}%');
   }
 
   @override
@@ -97,7 +97,7 @@ class _WakeupPageState extends State<WakeupPage> {
         Row(children: [
           const Text('唤醒与行动记录', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
           const Spacer(),
-          Text(_events.length.toString() + ' 条', style: const TextStyle(fontSize: 11, color: Color(0xFF858A92))),
+          Text('${_events.length} 条', style: const TextStyle(fontSize: 11, color: Color(0xFF858A92))),
         ]),
         const SizedBox(height: 8),
         if (_events.isEmpty)
@@ -139,7 +139,7 @@ class _WakeupPageState extends State<WakeupPage> {
         const SizedBox(width: 8),
         Text(description, style: const TextStyle(fontSize: 11, color: Color(0xFF858A92))),
         const Spacer(),
-        Text((value * 100).round().toString() + '%', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+        Text('${(value * 100).round()}%', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
       ]),
       Slider(value: value.clamp(0, 1).toDouble(),
         onChanged: (v) => setState(() {
