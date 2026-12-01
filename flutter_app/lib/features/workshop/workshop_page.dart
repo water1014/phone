@@ -589,7 +589,7 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> with WidgetsBin
   }
 
   Future<void> _renameFile(String oldName) async {
-    if (oldName == 'index.html' || _saving || _project == null) return;
+    if (_saving || _project == null) return;
     final newName = await showDialog<String>(
       context: context,
       builder: (dialogContext) => _WorkshopFileNameDialog(
@@ -665,7 +665,7 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> with WidgetsBin
         builder: (dialogContext) => const _WorkshopFileNameDialog(),
       );
       if (name == null || name.trim().isEmpty || !mounted) return;
-      final saved = await _save(quiet: true);
+      final saved = _selectedFile == null ? true : await _save(quiet: true);
       if (!saved || !mounted) return;
       final project = await WorkshopStore.addFile(widget.projectId, name);
       final content = await WorkshopStore.readFile(widget.projectId, name);
