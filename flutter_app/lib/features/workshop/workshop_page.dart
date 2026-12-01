@@ -659,6 +659,53 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> with WidgetsBin
     }
   }
 
+  Future<void> _showAssistantPermissions() async {
+    final project = _project;
+    if (project == null) return;
+    final current = await WorkshopStore.assistantPermissions(project.id);
+    if (!mounted) return;
+    var readAllowed = current['read'] ?? true;
+    var writeAllowed = current['write'] ?? false;
+    final result = await showDialog<Map<String, bool>>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('宋祁的应用权限'),
+          content: Column(mainAxisSize: MainAxisSize.min, children: [
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('允许读取'),
+              subtitle: const Text('读取应用介绍、源码摘要和 data.json'),
+              value: readAllowed,
+              onChanged: (value) => setDialogState(() => readAllowed = value),
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('允许写入'),
+              subtitle: const Text('允许宋祁更新应用 data.json，写入仍会经过确认'),
+              value: writeAllowed,
+              onChanged: (value) => setDialogState(() => writeAllowed = value),
+            ),
+          ]),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('取消')),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, {'read': readAllowed || writeAllowed, 'write': writeAllowed}),
+              child: const Text('保存权限'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (result == null || !mounted) return;
+    await WorkshopStore.setAssistantPermissions(
+      project.id,
+      read: result['read'] ?? true,
+      write: result['write'] ?? false,
+    );
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('宋祁的应用权限已更新')));
+  }
+
   void _showBridgeHelp() {
     showDialog<void>(
       context: context,
@@ -807,6 +854,7 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> with WidgetsBin
         title: Text(project?.name ?? '项目编辑器', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
         actions: [
           IconButton(tooltip: '编辑项目资料', onPressed: _saving ? null : _editProjectDetails, icon: const Icon(Icons.edit_outlined)),
+          IconButton(tooltip: '宋祁的应用权限', onPressed: _showAssistantPermissions, icon: const Icon(Icons.security_outlined)),
           IconButton(tooltip: '小窝数据接口', onPressed: _showBridgeHelp, icon: const Icon(Icons.hub_outlined)),\n          IconButton(tooltip: '让宋祁帮我制作', onPressed: _askAiToBuild, icon: const Icon(Icons.auto_awesome_outlined)),
           IconButton(tooltip: '导入文件', onPressed: _importFile, icon: const Icon(Icons.file_upload_outlined)),
           IconButton(tooltip: '预览应用', onPressed: _preview, icon: const Icon(Icons.play_arrow_rounded)),
