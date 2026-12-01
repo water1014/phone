@@ -861,7 +861,7 @@ jobs:
           }
           """
           if '"startChatForegroundService" -> {' not in kotlin:
-              match = re.search(r"(?m)^(\s*)when \(call\\.method\) \\{", kotlin)
+              match = re.search(r"(?m)^(\s*)when \(call\.method\) \{", kotlin)
               if match is None:
                   raise SystemExit("MethodChannel handler marker not found")
               indent = match.group(1)
