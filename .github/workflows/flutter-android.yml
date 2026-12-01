@@ -216,6 +216,8 @@ jobs:
           import android.widget.TextView
           import android.content.Context
           import android.os.Build
+          import android.os.Handler
+          import android.os.Looper
           import android.view.View
           import org.json.JSONArray
           import org.json.JSONObject
@@ -227,6 +229,8 @@ jobs:
               private var windowManager: WindowManager? = null
               private var overlay: View? = null
               private var activePackage: String? = null
+              private val mainHandler = Handler(Looper.getMainLooper())
+              private var expiryTicker: Runnable? = null
 
               override fun onServiceConnected() {
                   super.onServiceConnected()
@@ -340,6 +344,20 @@ jobs:
                   card.addView(button, LinearLayout.LayoutParams(
                       LinearLayout.LayoutParams.MATCH_PARENT, dp(48)
                   ))
+                  val ticker = object : Runnable {
+                      override fun run() {
+                          val left = until - System.currentTimeMillis()
+                          if (left <= 0L) {
+                              hideLockCard()
+                              return
+                          }
+                          val minutesLeft = (left + 59999L) / 60000L
+                          time.text = "专注锁还剩约 $minutesLeft 分钟"
+                          mainHandler.postDelayed(this, 1000L)
+                      }
+                  }
+                  expiryTicker = ticker
+                  mainHandler.post(ticker)
                   val cardParams = FrameLayout.LayoutParams(
                       (resources.displayMetrics.widthPixels - dp(40)).coerceAtMost(dp(420)),
                       FrameLayout.LayoutParams.WRAP_CONTENT,
@@ -364,6 +382,8 @@ jobs:
               }
 
               private fun hideLockCard() {
+                  expiryTicker?.let { mainHandler.removeCallbacks(it) }
+                  expiryTicker = null
                   val view = overlay ?: return
                   runCatching { windowManager?.removeView(view) }
                   overlay = null
