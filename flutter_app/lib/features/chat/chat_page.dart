@@ -297,16 +297,16 @@ _GeneratedTextArtifact? _extractGeneratedTextArtifact(
   if (artifactContent == null && requestedExtension != null && cleanedResponse.isNotEmpty) {
     final extension = requestedExtension;
     final RegExp? sourceStart = switch (extension) {
-      'html' || 'htm' => RegExp(r'(?im)^\s*(?:<!doctype\s+html|<html\b|<body\b)'),
-      'json' => RegExp(r'(?m)^\s*[\{\[]'),
-      'xml' => RegExp(r'(?im)^\s*(?:<\?xml\b|<[a-z_][\w:.-]*\b)'),
-      'svg' => RegExp(r'(?im)^\s*<svg\b'),
-      'css' => RegExp(r'(?m)^\s*(?:@media\b|@import\b|[.#a-zA-Z][^{\n]*\{)'),
-      'js' || 'mjs' || 'ts' || 'tsx' || 'jsx' => RegExp(r'(?m)^\s*(?:import\s|export\s|const\s|let\s|var\s|function\s|class\s|async\s+function|document\.|window\.|//)'),
-      'py' => RegExp(r'(?m)^\s*(?:def\s+\w+|class\s+\w+|import\s+\w+|from\s+\S+\s+import)'),
-      'sql' => RegExp(r'(?im)^\s*(?:SELECT|CREATE|INSERT|UPDATE|DELETE|ALTER|WITH)\b'),
-      'sh' || 'bash' => RegExp(r'(?m)^\s*(?:#!|set\s+-|echo\s|export\s+\w+=)'),
-      'md' || 'markdown' => RegExp(r'(?m)^\s*(?:#{1,6}\s|[-*+]\s|\d+[.)]\s)'),
+      'html' || 'htm' => RegExp(r'^\s*(?:<!doctype\s+html|<html\b|<body\b)', multiLine: true, caseSensitive: false),
+      'json' => RegExp(r'^\s*[\{\[]', multiLine: true),
+      'xml' => RegExp(r'^\s*(?:<\?xml\b|<[a-z_][\w:.-]*\b)', multiLine: true, caseSensitive: false),
+      'svg' => RegExp(r'^\s*<svg\b', multiLine: true, caseSensitive: false),
+      'css' => RegExp(r'^\s*(?:@media\b|@import\b|[.#a-zA-Z][^{\n]*\{)', multiLine: true),
+      'js' || 'mjs' || 'ts' || 'tsx' || 'jsx' => RegExp(r'^\s*(?:import\s|export\s|const\s|let\s|var\s|function\s|class\s|async\s+function|document\.|window\.|//)', multiLine: true),
+      'py' => RegExp(r'^\s*(?:def\s+\w+|class\s+\w+|import\s+\w+|from\s+\S+\s+import)', multiLine: true),
+      'sql' => RegExp(r'^\s*(?:SELECT|CREATE|INSERT|UPDATE|DELETE|ALTER|WITH)\b', multiLine: true, caseSensitive: false),
+      'sh' || 'bash' => RegExp(r'^\s*(?:#!|set\s+-|echo\s|export\s+\w+=)', multiLine: true),
+      'md' || 'markdown' => RegExp(r'^\s*(?:#{1,6}\s|[-*+]\s|\d+[.)]\s)', multiLine: true),
       _ => null,
     };
     final sourceMatch = sourceStart?.firstMatch(cleanedResponse);
