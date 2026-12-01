@@ -1465,23 +1465,30 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
         }
         if (cancelToken.isCancelled || !hasReplySlot()) return;
         var workshopSaved = false;
-        if (const {
-          'html', 'htm', 'txt', 'md', 'markdown', 'csv', 'json', 'xml',
-          'yaml', 'yml', 'log', 'css', 'js', 'mjs', 'ts', 'tsx', 'jsx',
-          'dart', 'py', 'java', 'kt', 'kts', 'swift', 'c', 'h', 'cpp',
-          'hpp', 'rs', 'go', 'php', 'rb', 'sh', 'bash', 'sql', 'toml',
-          'ini', 'conf', 'properties', 'gradle', 'svg',
-        }.contains(extension)) {
-          try {
+        try {
+          if (const {'pdf', 'docx', 'pptx', 'xlsx'}.contains(extension)) {
+            await WorkshopStore.saveGeneratedBytesFile(
+              fileName: outputName,
+              bytes: generatedBytes,
+              overwriteExisting: true,
+            );
+            workshopSaved = true;
+          } else if (const {
+            'html', 'htm', 'txt', 'md', 'markdown', 'csv', 'json', 'xml',
+            'yaml', 'yml', 'log', 'css', 'js', 'mjs', 'ts', 'tsx', 'jsx',
+            'dart', 'py', 'java', 'kt', 'kts', 'swift', 'c', 'h', 'cpp',
+            'hpp', 'rs', 'go', 'php', 'rb', 'sh', 'bash', 'sql', 'toml',
+            'ini', 'conf', 'properties', 'gradle', 'svg',
+          }.contains(extension)) {
             await WorkshopStore.saveGeneratedFile(
               fileName: outputName,
               content: artifact.content,
               overwriteExisting: true,
             );
             workshopSaved = true;
-          } catch (error) {
-            debugPrint('Generated file workshop sync failed: $error');
           }
+        } catch (error) {
+          debugPrint('Generated file workshop sync failed: $error');
         }
         final outputSize = generatedBytes.length;
         final current = _messages[replyIndex];
