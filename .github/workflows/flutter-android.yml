@@ -133,6 +133,18 @@ jobs:
                           android:resource="@xml/app_focus_lock_service" />
                   </service>
               </application>""", 1)
+          if "XiaowoNotificationListenerService" not in source:
+              source = source.replace("</application>", """
+                  <service
+                      android:name=".XiaowoNotificationListenerService"
+                      android:label="小窝通知读取"
+                      android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
+                      android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.service.notification.NotificationListenerService" />
+                      </intent-filter>
+                  </service>
+              </application>""", 1)
           manifest.write_text(source)
 
           xml_dir = Path("android/app/src/main/res/xml")
@@ -361,6 +373,42 @@ jobs:
                                   startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                                   result.success(null)
                               }
+                              "getCurrentApp" -> {
+                                  val enabled = Settings.Secure.getString(
+                                      contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+                                  )?.contains(ComponentName(this, AppFocusLockAccessibilityService::class.java).flattenToString(), true) == true
+                                  if (!enabled) {
+                                      result.success(mapOf("permissionRequired" to true, "granted" to false))
+                                  } else {
+                                      val foregroundPackage = AppFocusLockAccessibilityService.currentPackageName
+                                      val label = foregroundPackage?.let { name ->
+                                          runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(name, 0)).toString() }.getOrNull()
+                                      }
+                                      result.success(mapOf("permissionRequired" to false, "packageName" to foregroundPackage, "appName" to label))
+                                  }
+                              }
+                              "getNotificationAccessStatus" -> {
+                                  val component = ComponentName(this, XiaowoNotificationListenerService::class.java).flattenToString()
+                                  val enabled = Settings.Secure.getString(contentResolver, "enabled_notification_listeners")
+                                      ?.split(":")?.contains(component) == true
+                                  result.success(mapOf("granted" to enabled, "permissionRequired" to !enabled))
+                              }
+                              "openNotificationListenerSettings" -> {
+                                  startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                                  result.success(null)
+                              }
+                              "readNotifications" -> {
+                                  val scope = call.argument<String>("scope") ?: "current"
+                                  val packageFilter = call.argument<String>("packageName")
+                                  val limit = (call.argument<Int>("limit") ?: 30).coerceIn(1, 50)
+                                  val enabled = Settings.Secure.getString(contentResolver, "enabled_notification_listeners")
+                                      ?.split(":")?.contains(ComponentName(this, XiaowoNotificationListenerService::class.java).flattenToString()) == true
+                                  if (!enabled) {
+                                      result.error("NOTIFICATION_PERMISSION_REQUIRED", "请先在系统设置中授予小窝通知使用权", null)
+                                  } else {
+                                      result.success(XiaowoNotificationListenerService.readNotifications(this, scope, packageFilter, limit))
+                                  }
+                              }
                               "openAccessibilitySettings" -> {
                                   startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
                                   result.success(null)
@@ -425,6 +473,10 @@ jobs:
           import kotlin.random.Random
 
           class AppFocusLockAccessibilityService : AccessibilityService() {
+              companion object {
+                  @Volatile var currentPackageName: String? = null
+              }
+
               private var windowManager: WindowManager? = null
               private var overlay: View? = null
               private var activePackage: String? = null
@@ -439,6 +491,7 @@ jobs:
               override fun onAccessibilityEvent(event: AccessibilityEvent?) {
                   if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
                   val current = event.packageName?.toString() ?: return
+                  currentPackageName = current
                   if (current == packageName) return
                   val lock = findActiveLock(current)
                   if (lock != null) {
@@ -600,6 +653,103 @@ jobs:
               }
           }
           '''
+          notification_source = r'''
+          package __PACKAGE__
+
+          import android.app.Notification
+          import android.service.notification.NotificationListenerService
+          import android.service.notification.StatusBarNotification
+          import android.content.Context
+          import org.json.JSONArray
+          import org.json.JSONObject
+
+          class XiaowoNotificationListenerService : NotificationListenerService() {
+              companion object {
+                  @Volatile private var instance: XiaowoNotificationListenerService? = null
+                  private const val PREFS = "xiaowo_device_notifications"
+                  private const val HISTORY_KEY = "recent_notifications"
+                  private const val MAX_HISTORY = 50
+
+                  fun readNotifications(context: Context, scope: String, packageFilter: String?, limit: Int): List<Map<String, Any?>> {
+                      val service = instance
+                      val source = if (scope == "current") {
+                          service?.activeNotifications?.mapNotNull { service.toRecord(it) } ?: emptyList()
+                      } else {
+                          val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(HISTORY_KEY, "[]") ?: "[]"
+                          val array = runCatching { JSONArray(raw) }.getOrElse { JSONArray() }
+                          (0 until array.length()).mapNotNull { index ->
+                              val item = array.optJSONObject(index) ?: return@mapNotNull null
+                              item.toMap()
+                          }.asReversed()
+                      }
+                      return source
+                          .filter { packageFilter.isNullOrBlank() || it["packageName"] == packageFilter }
+                          .take(limit)
+                  }
+
+                  private fun JSONObject.toMap(): Map<String, Any?> {
+                      val result = mutableMapOf<String, Any?>()
+                      val keys = keys()
+                      while (keys.hasNext()) {
+                          val key = keys.next()
+                          val value = opt(key)
+                          result[key] = if (value == JSONObject.NULL) null else value
+                      }
+                      return result
+                  }
+              }
+
+              override fun onListenerConnected() {
+                  super.onListenerConnected()
+                  instance = this
+              }
+
+              override fun onListenerDisconnected() {
+                  if (instance === this) instance = null
+                  super.onListenerDisconnected()
+              }
+
+              override fun onNotificationPosted(sbn: StatusBarNotification?) {
+                  if (sbn == null) return
+                  val record = toRecord(sbn) ?: return
+                  val prefs = getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                  val old = runCatching { JSONArray(prefs.getString(HISTORY_KEY, "[]") ?: "[]") }.getOrElse { JSONArray() }
+                  val next = JSONArray()
+                  next.put(JSONObject(record))
+                  for (index in 0 until old.length()) {
+                      if (next.length() >= MAX_HISTORY) break
+                      val item = old.optJSONObject(index) ?: continue
+                      if (item.optString("id") != record["id"]) next.put(item)
+                  }
+                  prefs.edit().putString(HISTORY_KEY, next.toString()).apply()
+              }
+
+              private fun toRecord(sbn: StatusBarNotification): Map<String, Any?>? {
+                  return runCatching {
+                      val extras = sbn.notification.extras
+                      val appName = runCatching {
+                          packageManager.getApplicationLabel(packageManager.getApplicationInfo(sbn.packageName, 0)).toString()
+                      }.getOrDefault(sbn.packageName)
+                      val title = extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+                      val text = (extras?.getCharSequence(Notification.EXTRA_BIG_TEXT)
+                          ?: extras?.getCharSequence(Notification.EXTRA_TEXT)
+                          ?: sbn.notification.tickerText)?.toString().orEmpty()
+                      mapOf(
+                          "id" to "${sbn.packageName}:${sbn.id}:${sbn.postTime}",
+                          "packageName" to sbn.packageName,
+                          "appName" to appName,
+                          "title" to title.take(300),
+                          "text" to text.take(1200),
+                          "postedAt" to sbn.postTime,
+                          "ongoing" to sbn.isOngoing,
+                      )
+                  }.getOrNull()
+              }
+          }
+          '''
+          notification_file = main_activity.parent / "XiaowoNotificationListenerService.kt"
+          notification_file.write_text(notification_source.replace("__PACKAGE__", package_name))
+
           service_file = main_activity.parent / "AppFocusLockAccessibilityService.kt"
           service_file.write_text(service_source.replace("__PACKAGE__", package_name))
           print("Configured installed-app picker and Android accessibility app-focus overlay")
