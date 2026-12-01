@@ -11,6 +11,7 @@ export type StoredChatMessage = {
   cacheHitTokens?: number;
   cacheMissTokens?: number;
   cacheCreationTokens?: number;
+  cacheInfoAvailable?: boolean;
   imagePath?: string;
   stickerUrl?: string;
   audioPath?: string;
