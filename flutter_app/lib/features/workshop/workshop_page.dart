@@ -741,7 +741,8 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> with WidgetsBin
     final prompt = '''请帮我制作一个可以在手机上运行的小应用，项目名称是「${project.name}」。
 用途和需求：${project.description.isEmpty ? '请先根据应用名称设计一个实用、完整、易用的版本' : project.description}
 
-请输出一个完整、可直接运行的单文件 HTML 应用，文件名必须是 index.html，CSS 和 JavaScript 都内嵌在 HTML 中。\n如果需要保存业务数据，请使用小窝桥接接口：await Xiaowo.getData() 读取 JSON 对象，await Xiaowo.setData(newData) 保存完整 JSON 对象，Xiaowo.onDataChange(data => render(data)) 监听宋祁在聊天中写入的数据。首次调用请放在页面加载完成后；保存时先读取并合并旧数据，不要无故覆盖字段。
+请输出一个完整、可直接运行的单文件 HTML 应用，文件名必须是 index.html，CSS 和 JavaScript 都内嵌在 HTML 中。
+如果需要保存业务数据，请使用小窝桥接接口：await Xiaowo.getData() 读取 JSON 对象，await Xiaowo.setData(newData) 保存完整 JSON 对象，Xiaowo.onDataChange(data => render(data)) 监听宋祁在聊天中写入的数据。首次调用请放在页面加载完成后；保存时先读取并合并旧数据，不要无故覆盖字段。
 要求：
 1. 适配手机屏幕，交互完整，视觉简洁精致。
 2. 不依赖外部 CDN、服务器或第三方在线资源，尽量离线可用。
