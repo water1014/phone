@@ -3865,17 +3865,17 @@ class _ToolActivityViewState extends State<_ToolActivityView> {
                 border: Border(left: BorderSide(color: Color(0xFFCCCCCC), width: 1)),
               ),
               child: AnimatedSize(
-              duration: const Duration(milliseconds: 160),
-              alignment: Alignment.topLeft,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: widget.items.map((item) => Padding(
-                  padding: const EdgeInsets.only(bottom: 3),
-                  child: Text(item, style: const TextStyle(fontSize: 10, height: 1.5, color: Color(0xFF777777))),
-                )).toList(),
+                duration: const Duration(milliseconds: 160),
+                alignment: Alignment.topLeft,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: widget.items.map((item) => Padding(
+                    padding: const EdgeInsets.only(bottom: 3),
+                    child: Text(item, style: const TextStyle(fontSize: 10, height: 1.5, color: Color(0xFF777777))),
+                  )).toList(),
+                ),
               ),
             ),
-          ),
           ),
       ],
     ),
@@ -3923,14 +3923,14 @@ class _ReasoningFoldState extends State<_ReasoningFold> {
                 border: Border(left: BorderSide(color: Color(0xFFCCCCCC), width: 1)),
               ),
               child: AnimatedSize(
-              duration: const Duration(milliseconds: 160),
-              alignment: Alignment.topLeft,
-              child: Text(
-                widget.reasoning,
-                style: const TextStyle(fontSize: 10, height: 1.5, color: Color(0xFF777777)),
+                duration: const Duration(milliseconds: 160),
+                alignment: Alignment.topLeft,
+                child: Text(
+                  widget.reasoning,
+                  style: const TextStyle(fontSize: 10, height: 1.5, color: Color(0xFF777777)),
+                ),
               ),
             ),
-          ),
           ),
       ],
     ),
