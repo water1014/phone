@@ -89,6 +89,69 @@ class McpToolRuntime {
     }
 
     switch (name) {
+      case 'list_locked_apps': {
+        final prefs = await SharedPreferences.getInstance();
+        final raw = prefs.getString('xiaowo.app_focus_locks.v1');
+        if (raw == null || raw.isEmpty) return '当前没有配置应用专注锁。';
+        final decoded = jsonDecode(raw);
+        if (decoded is! List) return '应用专注锁数据格式无法读取。';
+        final now = DateTime.now();
+        final active = decoded.whereType<Map>().where((item) {
+          final until = DateTime.tryParse(item['until']?.toString() ?? '');
+          return until != null && until.isAfter(now);
+        }).map((item) => {
+          'packageName': item['packageName'] ?? '',
+          'appName': item['appName'] ?? '',
+          'until': item['until'] ?? '',
+        }).toList();
+        return jsonEncode(active);
+      }
+      case 'lock_app': {
+        final packageName = (arguments['package_name'] ?? '').toString().trim();
+        final appName = (arguments['app_name'] ?? '').toString().trim();
+        final minutes = (arguments['minutes'] as num?)?.toInt();
+        if (packageName.isEmpty || !packageName.contains('.') || appName.isEmpty) {
+          throw Exception('请提供有效的应用名称和 Android 包名');
+        }
+        if (packageName == 'com.water1014.xiaowo') {
+          throw Exception('不能锁定小窝自身，避免把你锁在应用外');
+        }
+        if (minutes == null || minutes < 15 || minutes > 1440) {
+          throw Exception('锁定时长必须在 15 到 1440 分钟之间');
+        }
+        final prefs = await SharedPreferences.getInstance();
+        final raw = prefs.getString('xiaowo.app_focus_locks.v1');
+        final decoded = raw == null || raw.isEmpty ? <dynamic>[] : jsonDecode(raw);
+        if (decoded is! List) throw Exception('应用专注锁数据格式无法读取');
+        final locks = decoded.whereType<Map>()
+            .map((item) => Map<String, dynamic>.from(item))
+            .where((item) => item['packageName'] != packageName && DateTime.tryParse(item['until']?.toString() ?? '')?.isAfter(DateTime.now()) == true)
+            .toList();
+        final until = DateTime.now().add(Duration(minutes: minutes));
+        locks.add({
+          'packageName': packageName,
+          'appName': appName,
+          'until': until.toIso8601String(),
+          'note': '由宋祁发起的专注锁',
+        });
+        await prefs.setString('xiaowo.app_focus_locks.v1', jsonEncode(locks));
+        return jsonEncode({'success': true, 'appName': appName, 'packageName': packageName, 'until': until.toIso8601String(), 'minutes': minutes,
+          'notice': '锁定配置已保存。Android 前台应用拦截服务尚未启用，因此目前不会实际阻止应用启动。'});
+      }
+      case 'unlock_app': {
+        final packageName = (arguments['package_name'] ?? '').toString().trim();
+        if (packageName.isEmpty) throw Exception('请提供要解除锁定的应用包名');
+        final prefs = await SharedPreferences.getInstance();
+        final raw = prefs.getString('xiaowo.app_focus_locks.v1');
+        final decoded = raw == null || raw.isEmpty ? <dynamic>[] : jsonDecode(raw);
+        if (decoded is! List) throw Exception('应用专注锁数据格式无法读取');
+        final before = decoded.length;
+        final locks = decoded.whereType<Map>()
+            .where((item) => item['packageName'] != packageName)
+            .map((item) => Map<String, dynamic>.from(item)).toList();
+        await prefs.setString('xiaowo.app_focus_locks.v1', jsonEncode(locks));
+        return jsonEncode({'success': true, 'removed': before - locks.length, 'packageName': packageName});
+      }
       case 'list_workshop_apps':
         final apps = await WorkshopStore.listProjects(publishedOnly: true);
         return jsonEncode(apps.map((app) => {
