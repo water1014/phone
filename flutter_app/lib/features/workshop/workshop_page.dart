@@ -893,7 +893,7 @@ class _WorkshopFileNameDialogState extends State<_WorkshopFileNameDialog> {
   @override
   void initState() {
     super.initState();
-    _name = TextEditingController();
+    _name = TextEditingController(text: widget.initialName);
   }
 
   @override
