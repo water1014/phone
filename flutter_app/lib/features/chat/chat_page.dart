@@ -3844,7 +3844,7 @@ class _ToolActivityViewState extends State<_ToolActivityView> {
                         )).toList(),
                       )
                     : Text(
-                        preview.isEmpty ? widget.items.length.toString() + ' 项' : preview,
+                        preview.isEmpty ? '${widget.items.length} 项' : preview,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(fontSize: 11, height: 1.6, color: Color(0xFF777777)),
