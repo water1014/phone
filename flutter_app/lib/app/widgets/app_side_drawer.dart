@@ -1,10 +1,23 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../theme/app_theme.dart';
+import '../../features/workshop/workshop_page.dart';
+import '../../features/workshop/workshop_store.dart';
 
-class AppSideDrawer extends StatelessWidget {
+class AppSideDrawer extends StatefulWidget {
   const AppSideDrawer({super.key, required this.active});
   final String active;
+
+  @override
+  State<AppSideDrawer> createState() => _AppSideDrawerState();
+}
+
+class _AppSideDrawerState extends State<AppSideDrawer> {
+  @override
+  void initState() {
+    super.initState();
+    WorkshopStore.refreshPublished();
+  }
 
   static const _groups = <_DrawerGroup>[
     _DrawerGroup('聊天与关系', [
@@ -32,6 +45,7 @@ class AppSideDrawer extends StatelessWidget {
     ]),
     _DrawerGroup('系统与扩展', [
       _DrawerEntry('MCP', Icons.extension_outlined, 'mcp'),
+      _DrawerEntry('工坊', Icons.construction_outlined, 'workshop'),
       _DrawerEntry('美化', Icons.palette_outlined, 'beautify'),
       _DrawerEntry('设置', Icons.settings_outlined, 'settings'),
     ]),
@@ -50,6 +64,11 @@ class AppSideDrawer extends StatelessWidget {
       context.push('/mcp');
     } else if (entry.id == 'stickers') {
       context.push('/stickers');
+    } else if (entry.id == 'workshop') {
+      context.push('/workshop');
+    } else if (entry.id.startsWith('workshop_app_')) {
+      final projectId = entry.id.substring('workshop_app_'.length);
+      context.push('/workshop/app/$projectId');
     } else if (entry.id == 'workspace') {
       context.push('/workspace');
     } else if (entry.id == 'memory') {
@@ -146,11 +165,30 @@ class AppSideDrawer extends StatelessWidget {
                 for (final entry in group.entries)
                   _DrawerItemTile(
                     entry: entry,
-                    selected: active == entry.id,
+                    selected: widget.active == entry.id,
                     onTap: () => _open(context, entry),
                   ),
                 const SizedBox(height: 17),
               ],
+              ValueListenableBuilder<List<WorkshopProject>>(
+                valueListenable: WorkshopStore.publishedProjects,
+                builder: (context, apps, _) {
+                  if (apps.isEmpty) return const SizedBox.shrink();
+                  return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const Padding(
+                      padding: EdgeInsets.fromLTRB(9, 0, 9, 8),
+                      child: Text('工坊应用', style: TextStyle(fontSize: 10, letterSpacing: .5, fontWeight: FontWeight.w600, color: AppColors.muted)),
+                    ),
+                    for (final project in apps)
+                      _DrawerItemTile(
+                        entry: _DrawerEntry(project.name, Icons.widgets_outlined, 'workshop_app_${project.id}'),
+                        selected: false,
+                        onTap: () => _open(context, _DrawerEntry(project.name, Icons.widgets_outlined, 'workshop_app_${project.id}')),
+                      ),
+                    const SizedBox(height: 17),
+                  ]);
+                },
+              ),
             ],
           ),
         ),
