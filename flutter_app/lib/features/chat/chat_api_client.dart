@@ -125,6 +125,173 @@ class ChatToolPlan {
   final int? cacheCreationTokens;
 }
 
+
+
+class _DsmlPayload {
+  const _DsmlPayload({required this.content, required this.toolCalls});
+  final String content;
+  final List<Map<String, dynamic>> toolCalls;
+}
+
+String _decodeDsmlEntities(String value) => value
+    .replaceAll('&quot;', '"')
+    .replaceAll('&apos;', "'")
+    .replaceAll('&lt;', '<')
+    .replaceAll('&gt;', '>')
+    .replaceAll('&amp;', '&');
+
+Map<String, String> _dsmlAttributes(String source) {
+  final result = <String, String>{};
+  final pattern = RegExp(r"""([\w-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')""");
+  for (final match in pattern.allMatches(source)) {
+    result[match.group(1)!.toLowerCase()] =
+        _decodeDsmlEntities(match.group(2) ?? match.group(3) ?? '');
+  }
+  return result;
+}
+
+/// Convert DeepSeek/DSML function-call markup into the same tool-call shape
+/// used by OpenAI-compatible endpoints. Keep ordinary assistant prose intact.
+_DsmlPayload _parseDsmlPayload(String raw) {
+  final invokePattern = RegExp(
+    r'<(?:\||｜)DSML(?:\||｜)\s*invoke\b([^>]*)>([\s\S]*?)</(?:\||｜)DSML(?:\||｜)\s*invoke\s*>',
+    caseSensitive: false,
+  );
+  final parameterPattern = RegExp(
+    r'<(?:\||｜)DSML(?:\||｜)\s*parameter\b([^>]*)>([\s\S]*?)</(?:\||｜)DSML(?:\||｜)\s*parameter\s*>',
+    caseSensitive: false,
+  );
+  final calls = <Map<String, dynamic>>[];
+  for (final invoke in invokePattern.allMatches(raw)) {
+    final attributes = _dsmlAttributes(invoke.group(1) ?? '');
+    final name = attributes['name']?.trim() ?? '';
+    if (name.isEmpty) continue;
+    final arguments = <String, dynamic>{};
+    final body = invoke.group(2) ?? '';
+    for (final parameter in parameterPattern.allMatches(body)) {
+      final parameterAttributes = _dsmlAttributes(parameter.group(1) ?? '');
+      final key = parameterAttributes['name']?.trim() ?? '';
+      if (key.isEmpty) continue;
+      final value = _decodeDsmlEntities(parameter.group(2) ?? '').trim();
+      dynamic decodedValue = value;
+      if (value.isNotEmpty) {
+        try {
+          decodedValue = jsonDecode(value);
+        } catch (_) {
+          decodedValue = value;
+        }
+      }
+      arguments[key] = decodedValue;
+    }
+    calls.add({
+      'id': 'dsml_' + calls.length.toString(),
+      'type': 'function',
+      'function': {
+        'name': name,
+        'arguments': jsonEncode(arguments),
+      },
+    });
+  }
+
+  var visible = raw.replaceAll(
+    RegExp(
+      r'<(?:\||｜)DSML(?:\||｜)\s*function_calls\s*>[\s\S]*?</(?:\||｜)DSML(?:\||｜)\s*function_calls\s*>',
+      caseSensitive: false,
+    ),
+    '',
+  );
+  // Strip any orphaned protocol tags, but never strip ordinary code or XML.
+  visible = visible.replaceAll(
+    RegExp(r'</?(?:\||｜)DSML(?:\||｜)\s*[^>]*>', caseSensitive: false),
+    '',
+  );
+  return _DsmlPayload(content: visible, toolCalls: calls);
+}
+
+/// Holds only a possible split DSML marker between network chunks. Once a
+/// function_calls block begins, its entire payload is withheld from the UI.
+class _DsmlStreamFilter {
+  static const _openMarkers = ['<｜DSML｜function_calls>', '<|DSML|function_calls>'];
+  static const _closeMarkers = ['</｜DSML｜function_calls>', '</|DSML|function_calls>'];
+  String _pending = '';
+  bool _insideCalls = false;
+
+  int _findMarker(List<String> markers) {
+    var found = -1;
+    for (final marker in markers) {
+      final index = _pending.toLowerCase().indexOf(marker.toLowerCase());
+      if (index >= 0 && (found < 0 || index < found)) found = index;
+    }
+    return found;
+  }
+
+  int _partialMarkerSuffix(List<String> markers) {
+    var longest = 0;
+    for (final marker in markers) {
+      final maxLength = _pending.length < marker.length - 1
+          ? _pending.length
+          : marker.length - 1;
+      for (var length = maxLength; length > longest; length--) {
+        if (_pending.substring(_pending.length - length).toLowerCase() ==
+            marker.substring(0, length).toLowerCase()) {
+          longest = length;
+          break;
+        }
+      }
+    }
+    return longest;
+  }
+
+  String add(String chunk) {
+    _pending += chunk;
+    final visible = StringBuffer();
+    while (_pending.isNotEmpty) {
+      if (_insideCalls) {
+        final closeAt = _findMarker(_closeMarkers);
+        if (closeAt < 0) {
+          final keep = _partialMarkerSuffix(_closeMarkers);
+          _pending = keep == 0 ? '' : _pending.substring(_pending.length - keep);
+          break;
+        }
+        final marker = _closeMarkers.firstWhere(
+          (item) => _pending.toLowerCase().indexOf(item.toLowerCase()) == closeAt,
+        );
+        _pending = _pending.substring(closeAt + marker.length);
+        _insideCalls = false;
+        continue;
+      }
+      final openAt = _findMarker(_openMarkers);
+      if (openAt >= 0) {
+        visible.write(_pending.substring(0, openAt));
+        final marker = _openMarkers.firstWhere(
+          (item) => _pending.toLowerCase().indexOf(item.toLowerCase()) == openAt,
+        );
+        _pending = _pending.substring(openAt + marker.length);
+        _insideCalls = true;
+        continue;
+      }
+      final keep = _partialMarkerSuffix(_openMarkers);
+      final emitLength = _pending.length - keep;
+      if (emitLength > 0) {
+        visible.write(_pending.substring(0, emitLength));
+        _pending = _pending.substring(emitLength);
+      }
+      break;
+    }
+    return visible.toString();
+  }
+
+  String finish() {
+    if (_insideCalls) {
+      _pending = '';
+      return '';
+    }
+    final result = _pending;
+    _pending = '';
+    return result;
+  }
+}
+
 class ChatApiClient {
   ChatApiClient({Dio? dio}) : _dio = dio ?? Dio();
 
