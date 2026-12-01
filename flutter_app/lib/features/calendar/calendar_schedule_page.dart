@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../app/widgets/app_side_drawer.dart';
+import '../mood/mood_page.dart';
 
 class CalendarSchedulePage extends StatefulWidget {
   const CalendarSchedulePage({super.key, this.initialSchedule = false});
@@ -26,6 +27,7 @@ class _CalendarSchedulePageState extends State<CalendarSchedulePage> {
   late DateTime _selectedDay;
   late bool _scheduleMode;
   bool _courseMode = false;
+  bool _moodMode = false;
   int _courseWeekday = DateTime.now().weekday;
   List<_CalendarEvent> _events = [];
   List<_CourseItem> _courses = [];
@@ -38,6 +40,7 @@ class _CalendarSchedulePageState extends State<CalendarSchedulePage> {
     _month = DateTime(now.year, now.month);
     _selectedDay = DateTime(now.year, now.month, now.day);
     _scheduleMode = false;
+    _moodMode = widget.initialMood;
     _loadEvents();
   }
 
@@ -227,6 +230,7 @@ class _CalendarSchedulePageState extends State<CalendarSchedulePage> {
     return Scaffold(
       backgroundColor: Colors.white,
       drawer: const AppSideDrawer(active: 'calendar'),
+      drawerEdgeDragWidth: 76,
       appBar: AppBar(
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.transparent,
@@ -269,13 +273,16 @@ class _CalendarSchedulePageState extends State<CalendarSchedulePage> {
                       padding: const EdgeInsets.all(4),
                       decoration: BoxDecoration(color: _soft, borderRadius: BorderRadius.circular(13)),
                       child: Row(children: [
-                        _ModeButton(label: '日历', selected: !_scheduleMode && !_courseMode, onTap: () => setState(() { _scheduleMode = false; _courseMode = false; })),
-                        _ModeButton(label: '安排', selected: _scheduleMode, onTap: () => setState(() { _scheduleMode = true; _courseMode = false; })),
-                        _ModeButton(label: '课程表', selected: _courseMode, onTap: () => setState(() { _scheduleMode = false; _courseMode = true; })),
+                        _ModeButton(label: '日历', selected: !_scheduleMode && !_courseMode && !_moodMode, onTap: () => setState(() { _scheduleMode = false; _courseMode = false; _moodMode = false; })),
+                        _ModeButton(label: '安排', selected: _scheduleMode, onTap: () => setState(() { _scheduleMode = true; _courseMode = false; _moodMode = false; })),
+                        _ModeButton(label: '课程表', selected: _courseMode, onTap: () => setState(() { _scheduleMode = false; _courseMode = true; _moodMode = false; })),
+                        _ModeButton(label: '心情', selected: _moodMode, onTap: () => setState(() { _scheduleMode = false; _courseMode = false; _moodMode = true; })),
                       ]),
                     ),
                   ),
-                  if (!_scheduleMode && !_courseMode) ...[
+                  if (_moodMode)
+                    const Expanded(child: MoodPage(embedded: true))
+                  else if (!_scheduleMode && !_courseMode) ...[
                     _buildMonthHeader(),
                     _buildCalendarGrid(),
                     const Divider(height: 1, color: _line),
