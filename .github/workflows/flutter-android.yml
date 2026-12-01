@@ -147,7 +147,7 @@ jobs:
           xml_dir.mkdir(parents=True, exist_ok=True)
           (xml_dir / "app_focus_lock_service.xml").write_text("""<?xml version="1.0" encoding="utf-8"?>
           <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
-              android:accessibilityEventTypes="typeWindowStateChanged"
+              android:accessibilityEventTypes="typeWindowStateChanged|typeWindowsChanged"
               android:accessibilityFeedbackType="feedbackGeneric"
               android:notificationTimeout="100"
               android:canRetrieveWindowContent="false"
@@ -602,7 +602,17 @@ jobs:
               }
 
               private fun parseExpiry(value: String): Long = runCatching {
-                  SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSXXX", Locale.US).parse(value)?.time ?: 0L
+                  // Dart DateTime.toIso8601String() may emit six fractional
+                  // digits when microseconds are non-zero. SimpleDateFormat's
+                  // SSS pattern expects exactly milliseconds before the zone.
+                  val normalized = value.replace(
+                      Regex("(\\.\\d{3})\\d+([+-]\\d{2}:\\d{2}|Z)$"),
+                      "$1$2"
+                  )
+                  val parser = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSXXX", Locale.US).apply {
+                      isLenient = false
+                  }
+                  parser.parse(normalized)?.time ?: 0L
               }.getOrDefault(0L)
 
               private fun showLockCard(lock: JSONObject) {
