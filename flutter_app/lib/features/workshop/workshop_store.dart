@@ -1,0 +1,245 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:path_provider/path_provider.dart';
+
+class WorkshopProject {
+  const WorkshopProject({
+    required this.id,
+    required this.name,
+    required this.description,
+    required this.files,
+    required this.published,
+    required this.updatedAt,
+  });
+
+  final String id;
+  final String name;
+  final String description;
+  final List<String> files;
+  final bool published;
+  final DateTime updatedAt;
+
+  factory WorkshopProject.fromJson(Map<String, dynamic> json) => WorkshopProject(
+    id: json['id']?.toString() ?? '',
+    name: json['name']?.toString() ?? '未命名应用',
+    description: json['description']?.toString() ?? '',
+    files: (json['files'] as List? ?? const []).map((value) => value.toString()).toList(),
+    published: json['published'] == true,
+    updatedAt: DateTime.tryParse(json['updatedAt']?.toString() ?? '') ?? DateTime.fromMillisecondsSinceEpoch(0),
+  );
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'description': description,
+    'files': files,
+    'published': published,
+    'updatedAt': updatedAt.toIso8601String(),
+  };
+
+  WorkshopProject copyWith({
+    String? name,
+    String? description,
+    List<String>? files,
+    bool? published,
+    DateTime? updatedAt,
+  }) => WorkshopProject(
+    id: id,
+    name: name ?? this.name,
+    description: description ?? this.description,
+    files: files ?? this.files,
+    published: published ?? this.published,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+}
+
+class WorkshopStore {
+  WorkshopStore._();
+
+  static Future<Directory> _root() async {
+    final docs = await getApplicationDocumentsDirectory();
+    final root = Directory('${docs.path}/xiaowo_workshop/projects');
+    if (!await root.exists()) await root.create(recursive: true);
+    return root;
+  }
+
+  static Future<Directory> _projectDirectory(String id) async {
+    if (!RegExp(r'^[a-zA-Z0-9_-]{1,80}$').hasMatch(id)) {
+      throw ArgumentError('无效的项目编号');
+    }
+    final root = await _root();
+    return Directory('${root.path}/$id');
+  }
+
+  static String validateFileName(String input) {
+    final name = input.trim();
+    if (name.isEmpty || name.length > 80 || name.contains('..') ||
+        name.startsWith('/') || name.startsWith('.') ||
+        !RegExp(r'^[a-zA-Z0-9_-]+\.[a-zA-Z0-9]{1,10}$').hasMatch(name)) {
+      throw ArgumentError('文件名只支持英文、数字、下划线和短横线，例如 index.html');
+    }
+    return name;
+  }
+
+  static Future<List<WorkshopProject>> listProjects({bool publishedOnly = false}) async {
+    final root = await _root();
+    final projects = <WorkshopProject>[];
+    await for (final entity in root.list(followLinks: false)) {
+      if (entity is! Directory) continue;
+      final metadata = File('${entity.path}/project.json');
+      if (!await metadata.exists()) continue;
+      try {
+        final decoded = jsonDecode(await metadata.readAsString());
+        if (decoded is! Map) continue;
+        final project = WorkshopProject.fromJson(Map<String, dynamic>.from(decoded));
+        if (project.id.isEmpty || (publishedOnly && !project.published)) continue;
+        projects.add(project);
+      } catch (_) {
+        // Ignore one damaged project metadata file without hiding other projects.
+      }
+    }
+    projects.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+    return projects;
+  }
+
+  static Future<WorkshopProject?> getProject(String id) async {
+    final directory = await _projectDirectory(id);
+    final metadata = File('${directory.path}/project.json');
+    if (!await metadata.exists()) return null;
+    final decoded = jsonDecode(await metadata.readAsString());
+    if (decoded is! Map) return null;
+    return WorkshopProject.fromJson(Map<String, dynamic>.from(decoded));
+  }
+
+  static Future<WorkshopProject> createProject({
+    required String name,
+    String description = '',
+  }) async {
+    final cleanName = name.trim();
+    if (cleanName.isEmpty || cleanName.length > 32) {
+      throw ArgumentError('应用名称需要为 1 到 32 个字符');
+    }
+    final id = DateTime.now().microsecondsSinceEpoch.toString();
+    final directory = await _projectDirectory(id);
+    await directory.create(recursive: true);
+    final files = <String, String>{
+      'index.html': '''<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fafafa">
+  <title>$cleanName</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="app">
+    <p class="eyebrow">MY MINI APP</p>
+    <h1>$cleanName</h1>
+    <p>从这里开始，搭建你的第一个小应用。</p>
+    <button id="action">点我试试</button>
+    <p id="result" aria-live="polite"></p>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
+''',
+      'style.css': '''* { box-sizing: border-box; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: #f5f5f5;
+  color: #242424;
+  font-family: system-ui, sans-serif;
+}
+.app {
+  width: min(100%, 440px);
+  padding: 30px;
+  border: 1px solid #e8e8e8;
+  border-radius: 24px;
+  background: white;
+  box-shadow: 0 12px 40px #0000000a;
+}
+.eyebrow { color: #999; font-size: 11px; letter-spacing: 2px; }
+h1 { margin: 12px 0; font-size: 28px; }
+p { line-height: 1.7; color: #777; }
+button {
+  border: 0; border-radius: 12px; padding: 12px 18px;
+  background: #242424; color: white; font-size: 14px;
+}
+''',
+      'app.js': '''document.querySelector('#action')?.addEventListener('click', () => {
+  const result = document.querySelector('#result');
+  if (result) result.textContent = '你的第一个小应用已经运行起来了。';
+});
+''',
+    };
+    for (final entry in files.entries) {
+      await File('${directory.path}/${entry.key}').writeAsString(entry.value, flush: true);
+    }
+    final project = WorkshopProject(
+      id: id,
+      name: cleanName,
+      description: description.trim(),
+      files: files.keys.toList(),
+      published: false,
+      updatedAt: DateTime.now(),
+    );
+    await _writeMetadata(directory, project);
+    return project;
+  }
+
+  static Future<String> readFile(String id, String fileName) async {
+    final safeName = validateFileName(fileName);
+    final directory = await _projectDirectory(id);
+    final file = File('${directory.path}/$safeName');
+    if (!await file.exists()) throw FileSystemException('项目文件不存在', file.path);
+    return file.readAsString();
+  }
+
+  static Future<WorkshopProject> writeFile(String id, String fileName, String content) async {
+    final safeName = validateFileName(fileName);
+    final project = await getProject(id);
+    if (project == null) throw StateError('项目不存在');
+    final directory = await _projectDirectory(id);
+    await File('${directory.path}/$safeName').writeAsString(content, flush: true);
+    final files = [...project.files];
+    if (!files.contains(safeName)) files.add(safeName);
+    final updated = project.copyWith(files: files, updatedAt: DateTime.now());
+    await _writeMetadata(directory, updated);
+    return updated;
+  }
+
+  static Future<WorkshopProject> addFile(String id, String fileName) async {
+    final safeName = validateFileName(fileName);
+    final project = await getProject(id);
+    if (project == null) throw StateError('项目不存在');
+    if (project.files.contains(safeName)) throw StateError('这个文件已经存在');
+    return writeFile(id, safeName, '');
+  }
+
+  static Future<WorkshopProject> setPublished(String id, bool published) async {
+    final project = await getProject(id);
+    if (project == null) throw StateError('项目不存在');
+    final directory = await _projectDirectory(id);
+    final updated = project.copyWith(published: published, updatedAt: DateTime.now());
+    await _writeMetadata(directory, updated);
+    return updated;
+  }
+
+  static Future<void> deleteProject(String id) async {
+    final directory = await _projectDirectory(id);
+    if (await directory.exists()) await directory.delete(recursive: true);
+  }
+
+  static Future<void> _writeMetadata(Directory directory, WorkshopProject project) async {
+    await File('${directory.path}/project.json').writeAsString(
+      const JsonEncoder.withIndent('  ').convert(project.toJson()),
+      flush: true,
+    );
+  }
+}
