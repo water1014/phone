@@ -57,4 +57,33 @@ class XiaowoDeviceControlBridge {
 
   static Future<void> openNotificationPolicySettings() =>
       _channel.invokeMethod<void>('openNotificationPolicySettings');
+
+  static Future<Map<String, dynamic>> currentApp() async {
+    final value = await _channel.invokeMapMethod<String, dynamic>('getCurrentApp');
+    return value ?? <String, dynamic>{};
+  }
+
+  static Future<void> openAccessibilitySettings() =>
+      _channel.invokeMethod<void>('openAccessibilitySettings');
+
+  static Future<Map<String, dynamic>> notificationAccessStatus() async {
+    final value = await _channel.invokeMapMethod<String, dynamic>('getNotificationAccessStatus');
+    return value ?? <String, dynamic>{};
+  }
+
+  static Future<void> openNotificationListenerSettings() =>
+      _channel.invokeMethod<void>('openNotificationListenerSettings');
+
+  static Future<List<Map<String, dynamic>>> readNotifications({
+    String scope = 'current',
+    String? packageName,
+    int limit = 30,
+  }) async {
+    final values = await _channel.invokeListMethod<dynamic>('readNotifications', {
+      'scope': scope,
+      if (packageName != null && packageName.isNotEmpty) 'packageName': packageName,
+      'limit': limit,
+    }) ?? const [];
+    return values.whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList();
+  }
 }
