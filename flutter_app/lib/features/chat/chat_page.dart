@@ -1153,7 +1153,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                     '工具：$title（$toolName）',
                     '参数：$argsText',
                     '结果：$resultText',
-                  ].join('\\n');
+                  ].join('\n');
                   activity.add(detail.length > 5000 ? detail.substring(0, 5000) : detail);
                 });
               }
@@ -1487,7 +1487,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
         final current = _messages[replyIndex];
         _updateStateEvenIfDisposed(() {
           _messages[replyIndex] = _ChatMessage(
-            text: workshopSaved ? '${artifact.message}\\n已同步保存到工坊「AI生成文件」' : artifact.message,
+            text: workshopSaved ? '${artifact.message}\n已同步保存到工坊「AI生成文件」' : artifact.message,
             mine: current.mine,
             time: current.time,
             reasoning: current.reasoning,
