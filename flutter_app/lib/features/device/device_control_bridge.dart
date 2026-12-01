@@ -41,6 +41,20 @@ class XiaowoDeviceControlBridge {
     return value ?? <String, dynamic>{'success': false, 'message': '系统没有返回操作结果'};
   }
 
+  static Future<void> setSystemAlarm({
+    required int hour,
+    required int minute,
+    required String message,
+    List<int>? days,
+  }) async {
+    await _channel.invokeMethod<void>('setSystemAlarm', {
+      'hour': hour,
+      'minute': minute,
+      'message': message,
+      if (days != null && days.isNotEmpty) 'days': days,
+    });
+  }
+
   static Future<void> openNotificationPolicySettings() =>
       _channel.invokeMethod<void>('openNotificationPolicySettings');
 }
