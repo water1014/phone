@@ -24,6 +24,7 @@ class WorkspacePage extends StatefulWidget {
 class _WorkspacePageState extends State<WorkspacePage> {
   List<_WorkspaceFile> _files = [];
   bool _loading = true;
+  String? _loadError;
   bool _selectionMode = false;
   final Set<String> _selectedPaths = {};
   String _filter = '全部';
@@ -40,7 +41,11 @@ class _WorkspacePageState extends State<WorkspacePage> {
   }
 
   Future<void> _loadFiles() async {
-    setState(() => _loading = true);
+    if (!mounted) return;
+    setState(() {
+      _loading = true;
+      _loadError = null;
+    });
     try {
       final prefs = await SharedPreferences.getInstance();
       final storedCategories = prefs.getString(_categoryStorageKey);
@@ -98,10 +103,14 @@ class _WorkspacePageState extends State<WorkspacePage> {
       setState(() {
         _files = files;
         _loading = false;
+        _loadError = null;
       });
-    } catch (_) {
+    } catch (error) {
       if (!mounted) return;
-      setState(() => _loading = false);
+      setState(() {
+        _loading = false;
+        _loadError = error.toString();
+      });
     }
   }
 
@@ -212,9 +221,27 @@ class _WorkspacePageState extends State<WorkspacePage> {
         Expanded(
           child: _loading
               ? const Center(child: CircularProgressIndicator(strokeWidth: 2))
-              : _visibleFiles.isEmpty
-                  ? _emptyState()
-                  : RefreshIndicator(
+              : _loadError != null
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.folder_off_outlined, size: 30, color: AppColors.secondary),
+                            const SizedBox(height: 10),
+                            const Text('仓库暂时无法读取', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                            const SizedBox(height: 6),
+                            Text(_loadError!, textAlign: TextAlign.center, style: const TextStyle(fontSize: 10, color: AppColors.secondary)),
+                            const SizedBox(height: 12),
+                            OutlinedButton(onPressed: _loadFiles, child: const Text('重试')),
+                          ],
+                        ),
+                      ),
+                    )
+                  : _visibleFiles.isEmpty
+                      ? _emptyState()
+                      : RefreshIndicator(
                       onRefresh: _loadFiles,
                       child: ListView.separated(
                         physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
