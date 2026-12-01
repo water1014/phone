@@ -532,8 +532,10 @@ class _MusicPageState extends State<MusicPage> {
           ),
         ),
       );
-      if (!mounted || request != _playRequestGeneration) return;
+      if (request != _playRequestGeneration) return;
       await _clearBackgroundError();
+      // Playback belongs to the app-wide player, not this page instance.
+      // Continue starting audio even if the user navigated away meanwhile.
       unawaited(_audio.play().catchError((Object error) {
         unawaited(_recordBackgroundError(error));
         if (mounted && request == _playRequestGeneration) _toast(MusicApiClient.prettyError(error));
