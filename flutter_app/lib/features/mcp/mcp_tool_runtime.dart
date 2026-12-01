@@ -180,6 +180,56 @@ class McpToolRuntime {
           'message': '已打开 Android 系统时钟的闹钟设置页面，请在系统时钟中确认并保存。',
         });
       }
+      case 'read_current_app': {
+        final app = await XiaowoDeviceControlBridge.currentApp();
+        if (app['permissionRequired'] == true) {
+          return jsonEncode({
+            'permissionRequired': true,
+            'permission': 'accessibility',
+            'message': '需要你先在系统无障碍设置中主动启用小窝服务，才能识别当前前台应用。',
+          });
+        }
+        if (app.isEmpty || app['packageName'] == null) {
+          return jsonEncode({'available': false, 'message': '暂时没有获取到前台应用信息'});
+        }
+        return jsonEncode({'available': true, ...app});
+      }
+      case 'open_accessibility_settings': {
+        await XiaowoDeviceControlBridge.openAccessibilitySettings();
+        return '已打开 Android 无障碍设置。请自行决定是否启用小窝的专注锁服务。';
+      }
+      case 'read_notification_access_status': {
+        final status = await XiaowoDeviceControlBridge.notificationAccessStatus();
+        return jsonEncode(status);
+      }
+      case 'read_notifications': {
+        final status = await XiaowoDeviceControlBridge.notificationAccessStatus();
+        if (status['granted'] != true) {
+          return jsonEncode({
+            'permissionRequired': true,
+            'permission': 'notification_listener',
+            'message': '需要你先在 Android 通知使用权设置中主动允许小窝读取通知。',
+          });
+        }
+        final scope = (arguments['scope'] ?? 'current').toString();
+        if (!const {'current', 'recent'}.contains(scope)) throw Exception('通知范围只能是 current 或 recent');
+        final limit = ((arguments['limit'] as num?)?.toInt() ?? 30).clamp(1, 50);
+        final packageName = arguments['package_name']?.toString().trim();
+        final notifications = await XiaowoDeviceControlBridge.readNotifications(
+          scope: scope,
+          packageName: packageName,
+          limit: limit,
+        );
+        return jsonEncode({
+          'scope': scope,
+          'count': notifications.length,
+          'notifications': notifications,
+        });
+      }
+      case 'open_notification_listener_settings': {
+        await XiaowoDeviceControlBridge.openNotificationListenerSettings();
+        return '已打开 Android 通知使用权设置。是否授权由你在系统页面中决定。';
+      }
       case 'read_device_info': {
         final info = await XiaowoDeviceControlBridge.deviceInfo();
         if (info.isEmpty) throw Exception('暂时无法读取手机设备信息');
