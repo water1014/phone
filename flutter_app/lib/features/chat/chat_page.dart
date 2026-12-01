@@ -706,7 +706,8 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _activeCancelToken?.cancel('聊天页面已关闭');
+    // A reply belongs to its conversation, not to this route's widget lifetime.
+    // Do not cancel the HTTP stream merely because another page is pushed.
     _draftSaveTimer?.cancel();
     // Flush the latest text before leaving so a quick navigation does not
     // lose characters still waiting in the debounce timer.
@@ -725,6 +726,14 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     super.dispose();
   }
 
+  void _updateStateEvenIfDisposed(VoidCallback update) {
+    if (mounted) {
+      setState(update);
+    } else {
+      update();
+    }
+  }
+
   Future<void> _send([String? quickText, String? voicePath, int? voiceDurationMs, String? stickerPath, String? stickerUrl]) async {
     if (_sending) return;
     final value = (quickText ?? _input.text).trim();
@@ -735,7 +744,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     final replyTarget = quickText == null ? _replyingTo : null;
     if (value.isEmpty && imagePath == null && attachmentPath == null && voicePath == null && stickerUrl == null) return;
     final userMessageTime = DateTime.now();
-    setState(() {
+    _updateStateEvenIfDisposed(() {
       _messages.add(_ChatMessage(text: value, mine: true, time: userMessageTime, imagePath: imagePath, stickerUrl: stickerUrl, audioPath: voicePath, audioDurationMs: voiceDurationMs, attachmentPath: attachmentPath, attachmentName: attachmentName, attachmentSize: attachmentSize, replyToText: replyTarget?.text, replyToMine: replyTarget?.mine));
       _input.clear();
       _pendingImagePath = null;
@@ -777,7 +786,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToLatest());
 
       final config = await ChatApiConfigStore.load();
-      if (!mounted) return;
+      if (cancelToken.isCancelled) return;
       final currentModelKey = '${config.provider}:${config.model}';
       if (currentModelKey != _contextModelKey) {
         final newLimit = await ChatConversationStore.loadContextLimit(currentModelKey);
@@ -1734,29 +1743,14 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
   }
 
   Future<void> _createNewConversation() async {
-    if (_sending) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('等当前回复完成后再换窗哦')),
-      );
-      return;
-    }
     try {
       await _persistChat();
       final contactId = await ContactStore.activeId();
       final created = await ChatConversationStore.create(contactId: contactId);
       if (!mounted) return;
-      setState(() {
-        _activeConversationId = created.id;
-        _messages.clear();
-        _searching = false;
-        _query = '';
-        _search.clear();
-        _selectedDay = null;
-        _replyingTo = null;
-        _showJumpLatest = false;
-        _loadingHistory = false;
-      });
-      _scrollToLatest(immediate: true);
+      // Push a fresh chat route instead of replacing this one. An in-flight
+      // reply keeps its own message list and conversation ID underneath.
+      await context.push('/chat', extra: {'conversationId': created.id});
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -1765,77 +1759,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _switchConversation(String id) async {
-    if (_sending || id == _activeConversationId) return;
-    try {
-      await _persistChat();
-      final conversations = await ChatConversationStore.loadConversations();
-    ChatConversationRecord? selected;
-    for (final item in conversations) {
-      if (item.id == id) selected = item;
-    }
-    final selectedConversation = selected;
-    if (selectedConversation == null) return;
-    final saved = await ChatConversationStore.loadMessages(id);
-    if (!mounted) return;
-    // Do not change the active contact or conversation pointer until the
-    // target history is available and the page can commit the switch.
-    if (selectedConversation.contactId.isNotEmpty) {
-      try {
-        await ContactStore.setActive(selectedConversation.contactId);
-      } catch (error) {
-        debugPrint('Active contact restore failed during chat switch: $error');
-      }
-    }
-    await ChatConversationStore.switchTo(id);
-    if (!mounted) return;
-    setState(() {
-      _activeConversationId = selectedConversation.id;
-      _messages
-        ..clear()
-        ..addAll(saved.map((message) => _ChatMessage(
-          text: message.text,
-          mine: message.mine,
-          time: message.createdAt,
-          reasoning: message.reasoning,
-          isSystem: message.isSystem,
-          inputTokens: message.inputTokens,
-          outputTokens: message.outputTokens,
-          cacheHitTokens: message.cacheHitTokens,
-          cacheMissTokens: message.cacheMissTokens,
-          cacheCreationTokens: message.cacheCreationTokens,
-          imagePath: message.imagePath,
-          stickerUrl: message.stickerUrl,
-          audioPath: message.audioPath,
-          audioDurationMs: message.audioDurationMs,
-          attachmentPath: message.attachmentPath,
-          attachmentName: message.attachmentName,
-          attachmentSize: message.attachmentSize,
-          alternateReplies: message.alternateReplies,
-          selectedAlternative: message.selectedAlternative,
-          replyToText: message.replyToText,
-          replyToMine: message.replyToMine,
-          replyLayoutOverride: message.replyLayoutOverride,
-        )));
-      _searching = false;
-      _query = '';
-      _search.clear();
-      _selectedDay = null;
-      _replyingTo = null;
-      _showJumpLatest = false;
-      _loadingHistory = false;
-    });
-    _scrollToLatest(immediate: true);
-    } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('切换聊天窗口失败，当前聊天没有被替换：$error')),
-      );
-    }
-  }
-
   Future<void> _showConversationPicker() async {
-    if (_sending) return;
     final conversations = await ChatConversationStore.loadConversations();
     if (!mounted) return;
     final selectedId = await showModalBottomSheet<String>(
@@ -1881,7 +1805,8 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       ),
     );
     if (selectedId != null && selectedId != _activeConversationId) {
-      await _switchConversation(selectedId);
+      if (!mounted) return;
+      await context.push('/chat', extra: {'conversationId': selectedId});
     }
   }
 
