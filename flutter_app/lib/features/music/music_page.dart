@@ -1249,43 +1249,7 @@ class _MusicPageState extends State<MusicPage> {
   }
 
   @override
-  Widget build(BuildContext context) => !_audioReady
-      ? Scaffold(
-          backgroundColor: const Color(0xFFF7F7F7),
-          body: Center(
-            child: Padding(
-              padding: const EdgeInsets.all(28),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (_audioInitializing)
-                    const SizedBox(
-                      width: 22,
-                      height: 22,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF555555)),
-                    )
-                  else
-                    const Icon(Icons.music_off_rounded, size: 30, color: Color(0xFF777777)),
-                  const SizedBox(height: 14),
-                  Text(
-                    _audioInitializing ? '正在启动音乐服务…' : (_message.isEmpty ? '音乐服务暂时不可用' : _message),
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 13, height: 1.6, color: Color(0xFF555555)),
-                  ),
-                  if (!_audioInitializing) ...[
-                    const SizedBox(height: 16),
-                    OutlinedButton.icon(
-                      onPressed: _initializePage,
-                      icon: const Icon(Icons.refresh_rounded, size: 17),
-                      label: const Text('重新连接'),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
-        )
-      : Scaffold(
+  Widget build(BuildContext context) => Scaffold(
     backgroundColor: const Color(0xFFF7F7F7),
     body: SafeArea(child: Column(children: [
       Padding(
@@ -1298,14 +1262,52 @@ class _MusicPageState extends State<MusicPage> {
           ])),
         ])),
       ),
-      Expanded(child: _tab == 0 ? _homeContent() : _tab == 1 ? _playlistContent() : _tab == 2 ? _discoverContent() : const _TogetherListeningPage()),
+      Expanded(
+        child: _tab == 3
+            ? const _TogetherListeningPage()
+            : !_audioReady
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(28),
+                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                        if (_audioInitializing)
+                          const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF555555)))
+                        else
+                          const Icon(Icons.music_off_rounded, size: 30, color: Color(0xFF777777)),
+                        const SizedBox(height: 14),
+                        Text(
+                          _audioInitializing ? '正在启动音乐服务…' : (_message.isEmpty ? '音乐服务暂时不可用' : _message),
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(fontSize: 13, height: 1.6, color: Color(0xFF555555)),
+                        ),
+                        if (!_audioInitializing) ...[
+                          const SizedBox(height: 16),
+                          OutlinedButton.icon(
+                            onPressed: _initializePage,
+                            icon: const Icon(Icons.refresh_rounded, size: 17),
+                            label: const Text('重新连接'),
+                          ),
+                        ],
+                      ]),
+                    ),
+                  )
+                : _tab == 0
+                    ? _homeContent()
+                    : _tab == 1
+                        ? _playlistContent()
+                        : _discoverContent(),
+      ),
       if (_current != null) _miniPlayer(),
       Padding(
         padding: const EdgeInsets.fromLTRB(18, 2, 18, 10),
         child: Container(
           height: 66,
-          decoration: BoxDecoration(color: Colors.white.withValues(alpha: .88), borderRadius: BorderRadius.circular(35), border: Border.all(color: Colors.white, width: 1.2),
-            boxShadow: [BoxShadow(color: const Color(0xFF666666).withValues(alpha: .08), blurRadius: 20, offset: const Offset(0, 7))]),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: .88),
+            borderRadius: BorderRadius.circular(35),
+            border: Border.all(color: Colors.white, width: 1.2),
+            boxShadow: [BoxShadow(color: const Color(0xFF666666).withValues(alpha: .08), blurRadius: 20, offset: const Offset(0, 7))],
+          ),
           child: Row(children: [
             _bottomTab(Icons.home_outlined, '首页', 0),
             _bottomTab(Icons.library_music_outlined, '歌单', 1),
