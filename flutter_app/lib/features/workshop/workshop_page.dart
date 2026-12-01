@@ -677,15 +677,15 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> with WidgetsBin
   }
 
   String _importTargetName(String sourceName) {
-    final lower = sourceName.toLowerCase();
-    if (lower.endsWith('.html') || lower.endsWith('.htm')) return 'index.html';
+    // Import keeps the repository's original filename. Making an HTML file
+    // the app entry is an explicit action through "设为应用入口".
     return sourceName;
   }
 
   Future<bool> _confirmReplaceImportedFile(String name, {String? sourceName}) async {
     final project = _project;
     if (project == null || !project.files.contains(name)) return true;
-    final importingHtml = sourceName != null && (sourceName.toLowerCase().endsWith('.html') || sourceName.toLowerCase().endsWith('.htm'));
+    final importingHtml = name == 'index.html' && sourceName != null && sourceName != 'index.html';
     return await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -1245,10 +1245,16 @@ class _WorkshopPreviewPageState extends State<WorkshopPreviewPage> {
     try {
       final project = await WorkshopStore.getProject(widget.projectId);
       if (project == null) throw StateError('找不到这个应用');
-      if (!project.files.contains('index.html')) throw StateError('项目缺少 index.html');
+      final entryName = project.files.contains('index.html')
+          ? 'index.html'
+          : project.files.firstWhere(
+              (name) => name.toLowerCase().endsWith('.html') || name.toLowerCase().endsWith('.htm'),
+              orElse: () => '',
+            );
+      if (entryName.isEmpty) throw StateError('这个项目没有 HTML 页面，文件仍可在编辑器中查看和管理');
       final docs = await getApplicationDocumentsDirectory();
-      final index = File('${docs.path}/xiaowo_workshop/projects/${project.id}/index.html');
-      if (!await index.exists()) throw StateError('index.html 文件不存在');
+      final index = File('${docs.path}/xiaowo_workshop/projects/${project.id}/$entryName');
+      if (!await index.exists()) throw StateError('项目入口文件不存在：$entryName');
       final controller = WebViewController();
       await controller.setJavaScriptMode(JavaScriptMode.unrestricted);
       await controller.addJavaScriptChannel('Xiaowo', onMessageReceived: _handleBridgeMessage);
