@@ -142,9 +142,11 @@ class _AppFocusLockPageState extends State<AppFocusLockPage> {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('请填写应用名称和正确的包名')));
       return;
     }
+    final messages = await AppFocusLockMessages.generate(appName: app, reference: _note.text);
+    if (!mounted) return;
     setState(() {
       _locks.removeWhere((e) => e.packageName == pkg);
-      _locks.add(_FocusLock(packageName: pkg, appName: app, until: DateTime.now().add(Duration(minutes: _minutes)), note: _note.text.trim()));
+      _locks.add(_FocusLock(packageName: pkg, appName: app, until: DateTime.now().add(Duration(minutes: _minutes)), note: _note.text.trim(), messages: messages));
       _app.clear(); _package.clear();
     });
     await _save();
