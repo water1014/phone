@@ -288,10 +288,14 @@ button {
     final entries = <String, List<int>>{};
     var totalBytes = 0;
     for (final entry in archive) {
-      if (!entry.isFile || entry.name == 'project.json' || entry.name.contains('/')) continue;
+      if (!entry.isFile) continue;
+      final segments = entry.name.split('/');
+      if (segments.length > 2 || segments.isEmpty) continue;
+      final archiveName = segments.last;
+      if (archiveName.isEmpty || archiveName == 'project.json') continue;
       String safeName;
       try {
-        safeName = validateFileName(entry.name);
+        safeName = validateFileName(archiveName);
       } catch (_) {
         continue;
       }
