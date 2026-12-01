@@ -52,9 +52,9 @@ class _AppIconSettingsPageState extends State<AppIconSettingsPage> {
       if (cropped == null || !mounted) return;
       setState(() => _busy = true);
       final root = await getApplicationDocumentsDirectory();
-      final dir = Directory(root.path + '/app_icon');
+      final dir = Directory('${root.path}/app_icon');
       await dir.create(recursive: true);
-      final target = File(dir.path + '/custom_launcher.png');
+      final target = File('${dir.path}/custom_launcher.png');
       await File(cropped.path).copy(target.path);
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_key, target.path);
@@ -65,7 +65,7 @@ class _AppIconSettingsPageState extends State<AppIconSettingsPage> {
         ? '已请求更新桌面快捷图标，请按系统提示确认。'
         : '图片已保存，但当前系统不支持固定自定义快捷图标。');
     } catch (e) {
-      if (mounted) _toast('处理失败：$e');
+      if (mounted) { _toast('处理失败：$e'); }
     } finally { if (mounted) setState(() => _busy = false); }
   }
 
