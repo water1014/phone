@@ -482,7 +482,7 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
       let streamedUsage:ChatUsage|undefined;
       await streamChatReply(config,requestMessages,controller.signal,delta=>{
         streamedText+=delta.text;streamedReasoning+=delta.reasoning;
-        if(delta.usage)streamedUsage=delta.usage;
+        if(delta.usage)streamedUsage={...streamedUsage,...delta.usage,cacheInfoAvailable:delta.usage.cacheInfoAvailable===true||streamedUsage?.cacheInfoAvailable===true};
         setMessages(old=>old.map(item=>item.id===assistantId?{
           ...item,
           text:stripChatFileBlocksForDisplay(streamedText,requestedFileExtension),
