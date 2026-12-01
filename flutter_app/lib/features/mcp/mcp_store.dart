@@ -333,9 +333,8 @@ const xiaowoBuiltInTools = <XiaowoToolDefinition>[
   XiaowoToolDefinition(
     name: 'open_accessibility_settings',
     title: '打开无障碍权限设置',
-    description: '打开 Android 无障碍设置页面，由你自行决定是否启用小窝服务。',
-    write: true,
-    defaultEnabled: false,
+    description: '打开 Android 无障碍设置；不要求小窝先获得无障碍权限，若设备不支持快捷入口会回退到系统设置。',
+    defaultEnabled: true,
     inputSchema: {'type': 'object', 'properties': {}},
   ),
   XiaowoToolDefinition(
@@ -361,9 +360,8 @@ const xiaowoBuiltInTools = <XiaowoToolDefinition>[
   XiaowoToolDefinition(
     name: 'open_notification_listener_settings',
     title: '打开通知读取权限设置',
-    description: '打开 Android 通知使用权设置页面，由你自行决定是否允许小窝读取通知。',
-    write: true,
-    defaultEnabled: false,
+    description: '打开 Android 通知使用权设置；不要求小窝先获得通知权限，若设备不支持快捷入口会回退到系统设置。',
+    defaultEnabled: true,
     inputSchema: {'type': 'object', 'properties': {}},
   ),
   XiaowoToolDefinition(
