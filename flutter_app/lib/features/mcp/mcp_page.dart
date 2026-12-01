@@ -76,17 +76,19 @@ class _McpPageState extends State<McpPage> {
       ),
     );
     name.dispose(); url.dispose(); secret.dispose();
-    if (result == null) return;
+    if (!mounted || result == null) return;
     final uri = Uri.tryParse(result.url);
     if (result.name.isEmpty || uri == null || !uri.hasScheme || !['http', 'https'].contains(uri.scheme) || uri.host.isEmpty) {
       _notice('请填写名称和有效的 HTTP / HTTPS MCP 地址'); return;
     }
     final server = McpServerRecord(id: 'mcp_${DateTime.now().microsecondsSinceEpoch}', name: result.name, url: result.url);
     if (result.secret.isNotEmpty) await McpStore.saveServerSecret(server.id, result.secret);
+    if (!mounted) return;
     await _connect(server, addIfMissing: true);
   }
 
   Future<void> _connect(McpServerRecord server, {bool addIfMissing = false}) async {
+    if (!mounted) return;
     setState(() => _connectingId = server.id);
     try {
       final connected = await McpStore.connect(server);
