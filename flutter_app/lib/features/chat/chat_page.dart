@@ -550,6 +550,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
   Future<void> _loadChat() async {
     final requestedId = widget.initialConversationId;
     ChatConversationRecord? requestedConversation;
+    ChatConversationRecord? preferredConversation;
     if (requestedId != null && requestedId.isNotEmpty) {
       final conversations = await ChatConversationStore.loadConversations();
       for (final item in conversations) {
@@ -563,9 +564,9 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       }
     } else {
       final contactId = await ContactStore.activeId();
-      if (contactId.isNotEmpty) await ChatConversationStore.ensureForContact(contactId);
+      if (contactId.isNotEmpty) preferredConversation = await ChatConversationStore.ensureForContact(contactId);
     }
-    final active = requestedConversation ?? await ChatConversationStore.ensureActive();
+    final active = requestedConversation ?? preferredConversation ?? await ChatConversationStore.ensureActive();
     final saved = await ChatConversationStore.loadMessages(active.id);
     final apiConfig = await ChatApiConfigStore.load();
     final contextModelKey = '${apiConfig.provider}:${apiConfig.model}';
