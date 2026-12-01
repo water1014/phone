@@ -697,7 +697,7 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> with WidgetsBin
       builder: (dialogContext) => AlertDialog(
         title: Text(importingHtml ? '替换应用入口？' : '替换已有文件？'),
         content: Text(importingHtml
-            ? '「$sourceName」将作为应用首页，替换当前不可删除的 index.html。原来的其他文件会保留。'
+            ? '「$sourceName」将作为应用首页，替换当前的 index.html。原来的其他文件会保留。'
             : '项目中已经有「$name」。继续导入会覆盖当前文件内容。'),
         actions: [
           TextButton(
@@ -956,8 +956,21 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> with WidgetsBin
       }
       final candidates = <File>[];
       await for (final entity in directory.list(followLinks: false)) {
-        if (entity is File && const {'html', 'htm', 'css', 'js', 'json', 'txt', 'md', 'svg'}.contains(entity.path.split('.').last.toLowerCase())) {
-          candidates.add(entity);
+        if (entity is File) {
+          final name = entity.uri.pathSegments.isEmpty ? '' : Uri.decodeComponent(entity.uri.pathSegments.last);
+          final extension = name.contains('.') ? name.split('.').last.toLowerCase() : '';
+          const supported = {
+            'html', 'htm', 'css', 'js', 'mjs', 'ts', 'tsx', 'jsx', 'json',
+            'txt', 'md', 'markdown', 'csv', 'xml', 'yaml', 'yml', 'log',
+            'svg', 'dart', 'py', 'java', 'kt', 'kts', 'swift', 'c', 'h',
+            'cpp', 'hpp', 'rs', 'go', 'php', 'rb', 'sh', 'bash', 'sql',
+            'toml', 'ini', 'conf', 'properties', 'gradle',
+          };
+          if (!name.startsWith('.') && !name.endsWith('.source.txt') &&
+              !name.contains('.tmp-') && !name.contains('.bak-') &&
+              supported.contains(extension)) {
+            candidates.add(entity);
+          }
         }
       }
       candidates.sort((a, b) => b.lastModifiedSync().compareTo(a.lastModifiedSync()));
