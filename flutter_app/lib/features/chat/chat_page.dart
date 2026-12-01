@@ -627,7 +627,6 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
           replyToText: message.replyToText,
           replyToMine: message.replyToMine,
           replyLayoutOverride: message.replyLayoutOverride,
-          toolActivity: List<String>.from(_toolActivity[message.time] ?? const <String>[]),
         )));
       _loadingHistory = false;
       final sourceText = widget.initialMessageText?.trim() ?? '';
@@ -682,6 +681,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
           replyToText: message.replyToText,
           replyToMine: message.replyToMine,
           replyLayoutOverride: message.replyLayoutOverride,
+          toolActivity: List<String>.from(_toolActivity[message.time] ?? const <String>[]),
         ))
         .toList();
     await ChatConversationStore.saveMessages(_activeConversationId, records);
