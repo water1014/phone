@@ -237,7 +237,9 @@ button {
     if (utf8.encode(encoded).length > 256 * 1024) {
       throw StateError('应用数据不能超过 256 KB');
     }
-    final updated = await writeFile(id, 'data.json', encoded);\n    appDataChanged.value = id;\n    return updated;
+    final updated = await writeFile(id, 'data.json', encoded);
+    appDataChanged.value = id;
+    return updated;
   }
 
   static Future<String> readAppContext(String id) async {
