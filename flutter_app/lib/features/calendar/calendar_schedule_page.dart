@@ -7,9 +7,10 @@ import '../../app/widgets/app_side_drawer.dart';
 import '../mood/mood_page.dart';
 
 class CalendarSchedulePage extends StatefulWidget {
-  const CalendarSchedulePage({super.key, this.initialSchedule = false});
+  const CalendarSchedulePage({super.key, this.initialSchedule = false, this.initialMood = false});
 
   final bool initialSchedule;
+  final bool initialMood;
 
   @override
   State<CalendarSchedulePage> createState() => _CalendarSchedulePageState();
@@ -241,7 +242,7 @@ class _CalendarSchedulePageState extends State<CalendarSchedulePage> {
             onPressed: () => Scaffold.of(context).openDrawer(),
           ),
         ),
-        title: const Text('日程', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+        title: const Text('日历', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
         centerTitle: true,
         actions: [
           IconButton(
