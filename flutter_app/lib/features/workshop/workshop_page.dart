@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
@@ -339,10 +340,79 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> {
     }
   }
 
+  Future<void> _askAiToBuild() async {
+    final project = _project;
+    if (project == null) return;
+    final prompt = '''请帮我制作一个可以在手机上运行的小应用，项目名称是「${project.name}」。
+用途和需求：${project.description.isEmpty ? '请先根据应用名称设计一个实用、完整、易用的版本' : project.description}
+
+请输出一个完整、可直接运行的单文件 HTML 应用，文件名必须是 index.html，CSS 和 JavaScript 都内嵌在 HTML 中。
+要求：
+1. 适配手机屏幕，交互完整，视觉简洁精致。
+2. 不依赖外部 CDN、服务器或第三方在线资源，尽量离线可用。
+3. 所有按钮都必须有真实功能，不能只做静态展示。
+4. 数据优先保存在本地浏览器存储中。
+5. 请把完整 HTML 源码制作成真正的 index.html 文件附件交付，不要只把代码贴在聊天气泡里。
+6. 在文件后简短说明功能和如何测试。''';
+    await context.push('/chat', extra: {'draftText': prompt});
+  }
+
+  Future<void> _importFromWorkspace() async {
+    try {
+      final docs = await getApplicationDocumentsDirectory();
+      final directory = Directory('${docs.path}/chat_generated');
+      if (!await directory.exists()) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('仓库里还没有聊天生成的文件')));
+        return;
+      }
+      final candidates = <File>[];
+      await for (final entity in directory.list(followLinks: false)) {
+        if (entity is File && const {'html', 'htm', 'css', 'js', 'json', 'txt', 'md', 'svg'}.contains(entity.path.split('.').last.toLowerCase())) {
+          candidates.add(entity);
+        }
+      }
+      candidates.sort((a, b) => b.lastModifiedSync().compareTo(a.lastModifiedSync()));
+      if (candidates.isEmpty || !mounted) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('仓库里没有可导入的网页或代码文件')));
+        return;
+      }
+      final selected = await showDialog<File>(
+        context: context,
+        builder: (dialogContext) => SimpleDialog(
+          title: const Text('从仓库导入文件'),
+          children: [
+            for (final file in candidates.take(30))
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(dialogContext, file),
+                child: Text(file.uri.pathSegments.last, maxLines: 1, overflow: TextOverflow.ellipsis),
+              ),
+          ],
+        ),
+      );
+      if (selected == null || !mounted) return;
+      final name = selected.uri.pathSegments.last;
+      final content = await selected.readAsString();
+      final project = await WorkshopStore.writeFile(widget.projectId, name, content);
+      if (!mounted) return;
+      setState(() {
+        _project = project;
+        _selectedFile = name;
+        _editor.text = content;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('已导入 $name')));
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('从仓库导入失败：$error')));
+    }
+  }
+
   Future<void> _publish() async {
     await _save(quiet: true);
     final project = _project;
     if (project == null || !mounted) return;
+    if (!project.published && !project.files.contains('index.html')) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('发布前请先添加 index.html 作为应用入口')));
+      return;
+    }
     try {
       final updated = await WorkshopStore.setPublished(project.id, !project.published);
       if (!mounted) return;
@@ -356,7 +426,7 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> {
   Future<void> _preview() async {
     await _save(quiet: true);
     if (!mounted) return;
-    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => WorkshopPreviewPage(projectId: widget.projectId, inAppFeature: false)));
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => WorkshopPreviewPage(projectId: widget.projectId)));
   }
 
   @override
@@ -369,6 +439,7 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> {
         surfaceTintColor: Colors.transparent,
         title: Text(project?.name ?? '项目编辑器', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
         actions: [
+          IconButton(tooltip: '让宋祁帮我制作', onPressed: _askAiToBuild, icon: const Icon(Icons.auto_awesome_outlined)),
           IconButton(tooltip: '导入文件', onPressed: _importFile, icon: const Icon(Icons.file_upload_outlined)),
           IconButton(tooltip: '预览应用', onPressed: _preview, icon: const Icon(Icons.play_arrow_rounded)),
           IconButton(tooltip: '保存', onPressed: _saving ? null : () => _save(), icon: const Icon(Icons.save_outlined)),
@@ -437,9 +508,11 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(13, 0, 13, 13),
                 child: Row(children: [
-                  Expanded(child: OutlinedButton.icon(onPressed: _preview, icon: const Icon(Icons.visibility_outlined, size: 16), label: const Text('预览运行'))),
-                  const SizedBox(width: 9),
-                  Expanded(child: FilledButton.icon(onPressed: _saving ? null : _publish, icon: Icon(project.published ? Icons.unpublished_outlined : Icons.rocket_launch_outlined, size: 16), label: Text(project.published ? '取消发布' : '发布为功能'))),
+                  Expanded(child: OutlinedButton.icon(onPressed: _importFromWorkspace, icon: const Icon(Icons.inventory_2_outlined, size: 16), label: const Text('从仓库导入'))),
+                  const SizedBox(width: 7),
+                  Expanded(child: OutlinedButton.icon(onPressed: _preview, icon: const Icon(Icons.visibility_outlined, size: 16), label: const Text('预览'))),
+                  const SizedBox(width: 7),
+                  Expanded(child: FilledButton.icon(onPressed: _saving ? null : _publish, icon: Icon(project.published ? Icons.unpublished_outlined : Icons.rocket_launch_outlined, size: 16), label: Text(project.published ? '取消发布' : '发布'))),
                 ]),
               ),
             ]),
@@ -448,9 +521,8 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> {
 }
 
 class WorkshopPreviewPage extends StatefulWidget {
-  const WorkshopPreviewPage({super.key, required this.projectId, this.inAppFeature = true});
+  const WorkshopPreviewPage({super.key, required this.projectId});
   final String projectId;
-  final bool inAppFeature;
 
   @override
   State<WorkshopPreviewPage> createState() => _WorkshopPreviewPageState();
