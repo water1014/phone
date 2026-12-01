@@ -56,6 +56,7 @@ class XiaowoApp extends StatelessWidget {
             return ChatPage(
               initialConversationId: conversationId,
               initialMessageText: messageText,
+              initialDraftText: extra['draftText'] as String?,
               initialMessageTime: messageTimeRaw == null ? null : DateTime.tryParse(messageTimeRaw),
             );
           }
