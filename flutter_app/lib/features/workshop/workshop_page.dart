@@ -343,6 +343,35 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> {
     }
   }
 
+  Future<void> _editProjectDetails() async {
+    final project = _project;
+    if (project == null || _saving) return;
+    final result = await showDialog<_WorkshopProjectDraft>(
+      context: context,
+      builder: (dialogContext) => _WorkshopCreateDialog(
+        title: '编辑项目资料',
+        actionLabel: '保存修改',
+        initialName: project.name,
+        initialDescription: project.description,
+      ),
+    );
+    if (result == null || !mounted) return;
+    final saved = await _save(quiet: true);
+    if (!saved || !mounted) return;
+    try {
+      final updated = await WorkshopStore.updateProjectDetails(
+        id: project.id,
+        name: result.name,
+        description: result.description,
+      );
+      if (!mounted) return;
+      setState(() => _project = updated);
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('项目资料已更新')));
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('更新项目资料失败：$error')));
+    }
+  }
+
   Future<void> _renameFile(String oldName) async {
     if (oldName == 'index.html' || _saving || _project == null) return;
     final newName = await showDialog<String>(
@@ -559,6 +588,7 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> {
         surfaceTintColor: Colors.transparent,
         title: Text(project?.name ?? '项目编辑器', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
         actions: [
+          IconButton(tooltip: '编辑项目资料', onPressed: _saving ? null : _editProjectDetails, icon: const Icon(Icons.edit_outlined)),
           IconButton(tooltip: '让宋祁帮我制作', onPressed: _askAiToBuild, icon: const Icon(Icons.auto_awesome_outlined)),
           IconButton(tooltip: '导入文件', onPressed: _importFile, icon: const Icon(Icons.file_upload_outlined)),
           IconButton(tooltip: '预览应用', onPressed: _preview, icon: const Icon(Icons.play_arrow_rounded)),
@@ -798,7 +828,17 @@ class _WorkshopProjectDraft {
 }
 
 class _WorkshopCreateDialog extends StatefulWidget {
-  const _WorkshopCreateDialog();
+  const _WorkshopCreateDialog({
+    this.title = '新建应用',
+    this.actionLabel = '创建工作区',
+    this.initialName = '',
+    this.initialDescription = '',
+  });
+
+  final String title;
+  final String actionLabel;
+  final String initialName;
+  final String initialDescription;
 
   @override
   State<_WorkshopCreateDialog> createState() => _WorkshopCreateDialogState();
@@ -812,7 +852,7 @@ class _WorkshopCreateDialogState extends State<_WorkshopCreateDialog> {
   void initState() {
     super.initState();
     _name = TextEditingController(text: widget.initialName);
-    _description = TextEditingController();
+    _description = TextEditingController(text: widget.initialDescription);
   }
 
   @override
@@ -827,7 +867,7 @@ class _WorkshopCreateDialogState extends State<_WorkshopCreateDialog> {
     return AlertDialog(
       backgroundColor: Colors.white,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      title: const Text('新建应用'),
+      title: Text(widget.title),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -844,7 +884,7 @@ class _WorkshopCreateDialogState extends State<_WorkshopCreateDialog> {
           TextField(
             controller: _description,
             maxLines: 2,
-            maxLength: 100,
+            maxLength: 200,
             decoration: const InputDecoration(
               labelText: '简单描述',
               hintText: '这个小应用可以做什么',
@@ -865,7 +905,7 @@ class _WorkshopCreateDialogState extends State<_WorkshopCreateDialog> {
               description: _description.text.trim(),
             ),
           ),
-          child: const Text('创建工作区'),
+          child: Text(widget.actionLabel),
         ),
       ],
     );
