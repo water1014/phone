@@ -659,6 +659,87 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> with WidgetsBin
     }
   }
 
+  Future<void> _editAppActions() async {
+    final project = _project;
+    if (project == null || _saving) return;
+    final existing = await WorkshopStore.readFile(project.id, 'actions.json').catchError((_) => '');
+    if (!mounted) return;
+    final controller = TextEditingController(
+      text: existing.isEmpty
+          ? const JsonEncoder.withIndent('  ').convert({
+              'actions': [
+                {
+                  'id': 'add_todo',
+                  'name': '新增待办',
+                  'description': '向 todos 列表添加一条待办',
+                  'operation': 'append',
+                  'path': 'todos',
+                  'fields': {'id': 'id', 'title': 'title', 'done': 'done'},
+                },
+              ],
+            })
+          : existing,
+    );
+    final shouldSave = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('应用动作配置'),
+        content: SizedBox(
+          width: 520,
+          height: 360,
+          child: Column(children: [
+            const Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                '定义宋祁可以调用的应用动作。保存后，先发布应用并开启写入权限；聊天中读取应用即可看到动作说明。',
+                style: TextStyle(fontSize: 11, height: 1.5, color: AppColors.muted),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Expanded(child: TextField(
+              controller: controller,
+              expands: true,
+              minLines: null,
+              maxLines: null,
+              keyboardType: TextInputType.multiline,
+              textAlignVertical: TextAlignVertical.top,
+              autocorrect: false,
+              enableSuggestions: false,
+              style: const TextStyle(fontFamily: 'monospace', fontSize: 11, height: 1.5),
+              decoration: InputDecoration(
+                filled: true,
+                fillColor: const Color(0xFFF8F8F8),
+                contentPadding: const EdgeInsets.all(12),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                hintText: '{"actions": []}',
+              ),
+            )),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('取消')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('保存配置')),
+        ],
+      ),
+    );
+    if (shouldSave != true || !mounted) {
+      controller.dispose();
+      return;
+    }
+    try {
+      final saved = await _save(quiet: true);
+      if (!saved || !mounted) return;
+      final updated = await WorkshopStore.saveAppActions(project.id, controller.text);
+      if (!mounted) return;
+      setState(() => _project = updated);
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('应用动作已保存')));
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('动作配置无效：$error')));
+    } finally {
+      controller.dispose();
+    }
+  }
+
   Future<void> _showAssistantPermissions() async {
     final project = _project;
     if (project == null) return;
@@ -855,6 +936,7 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> with WidgetsBin
         title: Text(project?.name ?? '项目编辑器', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
         actions: [
           IconButton(tooltip: '编辑项目资料', onPressed: _saving ? null : _editProjectDetails, icon: const Icon(Icons.edit_outlined)),
+          IconButton(tooltip: '配置宋祁可调用的应用动作', onPressed: _editAppActions, icon: const Icon(Icons.bolt_outlined)),
           IconButton(tooltip: '宋祁的应用权限', onPressed: _showAssistantPermissions, icon: const Icon(Icons.security_outlined)),
           IconButton(tooltip: '小窝数据接口', onPressed: _showBridgeHelp, icon: const Icon(Icons.hub_outlined)),
           IconButton(tooltip: '让宋祁帮我制作', onPressed: _askAiToBuild, icon: const Icon(Icons.auto_awesome_outlined)),
