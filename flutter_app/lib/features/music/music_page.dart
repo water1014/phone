@@ -90,7 +90,7 @@ class _MusicPageState extends State<MusicPage> {
         _audioReady = false;
         _audioInitializing = false;
         _audioAttemptInProgress = false;
-        _message = '后台播放服务暂时无法启动，可以点击下方按钮重试';
+        _message = AudioBackgroundBootstrap.lastError ?? '后台播放服务暂时无法启动，请稍后重新连接';
       });
       return;
     }
