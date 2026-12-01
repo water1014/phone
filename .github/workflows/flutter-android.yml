@@ -764,7 +764,42 @@ jobs:
           if main is None:
               raise SystemExit("Generated MainActivity.kt was not found")
           kotlin = main.read_text()
-          marker = "                          when (call.method) {"
+          import re
+          marker_match = re.search(r"(?m)^(\\s*)when \\(call\\.method\\) \\{", kotlin)
+          if '"pinCustomAppShortcut" -> {' not in kotlin:
+              if marker_match is None:
+                  raise SystemExit("MethodChannel when(call.method) marker not found")
+              indent = marker_match.group(1)
+              kotlin = kotlin[:marker_match.start()] + indent + '"pinCustomAppShortcut" -> {\\n' + `
+          try {
+              if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.O) {
+                  result.success(false)
+                  return@setMethodCallHandler
+              }
+              val imagePath = call.argument<String>("imagePath")
+                  ?: throw IllegalArgumentException("imagePath is required")
+              val original = android.graphics.BitmapFactory.decodeFile(imagePath)
+                  ?: throw IllegalArgumentException("Cannot decode custom icon")
+              val bitmap = android.graphics.Bitmap.createScaledBitmap(original, 192, 192, true)
+              if (bitmap !== original) original.recycle()
+              val manager = getSystemService(android.content.pm.ShortcutManager::class.java)
+              if (manager == null || !manager.isRequestPinShortcutSupported) {
+                  bitmap.recycle()
+                  result.success(false)
+                  return@setMethodCallHandler
+              }
+              val launchIntent = packageManager.getLaunchIntentForPackage(packageName)
+                  ?: throw IllegalStateException("Cannot resolve Xiaowo launch intent")
+              launchIntent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP)
+              val shortcut = android.content.pm.ShortcutInfo.Builder(this, "xiaowo_custom_launcher_icon")
+                  .setShortLabel("小窝").setLongLabel("小窝")
+                  .setIcon(android.graphics.drawable.Icon.createWithBitmap(bitmap))
+                  .setIntent(launchIntent).build()
+              result.success(manager.requestPinShortcut(shortcut, null))
+          } catch (error: Exception) {
+              result.error("CUSTOM_SHORTCUT_FAILED", error.message, null)
+          }
+          `.split("\\n").map(line => indent + "    " + line).join("\\n") + "\\n" + kotlin.slice(marker_match.start())
           handler = r'''
                               "pinCustomAppShortcut" -> {
                                   try {
