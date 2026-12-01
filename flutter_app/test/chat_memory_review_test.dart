@@ -28,6 +28,22 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
+  test('backs up malformed memory data before returning an empty list', () async {
+    const malformed = '{not-valid-json';
+    SharedPreferences.setMockInitialValues({
+      'chat.longTermMemories.v1': malformed,
+    });
+
+    expect(await ChatMemoryStore.load(), isEmpty);
+
+    final prefs = await SharedPreferences.getInstance();
+    expect(
+      prefs.getString('chat.longTermMemories.corruptBackup.v1'),
+      malformed,
+    );
+    expect(prefs.getString('chat.longTermMemories.v1'), malformed);
+  });
+
   test('flags near-identical memories as possible duplicates', () {
     final existing = memory(id: 'old', content: '我喜欢喝咖啡');
     final candidate = memory(id: 'new', content: '我也喜欢喝咖啡');
