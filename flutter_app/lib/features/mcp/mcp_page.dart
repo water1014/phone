@@ -312,6 +312,9 @@ class _McpPageState extends State<McpPage> {
       (title: '日记与收藏', subtitle: '查看日记和收藏的表情包，也可以写入新日记', names: ['list_diary_entries', 'list_stickers', 'create_diary_entry']),
       (title: '音乐播放器', subtitle: '搜索歌曲、查看队列，并在确认后控制播放', names: ['search_music', 'list_music_queue', 'play_music', 'pause_music', 'resume_music', 'next_music']),
       (title: '文件仓库', subtitle: '查找聊天生成的文件，安全读取文本内容', names: ['search_workspace_files', 'read_workspace_text_file']),
+      (title: '手机与系统', subtitle: '读取设备状态、识别前台应用，并在授权后读取通知或调整系统设置', names: ['read_current_app', 'open_accessibility_settings', 'read_notification_access_status', 'read_notifications', 'open_notification_listener_settings', 'read_device_info', 'read_battery', 'list_installed_apps', 'open_app', 'read_sound_state', 'set_sound_state', 'open_notification_policy_settings']),
+      (title: '日程与专注', subtitle: '管理日程、设置系统闹钟和应用专注锁', names: ['list_schedules', 'add_schedule', 'change_schedule', 'add_alarm', 'list_locked_apps', 'lock_app', 'unlock_app']),
+      (title: '小窝工作台', subtitle: '读取和操作已接入的小窝工作台应用', names: ['list_workshop_apps', 'read_workshop_app', 'write_workshop_app_data', 'call_workshop_app_action']),
     ];
     return [
     _sectionHeading('手机权限', '前台应用识别和通知读取需要你在 Android 系统中主动授权'),
