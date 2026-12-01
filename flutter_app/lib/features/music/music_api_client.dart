@@ -103,7 +103,14 @@ class MusicApiClient {
     required Map<String, dynamic> payload,
     String cookie = '',
   }) async {
-    final params = _encryptEapi(path, payload);
+    final requestPayload = Map<String, dynamic>.from(payload);
+    requestPayload.putIfAbsent('header', () => jsonEncode({
+      'os': 'android',
+      'appver': '8.10.05',
+      'requestId': DateTime.now().microsecondsSinceEpoch.toString(),
+      'clientSign': '',
+    }));
+    final params = _encryptEapi(path, requestPayload);
     final headers = <String, dynamic>{
       'User-Agent': 'NeteaseMusic/8.10.05 (Linux; Android 14)',
       'Referer': 'https://music.163.com/',
@@ -157,10 +164,17 @@ class MusicApiClient {
     for (final level in levels) {
       try {
         final params = _encryptEapi(_songUrlPath, {
-          'ids': jsonEncode([id]),
+          // EAPI expects ids as a JSON array, not a JSON-encoded string.
+          'ids': [id],
           'level': level,
           'encodeType': 'flac',
           'immerseType': 'c51',
+          'header': jsonEncode({
+            'os': 'android',
+            'appver': '8.10.05',
+            'requestId': DateTime.now().microsecondsSinceEpoch.toString(),
+            'clientSign': '',
+          }),
         });
         final headers = <String, dynamic>{
           'User-Agent': 'NeteaseMusic/8.10.05 (Linux; Android 14)',
