@@ -414,20 +414,41 @@ abstract final class McpStore {
     final prefs = await SharedPreferences.getInstance();
     final sessionId = prefs.getString('xiaowo.mcp.server.${server.id}.session');
     if (sessionId != null && sessionId.isNotEmpty) headers['Mcp-Session-Id'] = sessionId;
-    final response = await _dio.post<dynamic>(
-      server.url,
-      data: {
-        'jsonrpc': '2.0',
-        if (id >= 0) 'id': id,
-        'method': method,
-        if (params != null) 'params': params,
-      },
-      options: Options(
-        headers: headers,
-        responseType: ResponseType.plain,
-        validateStatus: (status) => status != null && status >= 200 && status < 300,
-      ),
-    );
+    late final Response<dynamic> response;
+    try {
+      response = await _dio.post<dynamic>(
+        server.url,
+        data: {
+          'jsonrpc': '2.0',
+          if (id >= 0) 'id': id,
+          'method': method,
+          if (params != null) 'params': params,
+        },
+        options: Options(
+          headers: headers,
+          responseType: ResponseType.plain,
+          validateStatus: (status) => status != null && status >= 200 && status < 300,
+        ),
+      );
+    } on DioException catch (error) {
+      final status = error.response?.statusCode;
+      final rawBody = error.response?.data?.toString().trim() ?? '';
+      final body = rawBody.isEmpty
+          ? ''
+          : '：${rawBody.length > 360 ? rawBody.substring(0, 360) : rawBody}';
+      if (status != null) {
+        throw Exception('MCP HTTP $status$body');
+      }
+      final reason = switch (error.type) {
+        DioExceptionType.connectionTimeout => '连接超时',
+        DioExceptionType.sendTimeout => '请求发送超时',
+        DioExceptionType.receiveTimeout => '等待 MCP 响应超时',
+        DioExceptionType.connectionError => '无法连接到 MCP 主机，请检查地址、网络或 HTTPS 证书',
+        DioExceptionType.badCertificate => 'MCP HTTPS 证书验证失败',
+        _ => error.message ?? '网络请求失败',
+      };
+      throw Exception('MCP $reason');
+    }
     final returnedSession = response.headers.value('Mcp-Session-Id');
     if (returnedSession != null && returnedSession.isNotEmpty) {
       await prefs.setString('xiaowo.mcp.server.${server.id}.session', returnedSession);
