@@ -220,6 +220,46 @@ button {
     return file.readAsString();
   }
 
+  static Future<Map<String, dynamic>> readAppData(String id) async {
+    final directory = await _projectDirectory(id);
+    final file = File('${directory.path}/data.json');
+    if (!await file.exists()) return <String, dynamic>{};
+    final stat = await file.stat();
+    if (stat.size > 256 * 1024) throw StateError('应用数据超过 256 KB，暂不支持通过聊天读取');
+    final decoded = jsonDecode(await file.readAsString());
+    if (decoded is! Map) throw StateError('应用数据必须是 JSON 对象');
+    return Map<String, dynamic>.from(decoded);
+  }
+
+  static Future<WorkshopProject> writeAppData(String id, Map<String, dynamic> data) async {
+    final encoded = jsonEncode(data);
+    if (utf8.encode(encoded).length > 256 * 1024) {
+      throw StateError('应用数据不能超过 256 KB');
+    }
+    return writeFile(id, 'data.json', encoded);
+  }
+
+  static Future<String> readAppContext(String id) async {
+    final project = await getProject(id);
+    if (project == null) throw StateError('找不到这个工坊应用');
+    final output = <String, dynamic>{
+      'app': {'id': project.id, 'name': project.name, 'description': project.description, 'published': project.published},
+      'files': <Map<String, dynamic>>[],
+      'data': await readAppData(id),
+    };
+    var remaining = 12000;
+    for (final name in project.files.where((name) => const {'html', 'htm', 'css', 'js', 'json', 'md', 'txt'}.contains(name.split('.').last.toLowerCase()))) {
+      if (remaining <= 0) break;
+      final file = File('${(await _projectDirectory(id)).path}/$name');
+      if (!await file.exists()) continue;
+      final content = await file.readAsString();
+      final excerpt = content.length > remaining ? content.substring(0, remaining) : content;
+      (output['files'] as List).add({'name': name, 'content': excerpt, 'truncated': excerpt.length < content.length});
+      remaining -= excerpt.length;
+    }
+    return jsonEncode(output);
+  }
+
   static const int maxProjectFiles = 100;
   static const int maxProjectBytes = 25 * 1024 * 1024;
 
