@@ -337,6 +337,32 @@ class _MusicPageState extends State<MusicPage> {
   static int _playRequestGeneration = 0;
   VoidCallback? _playerRefresh;
 
+  static Future<String> readMusicAccountStatusForTool() async {
+    final cookie = await _secure.read(key: _cookieKey) ?? '';
+    if (cookie.trim().isEmpty) {
+      _backgroundCookie = '';
+      return jsonEncode({'loggedIn': false, 'message': '尚未连接网易云账号'});
+    }
+    final status = await _backgroundApi.loginStatus('', cookie);
+    final uid = MusicApiClient.userId(status);
+    if (uid == null) {
+      _backgroundCookie = '';
+      return jsonEncode({
+        'loggedIn': false,
+        'message': status['message'] ?? status['msg'] ?? '保存的登录凭据已失效，请重新扫码',
+      });
+    }
+    _backgroundCookie = cookie;
+    final data = status['data'];
+    final profile = data is Map ? data['profile'] : status['profile'];
+    return jsonEncode({
+      'loggedIn': true,
+      'userId': uid,
+      'nickname': profile is Map ? (profile['nickname'] ?? '').toString() : '',
+      'message': '网易云账号已验证',
+    });
+  }
+
   static Future<String> searchSongsForTool(String query, {int limit = 8}) async {
     final keyword = query.trim();
     if (keyword.isEmpty) throw Exception('请先提供歌曲名或歌手');
