@@ -558,7 +558,10 @@ class ChatApiClient {
               ? rawCalls.whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList()
               : <Map<String, dynamic>>[];
           final usage = _usageContainer(decoded);
-          final content = (message['content'] ?? '').toString();
+          final rawContent = (message['content'] ?? '').toString();
+          final dsml = _parseDsmlPayload(rawContent);
+          final content = dsml.content;
+          calls.addAll(dsml.toolCalls);
           final reasoning = (message['reasoning_content'] ?? message['reasoning'] ?? message['analysis'] ?? message['thinking'] ?? '').toString();
           if (content.isNotEmpty || reasoning.isNotEmpty) {
             onProgress?.call(ChatStreamEvent(textDelta: content, reasoningDelta: reasoning));
@@ -577,6 +580,7 @@ class ChatApiClient {
 
         final contentBuffer = StringBuffer();
         final reasoningBuffer = StringBuffer();
+        final dsmlFilter = _DsmlStreamFilter();
         final toolCalls = <int, Map<String, dynamic>>{};
         int? inputTokens;
         int? outputTokens;
@@ -612,6 +616,7 @@ class ChatApiClient {
           final reasoningDelta = (delta?['reasoning_content'] ?? delta?['reasoning'] ?? delta?['analysis'] ?? delta?['thinking'] ?? '').toString();
           if (textDelta.isNotEmpty) contentBuffer.write(textDelta);
           if (reasoningDelta.isNotEmpty) reasoningBuffer.write(reasoningDelta);
+          final visibleTextDelta = dsmlFilter.add(textDelta);
 
           final rawToolDeltas = delta?['tool_calls'];
           if (rawToolDeltas is List) {
@@ -642,20 +647,27 @@ class ChatApiClient {
           cacheMisses = _cacheMissTokens(usage) ?? cacheMisses;
           cacheCreations = _cacheCreationTokens(usage) ?? cacheCreations;
 
-          if (textDelta.isNotEmpty || reasoningDelta.isNotEmpty) {
+          if (visibleTextDelta.isNotEmpty || reasoningDelta.isNotEmpty) {
             onProgress?.call(ChatStreamEvent(
-              textDelta: textDelta,
+              textDelta: visibleTextDelta,
               reasoningDelta: reasoningDelta,
             ));
           }
         }
 
+        final trailingVisibleText = dsmlFilter.finish();
+        if (trailingVisibleText.isNotEmpty) {
+          onProgress?.call(ChatStreamEvent(textDelta: trailingVisibleText));
+        }
+        final dsml = _parseDsmlPayload(contentBuffer.toString());
         final calls = toolCalls.entries.toList()
           ..sort((left, right) => left.key.compareTo(right.key));
+        final normalizedCalls = calls.map((entry) => entry.value).toList()
+          ..addAll(dsml.toolCalls);
         return ChatToolPlan(
-          content: contentBuffer.toString(),
+          content: dsml.content,
           reasoning: reasoningBuffer.toString(),
-          toolCalls: calls.map((entry) => entry.value).toList(),
+          toolCalls: normalizedCalls,
           inputTokens: inputTokens,
           outputTokens: outputTokens,
           cacheHitTokens: cacheHits,
@@ -742,11 +754,12 @@ class ChatApiClient {
         final choice = choices is List && choices.isNotEmpty ? choices.first as Map? : null;
         final message = choice?['message'] as Map?;
         final content = message?['content'];
-        final text = content is String
+        final rawText = content is String
             ? content
             : content is List
                 ? content.map((part) => part is Map ? part['text'] ?? '' : '').join()
                 : '';
+        final text = _parseDsmlPayload(rawText).content;
         final reasoning = message?['reasoning_content'] ?? message?['reasoning'] ?? message?['analysis'] ?? message?['thinking'] ?? '';
         final usage = _usageContainer(decoded);
         yield ChatStreamEvent(
@@ -762,6 +775,7 @@ class ChatApiClient {
         return;
       }
 
+      final dsmlFilter = _DsmlStreamFilter();
       await for (final line in response.data!.stream
           .cast<List<int>>()
           .transform(utf8.decoder)
@@ -770,6 +784,8 @@ class ChatApiClient {
         final data = line.substring(5).trim();
         if (data.isEmpty) continue;
         if (data == '[DONE]') {
+          final trailing = dsmlFilter.finish();
+          if (trailing.isNotEmpty) yield ChatStreamEvent(textDelta: trailing);
           yield const ChatStreamEvent(finished: true);
           return;
         }
@@ -779,25 +795,32 @@ class ChatApiClient {
           final choice = choices is List && choices.isNotEmpty ? choices.first as Map? : null;
           final delta = choice?['delta'] as Map? ?? choice?['message'] as Map?;
           final content = delta?['content'];
-          final text = content is String
+          final rawText = content is String
               ? content
               : content is List
                   ? content.map((part) => part is Map ? part['text'] ?? '' : '').join()
                   : '';
+          final text = dsmlFilter.add(rawText);
           final reasoning = delta?['reasoning_content'] ?? delta?['reasoning'] ?? delta?['analysis'] ?? delta?['thinking'] ?? '';
           final usage = _usageContainer(decoded);
-          yield ChatStreamEvent(
-            textDelta: text.toString(),
+          if (text.isNotEmpty || reasoning.toString().isNotEmpty) {
+            yield ChatStreamEvent(
+            textDelta: text,
             reasoningDelta: reasoning.toString(),
             inputTokens: _inputTokenCount(usage),
             outputTokens: _outputTokenCount(usage),
             cacheHitTokens: _cacheHitTokens(usage),
             cacheMissTokens: _cacheMissTokens(usage),
             cacheCreationTokens: _cacheCreationTokens(usage),
-          );
+            );
+          }
         } on FormatException {
           continue;
         }
+      }
+      final trailingVisibleText = dsmlFilter.finish();
+      if (trailingVisibleText.isNotEmpty) {
+        yield ChatStreamEvent(textDelta: trailingVisibleText);
       }
       yield const ChatStreamEvent(finished: true);
       return;
