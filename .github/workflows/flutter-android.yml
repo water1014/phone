@@ -13,10 +13,6 @@ on:
       - "flutter_app/**"
       - ".github/workflows/flutter-android.yml"
 
-concurrency:
-  group: flutter-android-${{ github.ref }}
-  cancel-in-progress: false
-
 permissions:
   contents: read
 
