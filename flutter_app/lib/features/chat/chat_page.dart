@@ -432,6 +432,7 @@ class ChatPage extends StatefulWidget {
 }
 
 class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
+  static const MethodChannel _chatBackgroundChannel = MethodChannel('com.water1014.xiaowo/device_control');
   final _input = TextEditingController();
   final _inputFocus = FocusNode();
   final _search = TextEditingController();
@@ -472,6 +473,19 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
   DateTime? _selectedDay;
   DateTime? _sourceMessageTime;
   _ChatMessage? _replyingTo;
+
+  Future<void> _setChatBackgroundService(bool active) async {
+    if (!Platform.isAndroid) return;
+    try {
+      await _chatBackgroundChannel.invokeMethod<void>(
+        active ? 'startChatForegroundService' : 'stopChatForegroundService',
+      );
+    } catch (error) {
+      // Chat remains usable if a device or Android version rejects the
+      // foreground-service request. The OS may then suspend background work.
+      debugPrint('Chat foreground service ' + (active ? 'start' : 'stop') + ' failed: $error');
+    }
+  }
 
   @override
   void initState() {
@@ -781,6 +795,9 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
         !_messages[replyIndex].isSystem &&
         _messages[replyIndex].time == replySlotTime;
     try {
+      // Keep the Dart isolate alive when the user leaves the chat screen.
+      // This native foreground service is started only for a user-initiated reply.
+      await _setChatBackgroundService(true);
       // Persistence is part of the send transaction. Keep it inside the same
       // guarded path as the network request so a storage error cannot escape
       // the async callback and paint Flutter's red error screen.
@@ -1520,6 +1537,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       }
       WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToLatest());
     } finally {
+      await _setChatBackgroundService(false);
       _activeCancelToken = null;
       if (mounted) setState(() => _sending = false);
     }
