@@ -637,7 +637,8 @@ class _StatusTag extends StatelessWidget {
   );
 }
 , caseSensitive: false), '');
-      final cleanName = rawName.trim().isEmpty ? '导入的应用' : rawName.trim().substring(0, rawName.trim().length.clamp(0, 32));
+      final trimmedName = rawName.trim();
+      final cleanName = trimmedName.isEmpty ? '导入的应用' : trimmedName.substring(0, trimmedName.length > 32 ? 32 : trimmedName.length);
       final project = await WorkshopStore.importProjectZip(bytes: bytes, name: cleanName);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('已导入「${project.name}」')));
