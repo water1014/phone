@@ -402,39 +402,57 @@ button {
       throw ArgumentError('ZIP 目录结构不一致，请将项目文件放在根目录或统一的单层文件夹中');
     }
 
+    if (fileEntries.length > 101) throw ArgumentError('项目文件不能超过 100 个');
     final entries = <String, List<int>>{};
+    Map<String, dynamic>? importedMetadata;
     var totalBytes = 0;
     for (var index = 0; index < fileEntries.length; index++) {
       final entry = fileEntries[index];
       final archiveName = normalizedPaths[index].last;
-      if (archiveName == 'project.json') continue;
-      String safeName;
-      try {
-        safeName = validateFileName(archiveName);
-      } catch (_) {
-        throw ArgumentError('ZIP 中包含不支持的文件名：$archiveName');
-      }
       final declaredSize = entry.size;
       if (declaredSize < 0 ||
           declaredSize > 25 * 1024 * 1024 ||
           totalBytes + declaredSize > 25 * 1024 * 1024) {
         throw ArgumentError('解压后的项目超过 25 MB，已取消导入');
       }
-      if (entries.length >= 100) throw ArgumentError('项目文件不能超过 100 个');
-      if (entries.containsKey(safeName)) {
-        throw ArgumentError('ZIP 中存在重复文件名：$safeName');
+      if (archiveName == 'project.json' && declaredSize > 64 * 1024) {
+        throw ArgumentError('项目资料文件异常，已取消导入');
       }
       final data = entry.content;
       if (data is! List<int> || data.length != declaredSize) {
         throw FormatException('ZIP 文件内容不完整：$archiveName');
       }
       totalBytes += data.length;
+      if (archiveName == 'project.json') {
+        if (importedMetadata != null) throw ArgumentError('ZIP 中存在重复的项目资料文件');
+        try {
+          final decoded = jsonDecode(utf8.decode(data));
+          if (decoded is Map) importedMetadata = Map<String, dynamic>.from(decoded);
+        } catch (_) {
+          throw FormatException('ZIP 中的项目资料文件无法读取');
+        }
+        continue;
+      }
+      String safeName;
+      try {
+        safeName = validateFileName(archiveName);
+      } catch (_) {
+        throw ArgumentError('ZIP 中包含不支持的文件名：$archiveName');
+      }
+      if (entries.length >= 100) throw ArgumentError('项目文件不能超过 100 个');
+      if (entries.containsKey(safeName)) {
+        throw ArgumentError('ZIP 中存在重复文件名：$safeName');
+      }
       entries[safeName] = List<int>.from(data);
     }
     if (entries.isEmpty || !entries.containsKey('index.html')) {
       throw ArgumentError('ZIP 中没有找到有效的 index.html 项目入口');
     }
-    final project = await createProject(name: name);
+    final metadataName = importedMetadata?['name']?.toString().trim() ?? '';
+    final metadataDescription = importedMetadata?['description']?.toString().trim() ?? '';
+    final importedName = metadataName.isNotEmpty && metadataName.length <= 32 ? metadataName : name;
+    final importedDescription = metadataDescription.length <= 200 ? metadataDescription : '';
+    final project = await createProject(name: importedName, description: importedDescription);
     try {
       final directory = await _projectDirectory(project.id);
       for (final entry in entries.entries) {
