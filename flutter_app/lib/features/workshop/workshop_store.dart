@@ -60,7 +60,8 @@ class WorkshopProject {
 class WorkshopStore {
   WorkshopStore._();
 
-  static final ValueNotifier<List<WorkshopProject>> publishedProjects = ValueNotifier(const []);\n  static final ValueNotifier<String?> appDataChanged = ValueNotifier(null);
+  static final ValueNotifier<List<WorkshopProject>> publishedProjects = ValueNotifier(const []);
+  static final ValueNotifier<String?> appDataChanged = ValueNotifier(null);
 
   static Future<void> refreshPublished() async {
     try {
