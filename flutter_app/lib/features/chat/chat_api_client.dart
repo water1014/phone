@@ -184,7 +184,7 @@ _DsmlPayload _parseDsmlPayload(String raw) {
       arguments[key] = decodedValue;
     }
     calls.add({
-      'id': 'dsml_' + calls.length.toString(),
+      'id': 'dsml_${calls.length}',
       'type': 'function',
       'function': {
         'name': name,
