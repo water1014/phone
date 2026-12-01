@@ -295,8 +295,10 @@ class McpToolRuntime {
         return jsonEncode({'available': true, ...app});
       }
       case 'open_accessibility_settings': {
-        await XiaowoDeviceControlBridge.openAccessibilitySettings();
-        return '已打开 Android 无障碍设置。请自行决定是否启用小窝的专注锁服务。';
+        final opened = await XiaowoDeviceControlBridge.openAccessibilitySettings();
+        if (opened['opened'] != true) throw Exception('设备没有提供无障碍设置快捷入口，请手动打开系统设置');
+        if (opened['screen'] == 'settings_fallback') return jsonEncode(opened);
+        return '已打开 Android 无障碍设置。是否启用小窝的专注锁服务由你决定。';
       }
       case 'read_notification_access_status': {
         final status = await XiaowoDeviceControlBridge.notificationAccessStatus();
@@ -327,7 +329,9 @@ class McpToolRuntime {
         });
       }
       case 'open_notification_listener_settings': {
-        await XiaowoDeviceControlBridge.openNotificationListenerSettings();
+        final opened = await XiaowoDeviceControlBridge.openNotificationListenerSettings();
+        if (opened['opened'] != true) throw Exception('设备没有提供通知使用权设置快捷入口，请手动打开系统设置');
+        if (opened['screen'] == 'settings_fallback') return jsonEncode(opened);
         return '已打开 Android 通知使用权设置。是否授权由你在系统页面中决定。';
       }
       case 'read_device_info': {
