@@ -1114,6 +1114,9 @@ class _MemoryEditorDialogState extends State<_MemoryEditorDialog> {
               minLines: 3,
               maxLines: 6,
               textCapitalization: TextCapitalization.sentences,
+              onChanged: (_) {
+                if (mounted) setState(() {});
+              },
               decoration: const InputDecoration(
                 hintText: '写下希望宋祁长期记住的内容…',
                 border: OutlineInputBorder(),
