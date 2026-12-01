@@ -23,6 +23,8 @@ class MusicPage extends StatefulWidget {
 
   static Future<String> searchSongsForTool(String query, {int limit = 8}) =>
       _MusicPageState.searchSongsForTool(query, limit: limit);
+  static Future<String> readMusicAccountStatusForTool() =>
+      _MusicPageState.readMusicAccountStatusForTool();
   static Future<String> playSongForTool(String query, {int index = 1}) =>
       _MusicPageState.playSongForTool(query, index: index);
   static Future<String> readQueueForTool() => _MusicPageState.readQueueForTool();
