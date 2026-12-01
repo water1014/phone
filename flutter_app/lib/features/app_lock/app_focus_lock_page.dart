@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -8,19 +9,23 @@ import 'app_focus_lock_messages.dart';
 const _key = 'xiaowo.app_focus_locks.v1';
 
 class _FocusLock {
-  const _FocusLock({required this.packageName, required this.appName, required this.until, required this.note, this.messages = const []});
+  const _FocusLock({required this.packageName, required this.appName, required this.until, required this.note, this.messages = const [], this.mode = 'normal', this.unlockRequestedAt});
   final String packageName;
   final String appName;
   final DateTime until;
   final String note;
   final List<String> messages;
-  Map<String, dynamic> toJson() => {'packageName': packageName, 'appName': appName, 'until': until.toIso8601String(), 'note': note, 'messages': messages};
+  final String mode;
+  final DateTime? unlockRequestedAt;
+  Map<String, dynamic> toJson() => {'packageName': packageName, 'appName': appName, 'until': until.toIso8601String(), 'note': note, 'messages': messages, 'mode': mode, 'unlockRequestedAt': unlockRequestedAt?.toIso8601String()};
   factory _FocusLock.fromJson(Map<String, dynamic> json) => _FocusLock(
     packageName: json['packageName']?.toString() ?? '',
     appName: json['appName']?.toString() ?? '',
     until: DateTime.tryParse(json['until']?.toString() ?? '') ?? DateTime.now(),
     note: json['note']?.toString() ?? '',
     messages: (json['messages'] as List? ?? const []).map((item) => item.toString()).where((item) => item.trim().isNotEmpty).toList(),
+    mode: json['mode']?.toString() == 'strict' ? 'strict' : 'normal',
+    unlockRequestedAt: DateTime.tryParse(json['unlockRequestedAt']?.toString() ?? ''),
   );
 }
 
@@ -36,14 +41,16 @@ class _AppFocusLockPageState extends State<AppFocusLockPage> {
   final _note = TextEditingController(text: '先歇一会儿，我想和你说说话。');
   List<_FocusLock> _locks = [];
   int _minutes = 60;
+  bool _strictMode = false;
+  Timer? _refreshTicker;
   bool _loading = true;
   bool _serviceEnabled = false;
   bool _checkingService = false;
 
   @override
-  void initState() { super.initState(); _load(); _refreshService(); }
+  void initState() { super.initState(); _load(); _refreshService(); _refreshTicker = Timer.periodic(const Duration(seconds: 30), (_) { if (mounted) setState(() {}); }); }
   @override
-  void dispose() { _app.dispose(); _package.dispose(); _note.dispose(); super.dispose(); }
+  void dispose() { _refreshTicker?.cancel(); _app.dispose(); _package.dispose(); _note.dispose(); super.dispose(); }
 
   Future<void> _load() async {
     final prefs = await SharedPreferences.getInstance();
@@ -145,7 +152,7 @@ class _AppFocusLockPageState extends State<AppFocusLockPage> {
     if (!mounted) return;
     setState(() {
       _locks.removeWhere((e) => e.packageName == pkg);
-      _locks.add(_FocusLock(packageName: pkg, appName: app, until: DateTime.now().add(Duration(minutes: _minutes)), note: _note.text.trim(), messages: messages));
+      _locks.add(_FocusLock(packageName: pkg, appName: app, until: DateTime.now().add(Duration(minutes: _minutes)), note: _note.text.trim(), messages: messages, mode: _strictMode ? 'strict' : 'normal'));
       _app.clear(); _package.clear();
     });
     await _save();
@@ -153,6 +160,27 @@ class _AppFocusLockPageState extends State<AppFocusLockPage> {
   }
 
   Future<void> _remove(_FocusLock item) async {
+    if (item.mode == 'strict') {
+      final requestedAt = item.unlockRequestedAt;
+      if (requestedAt == null) {
+        final now = DateTime.now();
+        setState(() {
+          final index = _locks.indexWhere((e) => e.packageName == item.packageName);
+          if (index >= 0) {
+            _locks[index] = _FocusLock(packageName: item.packageName, appName: item.appName, until: item.until, note: item.note, messages: item.messages, mode: item.mode, unlockRequestedAt: now);
+          }
+        });
+        await _save();
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('已申请解除。5 分钟冷静期结束后，可以再次点击确认解除。')));
+        return;
+      }
+      final availableAt = requestedAt.add(const Duration(minutes: 5));
+      if (DateTime.now().isBefore(availableAt)) {
+        final left = availableAt.difference(DateTime.now());
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('严格锁还在冷静期，请再等 ${left.inMinutes + 1} 分钟。')));
+        return;
+      }
+    }
     setState(() => _locks.removeWhere((e) => e.packageName == item.packageName));
     await _save();
   }
@@ -172,6 +200,12 @@ class _AppFocusLockPageState extends State<AppFocusLockPage> {
         SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: _chooseInstalledApp, icon: const Icon(Icons.apps_rounded), label: const Text('从手机已安装应用中选择'))),
         TextField(controller: _app, decoration: const InputDecoration(labelText: '应用名称', hintText: '例如：抖音')),
         TextField(controller: _package, decoration: const InputDecoration(labelText: '应用包名', hintText: '例如：com.ss.android.ugc.aweme')),
+        const SizedBox(height: 12),
+        const Text('锁定模式', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+        Wrap(spacing: 8, children: [
+          ChoiceChip(label: const Text('普通专注锁'), selected: !_strictMode, onSelected: (_) => setSheet(() => _strictMode = false)),
+          ChoiceChip(label: const Text('严格锁 · 5 分钟冷静期'), selected: _strictMode, onSelected: (_) => setSheet(() => _strictMode = true)),
+        ]),
         const SizedBox(height: 12),
         const Text('锁定时长', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
         Wrap(spacing: 8, children: [
@@ -231,7 +265,10 @@ class _AppFocusLockPageState extends State<AppFocusLockPage> {
         Container(width: 38, height: 38, decoration: BoxDecoration(color: const Color(0xFFF0F1F3), borderRadius: BorderRadius.circular(11)), child: const Icon(Icons.lock_outline_rounded, size: 19)),
         const SizedBox(width: 11),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(item.appName, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)), const SizedBox(height: 4), Text(_remaining(item.until), style: const TextStyle(fontSize: 11, color: Color(0xFF858A92)))])),
-        TextButton(onPressed: () => _remove(item), child: const Text('解除')),
+        TextButton(
+          onPressed: item.mode == 'strict' && item.unlockRequestedAt != null && item.unlockRequestedAt!.add(const Duration(minutes: 5)).isAfter(DateTime.now()) ? null : () => _remove(item),
+          child: Text(item.mode != 'strict' ? '解除' : item.unlockRequestedAt == null ? '申请解除' : item.unlockRequestedAt!.add(const Duration(minutes: 5)).isAfter(DateTime.now()) ? '冷静中' : '确认解除'),
+        ),
       ])),
       const SizedBox(height: 80),
     ]),
