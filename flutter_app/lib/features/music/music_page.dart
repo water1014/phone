@@ -55,6 +55,7 @@ class _MusicPageState extends State<MusicPage> {
   String _message = '';
   bool _busy = false;
   bool _loggedIn = false;
+  bool _audioReady = false;
   int _tab = 0;
   List<MusicSong> _results = [];
   List<MusicSong> _queue = [];
@@ -86,6 +87,7 @@ class _MusicPageState extends State<MusicPage> {
         unawaited(_advanceBackgroundQueue());
       }
     });
+    if (mounted) setState(() => _audioReady = true);
     await _restore();
   }
 
@@ -1327,7 +1329,18 @@ class _MusicPageState extends State<MusicPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => !_audioReady
+      ? const Scaffold(
+          backgroundColor: Color(0xFFF7F7F7),
+          body: Center(
+            child: SizedBox(
+              width: 22,
+              height: 22,
+              child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF555555)),
+            ),
+          ),
+        )
+      : Scaffold(
     backgroundColor: const Color(0xFFF7F7F7),
     body: SafeArea(child: Column(children: [
       Padding(
