@@ -205,11 +205,35 @@ class _WorkshopPageState extends State<WorkshopPage> {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(17, 0, 17, 10),
+          padding: const EdgeInsets.fromLTRB(17, 0, 17, 11),
           child: Row(children: [
             const Text('应用空间', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, letterSpacing: -.2, color: AppColors.ink)),
             const Spacer(),
-            Text('${_visibleProjects.length} / ${_projects.length}', style: const TextStyle(fontSize: 10, color: AppColors.muted)),
+            Text('全部 ${_projects.length} 个', style: const TextStyle(fontSize: 10, color: AppColors.muted)),
+          ]),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+          child: Row(children: [
+            Expanded(
+              child: _WorkshopSummaryTile(
+                icon: Icons.widgets_outlined,
+                label: '全部应用',
+                value: '${_projects.length}',
+                tint: const Color(0xFFECEFEA),
+                accent: const Color(0xFF71836F),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _WorkshopSummaryTile(
+                icon: Icons.rocket_launch_outlined,
+                label: '已发布',
+                value: '${_projects.where((project) => project.published).length}',
+                tint: const Color(0xFFEDEDF2),
+                accent: const Color(0xFF7D829A),
+              ),
+            ),
           ]),
         ),
         Expanded(
@@ -244,71 +268,134 @@ class _WorkshopPageState extends State<WorkshopPage> {
     ),
   );
 
-  Widget _projectCard(WorkshopProject project) => Material(
-    color: Colors.transparent,
-    child: InkWell(
-      borderRadius: BorderRadius.circular(12),
-      onTap: () => _openEditor(project.id),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 12),
-        child: Row(children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: const Color(0xFFEFEFED),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(
-              project.published ? Icons.widgets_outlined : Icons.web_asset_outlined,
-              size: 20,
-              color: AppColors.secondary,
-            ),
+  Widget _projectCard(WorkshopProject project) {
+    const accents = <Color>[
+      Color(0xFF8A9B88),
+      Color(0xFF8B91AA),
+      Color(0xFFB18E79),
+      Color(0xFF7899A3),
+      Color(0xFFA18BAA),
+    ];
+    final accent = accents[project.id.hashCode.abs() % accents.length];
+    final tint = Color.alphaBlend(accent.withValues(alpha: .09), Colors.white);
+    final date = '${project.updatedAt.month.toString().padLeft(2, '0')}/${project.updatedAt.day.toString().padLeft(2, '0')}';
+
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(19),
+        border: Border.all(color: const Color(0xFFEAEAE7)),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF25251F).withValues(alpha: .045),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
           ),
-          const SizedBox(width: 12),
-          Expanded(child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(project.name, maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.ink)),
-              const SizedBox(height: 4),
-              Text(
-                project.description.isEmpty ? '还没有添加应用说明' : project.description,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 10, color: AppColors.muted),
-              ),
-              const SizedBox(height: 5),
-              Row(children: [
-                _StatusTag(label: project.published ? '已发布' : '草稿', active: project.published),
-                const SizedBox(width: 6),
-                Text('${project.files.length} 个文件',
-                  style: const TextStyle(fontSize: 9, color: AppColors.muted)),
-                const SizedBox(width: 8),
-                Text('${project.updatedAt.month.toString().padLeft(2, '0')}/${project.updatedAt.day.toString().padLeft(2, '0')}',
-                  style: const TextStyle(fontSize: 9, color: AppColors.muted)),
-              ]),
-            ],
-          )),
-          PopupMenuButton<String>(
-            tooltip: '应用管理',
-            onSelected: (value) {
-              if (value == 'edit') _openEditor(project.id);
-              if (value == 'duplicate') _duplicate(project);
-              if (value == 'export') _exportProjectZip(project);
-              if (value == 'delete') _delete(project);
-            },
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'edit', child: Text('编辑应用')),
-              PopupMenuItem(value: 'duplicate', child: Text('复制为新应用')),
-              PopupMenuItem(value: 'export', child: Text('导出 ZIP')),
-              PopupMenuItem(value: 'delete', child: Text('删除应用')),
-            ],
-          ),
-        ]),
+        ],
       ),
-    ),
-  );
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(19),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => _openEditor(project.id),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 14, 10, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 46,
+                      height: 46,
+                      decoration: BoxDecoration(
+                        color: tint,
+                        borderRadius: BorderRadius.circular(15),
+                      ),
+                      child: Icon(
+                        project.published ? Icons.rocket_launch_rounded : Icons.widgets_rounded,
+                        size: 22,
+                        color: accent,
+                      ),
+                    ),
+                    const SizedBox(width: 11),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            project.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -.2,
+                              color: AppColors.ink,
+                            ),
+                          ),
+                          const SizedBox(height: 5),
+                          Text(
+                            project.description.isEmpty ? '还没有添加应用说明' : project.description,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 10, color: AppColors.muted),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    PopupMenuButton<String>(
+                      tooltip: '应用管理',
+                      icon: const Icon(Icons.more_horiz_rounded, size: 21, color: AppColors.muted),
+                      onSelected: (value) {
+                        if (value == 'edit') _openEditor(project.id);
+                        if (value == 'duplicate') _duplicate(project);
+                        if (value == 'export') _exportProjectZip(project);
+                        if (value == 'delete') _delete(project);
+                      },
+                      itemBuilder: (_) => const [
+                        PopupMenuItem(value: 'edit', child: Text('编辑应用')),
+                        PopupMenuItem(value: 'duplicate', child: Text('复制为新应用')),
+                        PopupMenuItem(value: 'export', child: Text('导出 ZIP')),
+                        PopupMenuItem(value: 'delete', child: Text('删除应用')),
+                      ],
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 13),
+                Container(
+                  height: 1,
+                  color: const Color(0xFFF0F0ED),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    _StatusTag(label: project.published ? '已发布' : '草稿', active: project.published),
+                    const SizedBox(width: 9),
+                    Icon(Icons.folder_open_outlined, size: 13, color: AppColors.muted.withValues(alpha: .8)),
+                    const SizedBox(width: 4),
+                    Text(
+                      '${project.files.length} 个文件',
+                      style: const TextStyle(fontSize: 10, color: AppColors.muted),
+                    ),
+                    const SizedBox(width: 12),
+                    Icon(Icons.schedule_rounded, size: 12, color: AppColors.muted.withValues(alpha: .8)),
+                    const SizedBox(width: 4),
+                    Text(date, style: const TextStyle(fontSize: 10, color: AppColors.muted)),
+                    const Spacer(),
+                    Icon(Icons.arrow_forward_rounded, size: 16, color: accent.withValues(alpha: .8)),
+                    const SizedBox(width: 3),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class WorkshopEditorPage extends StatefulWidget {
@@ -1278,6 +1365,49 @@ class _WorkshopPreviewPageState extends State<WorkshopPreviewPage> {
       : _loading || _controller == null
         ? const Center(child: CircularProgressIndicator(strokeWidth: 2))
         : WebViewWidget(controller: _controller!),
+  );
+}
+
+class _WorkshopSummaryTile extends StatelessWidget {
+  const _WorkshopSummaryTile({
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.tint,
+    required this.accent,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+  final Color tint;
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(15),
+      border: Border.all(color: const Color(0xFFEAEAE7)),
+    ),
+    child: Row(children: [
+      Container(
+        width: 34,
+        height: 34,
+        decoration: BoxDecoration(color: tint, borderRadius: BorderRadius.circular(11)),
+        child: Icon(icon, size: 17, color: accent),
+      ),
+      const SizedBox(width: 9),
+      Expanded(child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: const TextStyle(fontSize: 9, color: AppColors.muted)),
+          const SizedBox(height: 2),
+          Text(value, style: const TextStyle(fontSize: 17, height: 1.1, fontWeight: FontWeight.w700, color: AppColors.ink)),
+        ],
+      )),
+    ]),
   );
 }
 
