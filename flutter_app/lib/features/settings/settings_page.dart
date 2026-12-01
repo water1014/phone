@@ -304,7 +304,7 @@ class _SettingsPageState extends State<SettingsPage> {
             alignment: Alignment.center,
             decoration: const BoxDecoration(color: Color(0xFFE7E8EB), shape: BoxShape.circle),
             child: Text(
-              (_myName.text.trim().isEmpty ? '我' : String.fromCharCode(_myName.text.trim().runes.first)),
+              (_myName.text.trim().isEmpty ? '我' : String.fromCharCodes([_myName.text.trim().runes.first])),
               style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w600, color: Color(0xFF565B63)),
             ),
           ),
