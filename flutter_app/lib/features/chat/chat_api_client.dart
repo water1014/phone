@@ -352,7 +352,7 @@ class ChatApiClient {
             'model': config.model.trim(),
             'messages': messages,
             'stream': true,
-            if (config.provider == 'deepseek' || config.provider == 'openai')
+            if (config.provider == 'deepseek' || config.provider == 'openai' || config.provider == 'opencode')
               'stream_options': {'include_usage': true},
             'tools': tools,
             'tool_choice': 'auto',
@@ -536,7 +536,7 @@ class ChatApiClient {
             'model': config.model.trim(),
             'messages': messages,
             'stream': true,
-            if (config.provider == 'deepseek' || config.provider == 'openai')
+            if (config.provider == 'deepseek' || config.provider == 'openai' || config.provider == 'opencode')
               'stream_options': {'include_usage': true},
           },
           options: Options(
