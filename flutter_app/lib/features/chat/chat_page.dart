@@ -3773,8 +3773,7 @@ class _ToolActivityViewState extends State<_ToolActivityView> {
 
   @override
   Widget build(BuildContext context) {
-    final preview = widget.items.isEmpty ? '' : widget.items.last;
-    return Padding(
+        return Padding(
       padding: const EdgeInsets.only(left: 2, bottom: 5),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -3810,10 +3809,10 @@ class _ToolActivityViewState extends State<_ToolActivityView> {
                         )).toList(),
                       )
                     : Text(
-                        preview.isEmpty ? '${widget.items.length} 项' : preview,
+                        '内容已收起 · ${widget.items.length} 项，单击查看',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 11, height: 1.6, color: Color(0xFF777777)),
+                        style: const TextStyle(fontSize: 10, height: 1.6, color: Color(0xFF999999)),
                       ),
               ),
             ),
@@ -3869,7 +3868,7 @@ class _ReasoningFoldState extends State<_ReasoningFold> {
             duration: const Duration(milliseconds: 160),
             alignment: Alignment.topLeft,
             child: Text(
-              _expanded ? widget.reasoning : widget.reasoning.trim().replaceAll(RegExp(r'\s+'), ' '),
+              _expanded ? widget.reasoning : '思考内容已收起，单击查看',
               maxLines: _expanded ? null : 1,
               overflow: _expanded ? TextOverflow.visible : TextOverflow.ellipsis,
               style: const TextStyle(fontSize: 11, height: 1.6, color: Color(0xFF777777)),
