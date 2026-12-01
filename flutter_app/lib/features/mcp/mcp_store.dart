@@ -33,6 +33,21 @@ class XiaowoToolDefinition {
 
 const xiaowoBuiltInTools = <XiaowoToolDefinition>[
   XiaowoToolDefinition(
+    name: 'create_workshop_app',
+    title: '创建工坊 App',
+    description: '在工坊中创建一个独立的网页 App 项目并返回 project_id。用户在聊天中提出制作新 App 时直接调用此工具，然后使用 write_workshop_file 分别写入完整的 index.html、style.css、app.js 等文件；完成后再次 list_workshop_files 核对文件。不要只把代码发在聊天里。修改已有 App 时不要新建项目，先 list_workshop_projects 找项目，再读取原文件并按原文件名覆盖。',
+    write: true,
+    defaultEnabled: true,
+    inputSchema: {
+      'type': 'object',
+      'properties': {
+        'name': {'type': 'string', 'description': 'App 名称，1 到 32 个字符'},
+        'description': {'type': 'string', 'description': 'App 用途和功能简介'},
+      },
+      'required': ['name'],
+    },
+  ),
+  XiaowoToolDefinition(
     name: 'list_workshop_projects',
     title: '查看工坊项目',
     description: '列出工坊中的全部项目，包括草稿和已发布项目。先调用此工具找到要修改的项目编号。',
