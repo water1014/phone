@@ -31,7 +31,6 @@ class _AppSideDrawerState extends State<AppSideDrawer> {
       _DrawerEntry('日记', Icons.edit_note_rounded, 'diary'),
       _DrawerEntry('日程', Icons.calendar_month_outlined, 'calendar'),
       _DrawerEntry('记账', Icons.account_balance_wallet_outlined, 'ledger'),
-      _DrawerEntry('心情', Icons.mood_outlined, 'mood'),
       _DrawerEntry('健康', Icons.favorite_border_rounded, 'health'),
     ]),
     _DrawerGroup('内容与收藏', [
@@ -87,8 +86,6 @@ class _AppSideDrawerState extends State<AppSideDrawer> {
       context.push('/worldbook');
     } else if (entry.id == 'calendar') {
       context.push('/calendar');
-    } else if (entry.id == 'mood') {
-      context.push('/mood');
     } else if (entry.id == 'ledger') {
       context.push('/ledger');
     } else if (entry.id == 'home') {
