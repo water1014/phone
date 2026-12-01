@@ -91,6 +91,88 @@ class McpToolRuntime {
     }
 
     switch (name) {
+      case 'list_workshop_projects': {
+        final projects = await WorkshopStore.listProjects();
+        return jsonEncode(projects.map((project) => {
+          'project_id': project.id,
+          'name': project.name,
+          'description': project.description,
+          'files': project.files,
+          'published': project.published,
+          'updated_at': project.updatedAt.toIso8601String(),
+        }).toList());
+      }
+      case 'list_workshop_files': {
+        final projectId = (arguments['project_id'] ?? '').toString().trim();
+        if (projectId.isEmpty) throw Exception('请提供工坊项目编号');
+        final project = await WorkshopStore.getProject(projectId);
+        if (project == null) throw Exception('没有找到这个工坊项目');
+        return jsonEncode({
+          'project_id': project.id,
+          'project_name': project.name,
+          'files': project.files,
+        });
+      }
+      case 'read_workshop_file': {
+        final projectId = (arguments['project_id'] ?? '').toString().trim();
+        final fileName = (arguments['file_name'] ?? '').toString().trim();
+        if (projectId.isEmpty || fileName.isEmpty) throw Exception('请提供项目编号和文件名');
+        final project = await WorkshopStore.getProject(projectId);
+        if (project == null) throw Exception('没有找到这个工坊项目');
+        if (!project.files.contains(fileName)) throw Exception('项目中不存在文件：$fileName');
+        final content = await WorkshopStore.readFile(projectId, fileName);
+        if (content.length > 180000) {
+          return jsonEncode({
+            'project_id': projectId,
+            'file_name': fileName,
+            'truncated': true,
+            'content': content.substring(0, 180000),
+            'message': '文件内容较长，当前返回前 180000 个字符。',
+          });
+        }
+        return jsonEncode({
+          'project_id': projectId,
+          'project_name': project.name,
+          'file_name': fileName,
+          'content': content,
+        });
+      }
+      case 'write_workshop_file': {
+        final projectId = (arguments['project_id'] ?? '').toString().trim();
+        final fileName = (arguments['file_name'] ?? '').toString().trim();
+        final content = arguments['content'];
+        if (projectId.isEmpty || fileName.isEmpty || content is! String) {
+          throw Exception('请提供项目编号、文件名和文本内容');
+        }
+        final project = await WorkshopStore.getProject(projectId);
+        if (project == null) throw Exception('没有找到这个工坊项目');
+        final existed = project.files.contains(fileName);
+        final updated = await WorkshopStore.writeFile(projectId, fileName, content);
+        return jsonEncode({
+          'success': true,
+          'project_id': updated.id,
+          'project_name': updated.name,
+          'file_name': fileName,
+          'operation': existed ? 'overwritten' : 'created',
+          'message': existed ? '已覆盖并保存原文件，没有创建副本。' : '已在原项目中创建文件。',
+        });
+      }
+      case 'delete_workshop_file': {
+        final projectId = (arguments['project_id'] ?? '').toString().trim();
+        final fileName = (arguments['file_name'] ?? '').toString().trim();
+        if (projectId.isEmpty || fileName.isEmpty) throw Exception('请提供项目编号和文件名');
+        final project = await WorkshopStore.getProject(projectId);
+        if (project == null) throw Exception('没有找到这个工坊项目');
+        if (!project.files.contains(fileName)) throw Exception('项目中不存在文件：$fileName');
+        final updated = await WorkshopStore.deleteFile(projectId, fileName);
+        return jsonEncode({
+          'success': true,
+          'project_id': updated.id,
+          'project_name': updated.name,
+          'deleted_file': fileName,
+          'remaining_files': updated.files,
+        });
+      }
       case 'list_schedules': {
         final prefs = await SharedPreferences.getInstance();
         final raw = prefs.getString('xiaowo.assistant.schedules.v1') ?? '[]';
