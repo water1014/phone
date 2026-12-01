@@ -327,13 +327,36 @@ class McpToolRuntime {
         return jsonEncode(apps);
       }
       case 'open_app': {
-        final packageName = (arguments['package_name'] ?? '').toString().trim();
-        if (packageName.isEmpty || !packageName.contains('.')) {
-          throw Exception('请提供有效的 Android 应用包名');
+        var packageName = (arguments['package_name'] ?? '').toString().trim();
+        final appName = (arguments['app_name'] ?? '').toString().trim();
+        String? resolvedName;
+        if (packageName.isEmpty) {
+          if (appName.isEmpty) throw Exception('请提供应用名称或包名');
+          final apps = await XiaowoDeviceControlBridge.installedApps();
+          final normalized = appName.toLowerCase().replaceAll(RegExp(r'\\s+'), '');
+          final exact = apps.where((app) =>
+            (app['name'] ?? '').toString().toLowerCase().replaceAll(RegExp(r'\\s+'), '') == normalized
+          ).toList();
+          final matches = exact.isNotEmpty ? exact : apps.where((app) {
+            final name = (app['name'] ?? '').toString().toLowerCase().replaceAll(RegExp(r'\\s+'), '');
+            return name.contains(normalized) || normalized.contains(name);
+          }).toList();
+          if (matches.isEmpty) throw Exception('手机应用列表中没有找到「$appName」。请先查看已安装应用列表确认名称。');
+          if (matches.length > 1) {
+            throw Exception('找到多个匹配应用，请指定其中一个：${matches.map((app) => app['name']).join('、')}');
+          }
+          packageName = (matches.first['packageName'] ?? '').toString();
+          resolvedName = (matches.first['name'] ?? appName).toString();
         }
+        if (!packageName.contains('.')) throw Exception('应用包名无效：$packageName');
         final opened = await XiaowoDeviceControlBridge.openApp(packageName);
-        if (!opened) throw Exception('没有找到可启动的应用：$packageName');
-        return jsonEncode({'success': true, 'packageName': packageName, 'message': '已请求系统打开应用'});
+        if (!opened) throw Exception('系统中没有找到可启动的应用：${resolvedName ?? packageName}');
+        return jsonEncode({
+          'success': true,
+          'packageName': packageName,
+          'appName': resolvedName ?? appName,
+          'message': '已请求系统打开应用',
+        });
       }
       case 'read_sound_state': {
         final state = await XiaowoDeviceControlBridge.soundState();
@@ -568,49 +591,82 @@ class McpToolRuntime {
         return MusicPage.resumeForTool();
       case 'next_music':
         return MusicPage.nextForTool();
-      case 'search_workspace_files':
+      case 'search_workspace_files': {
         final root = await getApplicationDocumentsDirectory();
         final directory = Directory('${root.path}/chat_generated');
-        if (!await directory.exists()) return '仓库里还没有聊天生成的文件。';
         final query = (arguments['query'] ?? '').toString().trim().toLowerCase();
         final limit = ((arguments['limit'] as num?)?.toInt() ?? 15).clamp(1, 30).toInt();
         final files = <Map<String, dynamic>>[];
-        await for (final entity in directory.list(followLinks: false)) {
-          if (entity is! File) continue;
-          final name = entity.uri.pathSegments.isEmpty ? '' : Uri.decodeComponent(entity.uri.pathSegments.last);
-          if (query.isNotEmpty && !name.toLowerCase().contains(query)) continue;
-          final stat = await entity.stat();
-          files.add({
-            'filename': name,
-            'extension': name.contains('.') ? name.split('.').last.toLowerCase() : '',
-            'sizeBytes': stat.size,
-            'modified': stat.modified.toIso8601String(),
-          });
+        if (await directory.exists()) {
+          await for (final entity in directory.list(followLinks: false)) {
+            if (entity is! File) continue;
+            final name = entity.uri.pathSegments.isEmpty ? '' : Uri.decodeComponent(entity.uri.pathSegments.last);
+            if (name.startsWith('.') || name.contains('.bak-') || name.contains('.tmp-') || name.endsWith('.source.txt')) continue;
+            if (query.isNotEmpty && !name.toLowerCase().contains(query)) continue;
+            final stat = await entity.stat();
+            files.add({
+              'filename': name,
+              'extension': name.contains('.') ? name.split('.').last.toLowerCase() : '',
+              'sizeBytes': stat.size,
+              'modified': stat.modified.toIso8601String(),
+              'storage': 'chat_generated',
+            });
+          }
+        }
+        final project = await WorkshopStore.findGeneratedFilesProject();
+        if (project != null) {
+          for (final name in project.files) {
+            if (query.isNotEmpty && !name.toLowerCase().contains(query)) continue;
+            try {
+              final content = await WorkshopStore.readFile(project.id, name);
+              files.add({
+                'filename': name,
+                'extension': name.contains('.') ? name.split('.').last.toLowerCase() : '',
+                'sizeBytes': utf8.encode(content).length,
+                'modified': project.updatedAt.toIso8601String(),
+                'storage': 'workshop',
+                'project_id': project.id,
+                'project_name': project.name,
+              });
+            } catch (_) {}
+          }
         }
         files.sort((a, b) => (b['modified'] as String).compareTo(a['modified'] as String));
         return jsonEncode(files.take(limit).toList());
-      case 'read_workspace_text_file':
+      }
+      case 'read_workspace_text_file': {
         final filename = (arguments['filename'] ?? '').toString().trim();
+        final projectId = (arguments['project_id'] ?? '').toString().trim();
         if (filename.isEmpty || filename == '.' || filename == '..' ||
             filename.contains('/') || filename.contains(String.fromCharCode(92))) {
           throw Exception('请提供不含路径的完整文件名');
         }
         final extension = filename.contains('.') ? filename.split('.').last.toLowerCase() : '';
-        const readableExtensions = {'txt', 'md', 'csv', 'json', 'html', 'htm', 'css', 'js'};
+        const readableExtensions = {
+          'txt', 'md', 'markdown', 'csv', 'json', 'html', 'htm', 'css', 'js',
+          'mjs', 'ts', 'tsx', 'jsx', 'xml', 'yaml', 'yml', 'log', 'svg',
+          'dart', 'py', 'java', 'kt', 'kts', 'swift', 'c', 'h', 'cpp',
+          'hpp', 'rs', 'go', 'php', 'rb', 'sh', 'bash', 'sql', 'toml',
+          'ini', 'conf', 'properties', 'gradle',
+        };
         if (!readableExtensions.contains(extension)) {
-          throw Exception('出于安全考虑，目前只允许读取文本、网页和数据文件');
+          throw Exception('出于安全考虑，目前只允许读取文本、网页和代码文件');
         }
-        final root = await getApplicationDocumentsDirectory();
-        final directory = Directory('${root.path}/chat_generated');
-        final file = File('${directory.path}/$filename');
-        if (!await file.exists()) throw Exception('仓库中没有找到这个文件');
-        final fileType = await FileSystemEntity.type(file.path, followLinks: false);
-        if (fileType != FileSystemEntityType.file) {
-          throw Exception('出于安全考虑，只能读取仓库内的普通文件');
+        String content;
+        if (projectId.isNotEmpty) {
+          content = await WorkshopStore.readFile(projectId, filename);
+        } else {
+          final root = await getApplicationDocumentsDirectory();
+          final file = File('${root.path}/chat_generated/$filename');
+          if (await file.exists() && await FileSystemEntity.type(file.path, followLinks: false) == FileSystemEntityType.file) {
+            if (await file.length() > 2 * 1024 * 1024) throw Exception('文件超过 2 MB，暂不通过聊天工具读取');
+            content = await file.readAsString();
+          } else {
+            final project = await WorkshopStore.findGeneratedFilesProject();
+            if (project == null || !project.files.contains(filename)) throw Exception('仓库或工坊中没有找到这个文件');
+            content = await WorkshopStore.readFile(project.id, filename);
+          }
         }
-        final stat = await file.stat();
-        if (stat.size > 2 * 1024 * 1024) throw Exception('文件超过 2 MB，暂不通过聊天工具读取');
-        final content = await file.readAsString();
         final truncated = content.length > 12000;
         return jsonEncode({
           'filename': filename,
@@ -618,6 +674,103 @@ class McpToolRuntime {
           'truncated': truncated,
           'totalCharacters': content.length,
         });
+      }
+      case 'write_workspace_text_file': {
+        final filename = WorkshopStore.validateFileName((arguments['filename'] ?? '').toString());
+        final content = (arguments['content'] ?? '').toString();
+        final projectId = (arguments['project_id'] ?? '').toString().trim();
+        if (utf8.encode(content).length > 2 * 1024 * 1024) throw Exception('单个文本文件不能超过 2 MB');
+        WorkshopProject? project;
+        if (projectId.isNotEmpty) {
+          project = await WorkshopStore.writeFile(projectId, filename, content);
+        } else {
+          final existingProject = await WorkshopStore.findGeneratedFilesProject();
+          if (existingProject != null && existingProject.files.contains(filename)) {
+            project = await WorkshopStore.writeFile(existingProject.id, filename, content);
+          } else {
+            project = await WorkshopStore.saveGeneratedFile(
+              fileName: filename,
+              content: content,
+              overwriteExisting: true,
+            );
+          }
+        }
+        final root = await getApplicationDocumentsDirectory();
+        final directory = Directory('${root.path}/chat_generated');
+        if (!await directory.exists()) await directory.create(recursive: true);
+        final target = File('${directory.path}/$filename');
+        final temporary = File('${target.path}.tmp-${DateTime.now().microsecondsSinceEpoch}');
+        await temporary.writeAsString(content, flush: true);
+        if (await target.exists()) await target.delete();
+        await temporary.rename(target.path);
+        await File('${target.path}.source.txt').writeAsString(content, flush: true);
+        return jsonEncode({
+          'success': true,
+          'filename': filename,
+          'project_id': project.id,
+          'message': '已覆盖保存原文件「$filename」，没有创建新副本。',
+        });
+      }
+      case 'delete_workspace_file': {
+        final filename = WorkshopStore.validateFileName((arguments['filename'] ?? '').toString());
+        final projectId = (arguments['project_id'] ?? '').toString().trim();
+        var deleted = false;
+        if (projectId.isNotEmpty) {
+          final project = await WorkshopStore.getProject(projectId);
+          if (project == null || !project.files.contains(filename)) throw Exception('工坊项目中没有找到这个文件');
+          await WorkshopStore.deleteFile(projectId, filename);
+          deleted = true;
+        } else {
+          final root = await getApplicationDocumentsDirectory();
+          final file = File('${root.path}/chat_generated/$filename');
+          if (await file.exists() && await FileSystemEntity.type(file.path, followLinks: false) == FileSystemEntityType.file) {
+            await file.delete();
+            deleted = true;
+          }
+          final source = File('${file.path}.source.txt');
+          if (await source.exists()) await source.delete();
+          final workshopDeleted = await WorkshopStore.deleteGeneratedFile(filename);
+          deleted = deleted || workshopDeleted;
+        }
+        if (!deleted) throw Exception('没有找到需要删除的文件：$filename');
+        return jsonEncode({'success': true, 'deleted': filename});
+      }
+      case 'rename_workspace_file': {
+        final filename = WorkshopStore.validateFileName((arguments['filename'] ?? '').toString());
+        final newFilename = WorkshopStore.validateFileName((arguments['new_filename'] ?? '').toString());
+        final projectId = (arguments['project_id'] ?? '').toString().trim();
+        if (filename == newFilename) throw Exception('新旧文件名相同');
+        if (projectId.isNotEmpty) {
+          await WorkshopStore.renameFile(projectId, filename, newFilename);
+        } else {
+          final root = await getApplicationDocumentsDirectory();
+          final directory = Directory('${root.path}/chat_generated');
+          final source = File('${directory.path}/$filename');
+          final target = File('${directory.path}/$newFilename');
+          var renamedLocal = false;
+          if (await source.exists()) {
+            if (await target.exists()) throw Exception('目标文件名已经存在：$newFilename');
+            await source.rename(target.path);
+            renamedLocal = true;
+            final sourceSidecar = File('${source.path}.source.txt');
+            if (await sourceSidecar.exists()) await sourceSidecar.rename('${target.path}.source.txt');
+          }
+          try {
+            final project = await WorkshopStore.findGeneratedFilesProject();
+            if (project != null && project.files.contains(filename)) {
+              await WorkshopStore.renameFile(project.id, filename, newFilename);
+            } else if (!renamedLocal) {
+              throw Exception('没有找到需要重命名的文件：$filename');
+            }
+          } catch (_) {
+            if (renamedLocal && await target.exists() && !await source.exists()) {
+              await target.rename(source.path);
+            }
+            rethrow;
+          }
+        }
+        return jsonEncode({'success': true, 'old_filename': filename, 'filename': newFilename});
+      }
       case 'save_memory':
         final content = (arguments['content'] ?? '').toString().trim();
         if (content.isEmpty) throw Exception('记忆内容不能为空');
