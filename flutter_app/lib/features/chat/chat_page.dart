@@ -421,11 +421,12 @@ class _HeaderAction extends StatelessWidget {
 }
 
 class ChatPage extends StatefulWidget {
-  const ChatPage({super.key, this.initialConversationId, this.initialMessageText, this.initialMessageTime});
+  const ChatPage({super.key, this.initialConversationId, this.initialMessageText, this.initialMessageTime, this.initialDraftText});
 
   final String? initialConversationId;
   final String? initialMessageText;
   final DateTime? initialMessageTime;
+  final String? initialDraftText;
   @override
   State<ChatPage> createState() => _ChatPageState();
 }
@@ -601,6 +602,8 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     });
     await _restoreDraft();
     if (!mounted) return;
+    final initialDraft = widget.initialDraftText?.trim() ?? '';
+    if (initialDraft.isNotEmpty) _input.text = initialDraft;
     _scrollToLatest(immediate: true);
     for (final delay in [100, 260]) {
       unawaited(Future<void>.delayed(Duration(milliseconds: delay), () {
