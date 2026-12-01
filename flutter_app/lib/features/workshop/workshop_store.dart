@@ -242,16 +242,34 @@ button {
     if (project == null) throw StateError('项目不存在');
     if (!project.files.contains(safeName)) throw StateError('项目中没有这个文件');
     if (project.files.length <= 1) throw StateError('项目至少需要保留一个文件');
+
     final directory = await _projectDirectory(id);
-    final updated = project.copyWith(
-      files: project.files.where((name) => name != safeName).toList(),
-      updatedAt: DateTime.now(),
-    );
-    await _writeMetadata(directory, updated);
     final file = File('${directory.path}/$safeName');
-    if (await file.exists()) await file.delete();
-    await refreshPublished();
-    return updated;
+    if (!await file.exists()) throw StateError('项目文件已丢失，无法安全删除');
+
+    // Move the file aside first. If metadata persistence fails, restore it.
+    final tombstone = File('${directory.path}/.delete-${DateTime.now().microsecondsSinceEpoch}');
+    await file.rename(tombstone.path);
+    try {
+      final updated = project.copyWith(
+        files: project.files.where((name) => name != safeName).toList(),
+        updatedAt: DateTime.now(),
+      );
+      await _writeMetadata(directory, updated);
+      try {
+        await tombstone.delete();
+      } catch (_) {
+        // Metadata no longer references this file; a leftover tombstone is
+        // harmless and can be cleaned up on a later maintenance pass.
+      }
+      await refreshPublished();
+      return updated;
+    } catch (_) {
+      if (await tombstone.exists() && !await file.exists()) {
+        await tombstone.rename(file.path);
+      }
+      rethrow;
+    }
   }
 
   static Future<WorkshopProject> renameFile(
