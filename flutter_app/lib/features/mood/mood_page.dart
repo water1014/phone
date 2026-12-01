@@ -7,7 +7,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../app/widgets/app_side_drawer.dart';
 
 class MoodPage extends StatefulWidget {
-  const MoodPage({super.key});
+  const MoodPage({super.key, this.embedded = false});
+
+  final bool embedded;
   @override
   State<MoodPage> createState() => _MoodPageState();
 }
@@ -186,18 +188,7 @@ class _MoodPageState extends State<MoodPage> {
       if (counts.containsKey(entry.mood)) counts[entry.mood] = counts[entry.mood]! + 1;
     }
     final maxCount = _entries.isEmpty ? 1 : _entries.length;
-    return Scaffold(
-      backgroundColor: Colors.white,
-      drawer: const AppSideDrawer(active: 'mood'),
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        leading: Builder(builder: (context) => IconButton(icon: const Icon(Icons.menu_rounded), onPressed: () => Scaffold.of(context).openDrawer())),
-        title: const Text('心情', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
-        centerTitle: true,
-      ),
-      body: _loading ? const Center(child: CircularProgressIndicator(strokeWidth: 2)) : ListView(
+    final moodContent = _loading ? const Center(child: CircularProgressIndicator(strokeWidth: 2)) : ListView(
         padding: const EdgeInsets.fromLTRB(19, 8, 19, 32),
         children: [
           const Text('给今天一个表情', style: TextStyle(fontSize: 23, fontWeight: FontWeight.w600, color: _ink)),
@@ -326,7 +317,21 @@ class _MoodPageState extends State<MoodPage> {
               );
             }),
         ],
+      );
+    if (widget.embedded) return moodContent;
+    return Scaffold(
+      backgroundColor: Colors.white,
+      drawer: const AppSideDrawer(active: 'calendar'),
+      drawerEdgeDragWidth: 76,
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        leading: Builder(builder: (context) => IconButton(icon: const Icon(Icons.menu_rounded), onPressed: () => Scaffold.of(context).openDrawer())),
+        title: const Text('日历', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+        centerTitle: true,
       ),
+      body: moodContent,
     );
   }
 }
