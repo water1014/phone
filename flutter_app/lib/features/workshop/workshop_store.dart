@@ -284,6 +284,7 @@ button {
       'app': {'id': project.id, 'name': project.name, 'description': project.description, 'published': project.published},
       'files': <Map<String, dynamic>>[],
       'data': await readAppData(id),
+      'actions': await readAppActions(id),
     };
     var remaining = 12000;
     for (final name in project.files.where((name) => const {'html', 'htm', 'css', 'js', 'json', 'md', 'txt'}.contains(name.split('.').last.toLowerCase()))) {
