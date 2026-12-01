@@ -11,5 +11,5 @@ Future<void> main() async {
   await AppSettingsStore.load();
   runApp(const ProviderScope(child: XiaowoApp()));
   // Do not block the first frame on Android media-service startup.
-  unawaited(AudioBackgroundBootstrap.ensureInitialized());
+  unawaited(AudioBackgroundBootstrap.ensureInitialized().then<void>((_) {}));
 }
