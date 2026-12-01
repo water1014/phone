@@ -128,6 +128,12 @@ class WorkshopStore {
       throw ArgumentError('应用名称需要为 1 到 32 个字符');
     }
     final id = DateTime.now().microsecondsSinceEpoch.toString();
+    final safeHtmlName = cleanName
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", '&#39;');
     final directory = await _projectDirectory(id);
     await directory.create(recursive: true);
     final files = <String, String>{
@@ -137,13 +143,13 @@ class WorkshopStore {
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#fafafa">
-  <title>$cleanName</title>
+  <title>$safeHtmlName</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <main class="app">
     <p class="eyebrow">MY MINI APP</p>
-    <h1>$cleanName</h1>
+    <h1>$safeHtmlName</h1>
     <p>从这里开始，搭建你的第一个小应用。</p>
     <button id="action">点我试试</button>
     <p id="result" aria-live="polite"></p>
