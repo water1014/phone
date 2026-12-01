@@ -673,7 +673,9 @@ jobs:
                   fun readNotifications(context: Context, scope: String, packageFilter: String?, limit: Int): List<Map<String, Any?>> {
                       val service = instance
                       val source = if (scope == "current") {
-                          service?.activeNotifications?.mapNotNull { service.toRecord(it) } ?: emptyList()
+                          service?.let { activeService ->
+                              activeService.activeNotifications?.mapNotNull { activeService.toRecord(it) } ?: emptyList()
+                          } ?: emptyList()
                       } else {
                           val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(HISTORY_KEY, "[]") ?: "[]"
                           val array = runCatching { JSONArray(raw) }.getOrElse { JSONArray() }
