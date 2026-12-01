@@ -414,8 +414,17 @@ jobs:
                                   result.success(mapOf("granted" to enabled, "permissionRequired" to !enabled))
                               }
                               "openNotificationListenerSettings" -> {
-                                  startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                                  result.success(null)
+                                  try {
+                                      startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                                      result.success(mapOf("opened" to true, "screen" to "notification_listener"))
+                                  } catch (firstError: Exception) {
+                                      try {
+                                          startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                                          result.success(mapOf("opened" to true, "screen" to "settings_fallback", "message" to "设备未提供通知使用权快捷入口，已打开系统设置"))
+                                      } catch (secondError: Exception) {
+                                          result.error("NOTIFICATION_SETTINGS_UNAVAILABLE", secondError.message ?: firstError.message, null)
+                                      }
+                                  }
                               }
                               "readNotifications" -> {
                                   val scope = call.argument<String>("scope") ?: "current"
@@ -430,8 +439,17 @@ jobs:
                                   }
                               }
                               "openAccessibilitySettings" -> {
-                                  startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-                                  result.success(null)
+                                  try {
+                                      startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                                      result.success(mapOf("opened" to true, "screen" to "accessibility"))
+                                  } catch (firstError: Exception) {
+                                      try {
+                                          startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                                          result.success(mapOf("opened" to true, "screen" to "settings_fallback", "message" to "设备未提供无障碍快捷入口，已打开系统设置"))
+                                      } catch (secondError: Exception) {
+                                          result.error("ACCESSIBILITY_SETTINGS_UNAVAILABLE", secondError.message ?: firstError.message, null)
+                                      }
+                                  }
                               }
                               "isFocusLockServiceEnabled" -> {
                                   val enabled = Settings.Secure.getString(
