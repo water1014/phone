@@ -1740,27 +1740,35 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       );
       return;
     }
-    await _persistChat();
-    final contactId = await ContactStore.activeId();
-    final created = await ChatConversationStore.create(contactId: contactId);
-    if (!mounted) return;
-    setState(() {
-      _activeConversationId = created.id;
-      _messages.clear();
-      _searching = false;
-      _query = '';
-      _search.clear();
-      _selectedDay = null;
-      _replyingTo = null;
-      _showJumpLatest = false;
-      _loadingHistory = false;
-    });
-    _scrollToLatest(immediate: true);
+    try {
+      await _persistChat();
+      final contactId = await ContactStore.activeId();
+      final created = await ChatConversationStore.create(contactId: contactId);
+      if (!mounted) return;
+      setState(() {
+        _activeConversationId = created.id;
+        _messages.clear();
+        _searching = false;
+        _query = '';
+        _search.clear();
+        _selectedDay = null;
+        _replyingTo = null;
+        _showJumpLatest = false;
+        _loadingHistory = false;
+      });
+      _scrollToLatest(immediate: true);
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('新建聊天窗口失败，原聊天仍然保留：$error')),
+      );
+    }
   }
 
   Future<void> _switchConversation(String id) async {
     if (_sending || id == _activeConversationId) return;
-    await _persistChat();
+    try {
+      await _persistChat();
     await ChatConversationStore.switchTo(id);
     final conversations = await ChatConversationStore.loadConversations();
     ChatConversationRecord? selected;
@@ -1811,6 +1819,12 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       _loadingHistory = false;
     });
     _scrollToLatest(immediate: true);
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('切换聊天窗口失败，当前聊天没有被替换：$error')),
+      );
+    }
   }
 
   Future<void> _showConversationPicker() async {
