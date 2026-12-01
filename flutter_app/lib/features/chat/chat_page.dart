@@ -465,6 +465,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
   bool _sending = false;
   bool _showJumpLatest = false;
   bool _stickToLatestOnViewportChange = true;
+  bool _drawerGestureTriggered = false;
   CancelToken? _activeCancelToken;
   Timer? _draftSaveTimer;
   String _query = '';
@@ -548,23 +549,23 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
 
   Future<void> _loadChat() async {
     final requestedId = widget.initialConversationId;
+    ChatConversationRecord? requestedConversation;
     if (requestedId != null && requestedId.isNotEmpty) {
       final conversations = await ChatConversationStore.loadConversations();
-      ChatConversationRecord? requested;
       for (final item in conversations) {
-        if (item.id == requestedId) requested = item;
+        if (item.id == requestedId) requestedConversation = item;
       }
-      if (requested != null) {
+      if (requestedConversation != null) {
         await ChatConversationStore.switchTo(requestedId);
-        if (requested.contactId.isNotEmpty) {
-          try { await ContactStore.setActive(requested.contactId); } catch (_) {}
+        if (requestedConversation.contactId.isNotEmpty) {
+          try { await ContactStore.setActive(requestedConversation.contactId); } catch (_) {}
         }
       }
     } else {
       final contactId = await ContactStore.activeId();
       if (contactId.isNotEmpty) await ChatConversationStore.ensureForContact(contactId);
     }
-    final active = await ChatConversationStore.ensureActive();
+    final active = requestedConversation ?? await ChatConversationStore.ensureActive();
     final saved = await ChatConversationStore.loadMessages(active.id);
     final apiConfig = await ChatApiConfigStore.load();
     final contextModelKey = '${apiConfig.provider}:${apiConfig.model}';
