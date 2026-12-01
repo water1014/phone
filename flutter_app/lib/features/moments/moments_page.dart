@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
@@ -27,7 +28,7 @@ class _MomentsPageState extends State<MomentsPage> {
   void initState() {
     super.initState();
     _load();
-    ChatPreferenceStore.load();
+    unawaited(ChatPreferenceStore.load());
   }
 
   @override
@@ -150,7 +151,7 @@ class _MomentsPageState extends State<MomentsPage> {
         ],
       ),
     );
-    if (confirmed != true) return;
+    if (confirmed != true || !mounted) return;
     setState(() => _posts.removeWhere((item) => item.id == post.id));
     await _persist();
   }
