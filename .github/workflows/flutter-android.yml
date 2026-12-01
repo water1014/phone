@@ -756,6 +756,76 @@ jobs:
           service_file.write_text(service_source.replace("__PACKAGE__", package_name))
           print("Configured installed-app picker and Android accessibility app-focus overlay")
           PY
+      - name: Configure selectable app launcher icons
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          source = manifest.read_text()
+          pattern = re.compile(r'<activity\b(?=[^>]*android:name="[^"]*MainActivity")[\s\S]*?</activity>')
+          match = pattern.search(source)
+          if not match:
+              raise SystemExit("MainActivity manifest entry was not found")
+          activity = match.group(0)
+          launcher = re.compile(r'\s*<intent-filter>\s*<action android:name="android.intent.action.MAIN"\s*/>\s*<category android:name="android.intent.category.LAUNCHER"\s*/>\s*</intent-filter>', re.S)
+          activity = launcher.sub("", activity, count=1)
+          source = source[:match.start()] + activity + source[match.end():]
+          icon_dir = Path("android/app/src/main/res/drawable")
+          icon_dir.mkdir(parents=True, exist_ok=True)
+          icons = {
+            "bellflower": ("小窝 · 铃兰", "#FFFFFFFF", "#FF171717", "M54,15 C55,34 50,49 44,65 C40,77 35,87 27,94 M45,55 C27,42 17,54 20,73 C31,71 42,64 45,55 M52,35 Q61,35 69,39 M49,49 Q61,48 76,54 M44,64 Q56,62 69,70 M69,39 C58,45 59,52 69,55 C79,52 80,45 69,39 M76,54 C64,60 65,68 76,71 C87,68 88,60 76,54 M69,70 C59,77 61,85 75,88 C89,85 89,77 75,70"),
+            "lotus": ("小窝 · 荷花", "#FFFFFFFF", "#FF171717", "M54,87 C22,69 23,42 54,18 C85,42 86,69 54,87 M54,87 C34,60 38,35 54,18 C70,35 74,60 54,87 M54,87 C19,86 12,70 19,56 C34,57 47,70 54,87 M54,87 C89,86 96,70 89,56 C74,57 61,70 54,87 M29,94 Q54,101 79,94"),
+            "minimal": ("小窝 · 单线花", "#FFFFFFFF", "#FF171717", "M54,18 C38,28 34,40 54,56 C74,40 70,28 54,18 M54,56 C27,43 20,58 31,74 C41,85 51,72 54,56 M54,56 C81,43 88,58 77,74 C67,85 57,72 54,56 M54,56 C54,72 50,85 42,94"),
+            "dark": ("小窝 · 夜色", "#FF171717", "#FFFFFFFF", "M54,15 C55,34 50,49 44,65 C40,77 35,87 27,94 M45,55 C27,42 17,54 20,73 C31,71 42,64 45,55 M52,35 Q61,35 69,39 M49,49 Q61,48 76,54 M44,64 Q56,62 69,70 M69,39 C58,45 59,52 69,55 C79,52 80,45 69,39 M76,54 C64,60 65,68 76,71 C87,68 88,60 76,54 M69,70 C59,77 61,85 75,88 C89,85 89,77 75,70")
+          }
+          for key, (label, background, stroke, path) in icons.items():
+              xml = f'''<?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+              <path android:fillColor="{background}" android:pathData="M0,0h108v108h-108z"/>
+              <path android:fillColor="#00000000" android:strokeColor="{stroke}" android:strokeWidth="2.2" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="{path}"/>
+          </vector>'''
+              (icon_dir / f"xiaowo_icon_{key}.xml").write_text(xml)
+          aliases = []
+          for key, (label, _, _, _) in icons.items():
+              name = "XiaowoLauncher" + key.capitalize()
+              enabled = "true" if key == "bellflower" else "false"
+              aliases.append(f'''<activity-alias android:name=".{name}" android:targetActivity=".MainActivity"
+                  android:enabled="{enabled}" android:exported="true" android:icon="@drawable/xiaowo_icon_{key}" android:label="{label}">
+                  <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+              </activity-alias>''')
+          if "XiaowoLauncherBellflower" not in source:
+              source = source.replace("</application>", "\n".join(aliases) + "\n</application>", 1)
+          manifest.write_text(source)
+          main = next(Path("android/app/src/main/kotlin").rglob("MainActivity.kt"))
+          kotlin = main.read_text()
+          handler = r'''
+                              "setAppIcon" -> {
+                                  try {
+                                      val id = call.argument<String>("iconId") ?: "bellflower"
+                                      val aliases = mapOf("bellflower" to "XiaowoLauncherBellflower", "lotus" to "XiaowoLauncherLotus", "minimal" to "XiaowoLauncherMinimal", "dark" to "XiaowoLauncherDark")
+                                      val chosen = aliases[id] ?: throw IllegalArgumentException("Unknown icon: " + id)
+                                      aliases.values.forEach { alias ->
+                                          val component = android.content.ComponentName(this, packageName + "." + alias)
+                                          packageManager.setComponentEnabledSetting(component,
+                                              if (alias == chosen) android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED else android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                                              android.content.pm.PackageManager.DONT_KILL_APP)
+                                      }
+                                      result.success(true)
+                                  } catch (error: Exception) {
+                                      result.error("APP_ICON_CHANGE_FAILED", error.message, null)
+                                  }
+                              }
+          '''
+          marker = "                          when (call.method) {\n"
+          if '"setAppIcon" -> {' not in kotlin:
+              if marker not in kotlin:
+                  raise SystemExit("MethodChannel handler was not found")
+              kotlin = kotlin.replace(marker, marker + handler + "\n", 1)
+          main.write_text(kotlin)
+          print("Configured four selectable Xiaowo launcher icons")
+          PY
       - name: Set Android compile SDK for all modules
         run: |
           python3 - <<'PY'
@@ -849,7 +919,7 @@ jobs:
           BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
           echo "=== APK package/version ==="
           "$BUILD_TOOLS/aapt" dump badging "$APK" | grep -E "^package:|^sdkVersion:|^targetSdkVersion:"
-          "$BUILD_TOOLS/aapt" dump badging "$APK" | grep -q "name='com.water1014.xiaowo'.*versionCode='121'"
+          "$BUILD_TOOLS/aapt" dump badging "$APK" | grep -q "name='com.water1014.xiaowo'.*versionCode='122'"
           echo "=== APK signing certificate SHA-256 ==="
           CERT_OUTPUT="$("$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK")"
           echo "$CERT_OUTPUT"
