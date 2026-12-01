@@ -60,13 +60,27 @@ jobs:
           for permission in permissions:
               tag = f'<uses-permission android:name="{permission}"/>'
               if permission not in source:
-                  source = source.replace('<application', f'    {tag}\n    <application', 1)
-          source = re.sub(
-              r'(<activity\s+android:name=")[^"]+(")',
-              r'\g<1>com.ryanheise.audioservice.AudioServiceActivity\g<2>',
-              source,
-              count=1,
+                  source = source.replace('<application', f'    {tag}\\n    <application', 1)
+
+          # Preserve MainActivity and its MethodChannels while inheriting the
+          # AudioService-aware activity required by the media service.
+          main_activity = next(Path("android/app/src/main/kotlin").rglob("MainActivity.kt"), None)
+          if main_activity is None:
+              raise SystemExit("Generated Flutter MainActivity.kt was not found")
+          kotlin = main_activity.read_text()
+          kotlin = kotlin.replace(
+              "import io.flutter.embedding.android.FlutterActivity",
+              "import com.ryanheise.audioservice.AudioServiceActivity",
           )
+          kotlin = re.sub(
+              r"class MainActivity\\s*:\\s*FlutterActivity\\s*\\(\\)",
+              "class MainActivity : AudioServiceActivity()",
+              kotlin,
+          )
+          if "class MainActivity : AudioServiceActivity()" not in kotlin:
+              raise SystemExit("Could not configure MainActivity as AudioServiceActivity")
+          main_activity.write_text(kotlin)
+
           components = '''
               <service android:name="com.ryanheise.audioservice.AudioService"
                   android:foregroundServiceType="mediaPlayback"
@@ -83,9 +97,9 @@ jobs:
               </receiver>
           '''
           if 'com.ryanheise.audioservice.AudioService' not in source:
-              source = source.replace('</application>', components + '\n</application>', 1)
+              source = source.replace('</application>', components + '\\n</application>', 1)
           manifest.write_text(source)
-          print("Configured Android media playback foreground service")
+          print("Configured AudioServiceActivity-based MainActivity and Android media playback service")
           PY
       - name: Configure app focus lock accessibility service
         # Build-time native service: app picker, expiry-aware overlay and companion messages.
