@@ -286,12 +286,13 @@ jobs:
                   val savedMessages = lock.optJSONArray("messages")
                   val message = if (savedMessages != null && savedMessages.length() > 0) savedMessages.optString(Random.nextInt(savedMessages.length())) else messages[Random.nextInt(messages.size)]
                   val root = FrameLayout(this).apply {
-                      setBackgroundColor(Color.argb(218, 16, 18, 22))
+                      // Keep the touch shield transparent: only the floating card is visible.
+                      setBackgroundColor(Color.TRANSPARENT)
                       isClickable = true
                   }
                   val card = LinearLayout(this).apply {
                       orientation = LinearLayout.VERTICAL
-                      setPadding(dp(24), dp(24), dp(24), dp(20))
+                      setPadding(dp(20), dp(20), dp(20), dp(18))
                       background = GradientDrawable().apply {
                           setColor(Color.WHITE)
                           cornerRadius = dp(24).toFloat()
@@ -360,7 +361,7 @@ jobs:
                   expiryTicker = ticker
                   mainHandler.post(ticker)
                   val cardParams = FrameLayout.LayoutParams(
-                      (resources.displayMetrics.widthPixels - dp(40)).coerceAtMost(dp(420)),
+                      (resources.displayMetrics.widthPixels - dp(56)).coerceAtMost(dp(360)),
                       FrameLayout.LayoutParams.WRAP_CONTENT,
                       Gravity.CENTER
                   )
