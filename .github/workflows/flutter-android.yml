@@ -809,6 +809,144 @@ jobs:
           main.write_text(kotlin)
           print("Configured custom launcher shortcut bridge")
           PY
+      - name: Configure chat background foreground service
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          source = manifest.read_text()
+          permission = '    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>'
+          if "android.permission.FOREGROUND_SERVICE_DATA_SYNC" not in source:
+              source = source.replace("<application", permission + "\\n    <application", 1)
+          service_tag = """
+              <service
+                  android:name=".XiaowoChatForegroundService"
+                  android:exported="false"
+                  android:foregroundServiceType="dataSync"
+                  android:stopWithTask="false" />
+          """
+          if "XiaowoChatForegroundService" not in source:
+              source = source.replace("</application>", service_tag + "\\n</application>", 1)
+          manifest.write_text(source)
+
+          main = next(Path("android/app/src/main/kotlin").rglob("MainActivity.kt"), None)
+          if main is None:
+              raise SystemExit("Generated MainActivity.kt was not found")
+          kotlin = main.read_text()
+          handler = r"""
+          "startChatForegroundService" -> {
+              try {
+                  val serviceIntent = Intent(this, XiaowoChatForegroundService::class.java).apply {
+                      action = XiaowoChatForegroundService.ACTION_START
+                  }
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(serviceIntent)
+                  else startService(serviceIntent)
+                  result.success(true)
+              } catch (error: Exception) {
+                  result.error("CHAT_SERVICE_START_FAILED", error.message, null)
+              }
+          }
+          "stopChatForegroundService" -> {
+              try {
+                  val serviceIntent = Intent(this, XiaowoChatForegroundService::class.java).apply {
+                      action = XiaowoChatForegroundService.ACTION_STOP
+                  }
+                  startService(serviceIntent)
+                  result.success(true)
+              } catch (error: Exception) {
+                  result.error("CHAT_SERVICE_STOP_FAILED", error.message, null)
+              }
+          }
+          """
+          if '"startChatForegroundService" -> {' not in kotlin:
+              match = re.search(r"(?m)^(\\s*)when \\(call\\.method\\) \\{", kotlin)
+              if match is None:
+                  raise SystemExit("MethodChannel handler marker not found")
+              indent = match.group(1)
+              insertion = "\\n".join(indent + "    " + line for line in handler.strip("\\n").splitlines()) + "\\n"
+              kotlin = kotlin[:match.end()] + "\\n" + insertion + kotlin[match.end():]
+              main.write_text(kotlin)
+
+          package_match = re.search(r"(?m)^package\\s+([A-Za-z0-9_.]+)", main.read_text())
+          if package_match is None:
+              raise SystemExit("Could not determine generated Android package")
+          package_name = package_match.group(1)
+          package_dir = main.parent
+          service = r'''
+          package __PACKAGE__
+
+          import android.app.Notification
+          import android.app.NotificationChannel
+          import android.app.NotificationManager
+          import android.app.PendingIntent
+          import android.app.Service
+          import android.content.Intent
+          import android.content.pm.ServiceInfo
+          import android.os.Build
+          import android.os.IBinder
+
+          class XiaowoChatForegroundService : Service() {
+              override fun onBind(intent: Intent?): IBinder? = null
+
+              override fun onCreate() {
+                  super.onCreate()
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                      val manager = getSystemService(NotificationManager::class.java)
+                      manager.createNotificationChannel(
+                          NotificationChannel(CHANNEL_ID, "小窝后台回复", NotificationManager.IMPORTANCE_LOW)
+                      )
+                  }
+              }
+
+              override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+                  if (intent?.action == ACTION_STOP) {
+                      stopForeground(true)
+                      stopSelf()
+                      return START_NOT_STICKY
+                  }
+                  val launchIntent = packageManager.getLaunchIntentForPackage(packageName)
+                  val pendingIntent = launchIntent?.let {
+                      PendingIntent.getActivity(
+                          this, 0, it,
+                          PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                      )
+                  }
+                  val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                      Notification.Builder(this, CHANNEL_ID)
+                  } else {
+                      @Suppress("DEPRECATION")
+                      Notification.Builder(this)
+                  }
+                  builder.setSmallIcon(applicationInfo.icon)
+                      .setContentTitle("小窝正在回复")
+                      .setContentText("离开聊天页面也会继续生成，完成后自动结束")
+                      .setCategory(Notification.CATEGORY_SERVICE)
+                      .setOngoing(true)
+                      .setOnlyAlertOnce(true)
+                  if (pendingIntent != null) builder.setContentIntent(pendingIntent)
+                  val notification = builder.build()
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                      startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+                  } else {
+                      startForeground(NOTIFICATION_ID, notification)
+                  }
+                  return START_STICKY
+              }
+
+              companion object {
+                  const val ACTION_START = "com.water1014.xiaowo.CHAT_START"
+                  const val ACTION_STOP = "com.water1014.xiaowo.CHAT_STOP"
+                  private const val CHANNEL_ID = "xiaowo_chat_background"
+                  private const val NOTIFICATION_ID = 7314
+              }
+          }
+          '''
+          service_path = package_dir / "XiaowoChatForegroundService.kt"
+          service_path.write_text(service.replace("__PACKAGE__", package_name))
+          print("Configured native foreground service for active chat generation")
+          PY
       - name: Set Android compile SDK for all modules
         run: |
           python3 - <<'PY'
