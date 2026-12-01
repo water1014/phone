@@ -379,30 +379,7 @@ class _MemoryCurtainState extends State<MemoryCurtain>
             ],
           ),
           const SizedBox(height: 9),
-          if (strand.drops.isEmpty && strand.awaitingRain)
-            InkWell(
-              borderRadius: BorderRadius.circular(15),
-              onTap: widget.onAddPeople,
-              child: Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
-                decoration: BoxDecoration(
-                  color: const Color(0xEFFFFFFF),
-                  borderRadius: BorderRadius.circular(15),
-                  border: Border.all(color: const Color(0x66B6CCCC)),
-                ),
-                child: const Row(
-                  children: [
-                    Icon(Icons.add_rounded, color: Color(0xFFB99A70), size: 17),
-                    SizedBox(width: 9),
-                    Text('添加关于你的信息', style: TextStyle(color: Color(0xFF5E7477), fontSize: 11)),
-                    Spacer(),
-                    Icon(Icons.arrow_forward_ios_rounded, color: Color(0xFF8EA3A4), size: 11),
-                  ],
-                ),
-              ),
-            )
-          else
+          if (strand.drops.isNotEmpty)
             ...strand.drops.map((item) => Padding(
               padding: const EdgeInsets.only(bottom: 7),
               child: Material(
@@ -454,6 +431,34 @@ class _MemoryCurtainState extends State<MemoryCurtain>
                 ),
               ),
             )),
+          if (strand.awaitingRain) ...[
+            const SizedBox(height: 7),
+            InkWell(
+              borderRadius: BorderRadius.circular(15),
+              onTap: widget.onAddPeople,
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
+                decoration: BoxDecoration(
+                  color: const Color(0xEFFFFFFF),
+                  borderRadius: BorderRadius.circular(15),
+                  border: Border.all(color: const Color(0x66B6CCCC)),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.add_rounded, color: Color(0xFFB99A70), size: 17),
+                    const SizedBox(width: 9),
+                    Text(
+                      strand.drops.isEmpty ? '添加关于你的信息' : '再添加一条关于你的信息',
+                      style: const TextStyle(color: Color(0xFF5E7477), fontSize: 11),
+                    ),
+                    const Spacer(),
+                    const Icon(Icons.arrow_forward_ios_rounded, color: Color(0xFF8EA3A4), size: 11),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );
