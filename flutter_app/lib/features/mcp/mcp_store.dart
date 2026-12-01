@@ -393,10 +393,6 @@ const xiaowoBuiltInTools = <XiaowoToolDefinition>[
         'app_name': {'type': 'string', 'description': '手机桌面显示的应用名称，例如微信、设置'},
         'package_name': {'type': 'string', 'description': '可选，Android 应用包名'},
       },
-      'anyOf': [
-        {'required': ['app_name']},
-        {'required': ['package_name']},
-      ],
     },
   ),
   XiaowoToolDefinition(
