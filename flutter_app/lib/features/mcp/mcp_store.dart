@@ -239,7 +239,8 @@ const xiaowoBuiltInTools = <XiaowoToolDefinition>[
   XiaowoToolDefinition(
     name: 'read_notifications',
     title: '读取手机通知',
-    description: '在你主动授予 Android 通知使用权后，读取当前通知或最近通知的来源应用、标题和文字。可按应用包名过滤；通知可能包含私人信息，只读取完成当前请求所需的内容。',
+    description: '在你主动授予 Android 通知使用权并手动启用此工具后，读取当前通知或最近通知的来源应用、标题和文字。默认关闭；可按应用包名过滤。通知可能包含私人信息，只读取完成当前请求所需的内容。',
+    defaultEnabled: false,
     inputSchema: {
       'type': 'object',
       'properties': {
