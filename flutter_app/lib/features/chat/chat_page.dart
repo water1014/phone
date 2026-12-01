@@ -939,6 +939,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       ];
 
       final replyIndex = _messages.length;
+      bool hasReplySlot() => mounted && replyIndex < _messages.length;
       setState(() {
         _messages.add(_ChatMessage(text: '', mine: false, time: DateTime.now(), isTyping: true));
       });
@@ -958,7 +959,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
         cancelToken: cancelToken,
       );
       void appendToolPlanProgress(ChatStreamEvent event) {
-        if (!mounted || (event.textDelta.isEmpty && event.reasoningDelta.isEmpty)) return;
+        if (!hasReplySlot() || (event.textDelta.isEmpty && event.reasoningDelta.isEmpty)) return;
         setState(() {
           final current = _messages[replyIndex];
           _messages[replyIndex] = _ChatMessage(
@@ -1021,7 +1022,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                 arguments = {};
               }
               final title = await McpToolRuntime.titleForTool(toolName);
-              if (mounted) {
+              if (hasReplySlot()) {
                 setState(() {
                   final current = _messages[replyIndex];
                   final status = '第 $toolRounds 轮工具调用：$title';
@@ -1115,7 +1116,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
           if (cancelToken.isCancelled) rethrow;
           // If this endpoint rejected streamed function calling after emitting
           // partial preview text, clear it before the ordinary streamed fallback.
-          if (mounted) {
+          if (hasReplySlot()) {
             setState(() {
               final current = _messages[replyIndex];
               _messages[replyIndex] = _ChatMessage(
@@ -1136,7 +1137,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
         }
       }
       await for (final event in responseStream) {
-        if (!mounted) return;
+        if (!hasReplySlot()) return;
         pendingText += event.textDelta;
         pendingReasoning += event.reasoningDelta;
         pendingInputTokens = event.inputTokens ?? pendingInputTokens;
@@ -1208,7 +1209,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
           });
         }
       }
-      if (!mounted) return;
+      if (!hasReplySlot()) return;
       if (pendingText.isNotEmpty || pendingReasoning.isNotEmpty ||
           pendingInputTokens != null || pendingOutputTokens != null) {
         setState(() {
@@ -1225,7 +1226,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
           );
         });
       }
-      if (_messages[replyIndex].isTyping) {
+      if (hasReplySlot() && _messages[replyIndex].isTyping) {
         setState(() {
           final current = _messages[replyIndex];
           _messages[replyIndex] = _ChatMessage(
@@ -1294,6 +1295,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
         // Word, Excel, PowerPoint and PDF attachments.
         await File('${outputFile.path}.source.txt').writeAsString(artifact.content, flush: true);
         final outputSize = await outputFile.length();
+        if (!hasReplySlot()) return;
         final current = _messages[replyIndex];
         setState(() {
           _messages[replyIndex] = _ChatMessage(
