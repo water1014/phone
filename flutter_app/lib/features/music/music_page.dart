@@ -56,6 +56,7 @@ class _MusicPageState extends State<MusicPage> {
   bool _busy = false;
   bool _loggedIn = false;
   bool _audioReady = false;
+  bool _audioInitializing = true;
   int _tab = 0;
   List<MusicSong> _results = [];
   List<MusicSong> _queue = [];
@@ -73,12 +74,20 @@ class _MusicPageState extends State<MusicPage> {
   }
 
   Future<void> _initializePage() async {
+    if (_audioInitializing && _audioReady) return;
+    if (mounted) {
+      setState(() {
+        _audioInitializing = true;
+        _message = '';
+      });
+    }
     final ready = await AudioBackgroundBootstrap.ensureInitialized();
     if (!mounted) return;
     if (!ready) {
       setState(() {
         _audioReady = false;
-        _message = '后台播放服务暂时无法启动，请稍后重新进入音乐页';
+        _audioInitializing = false;
+        _message = '后台播放服务暂时无法启动，可以点击下方按钮重试';
       });
       return;
     }
@@ -94,7 +103,10 @@ class _MusicPageState extends State<MusicPage> {
         unawaited(_advanceBackgroundQueue());
       }
     });
-    setState(() => _audioReady = true);
+    setState(() {
+      _audioReady = true;
+      _audioInitializing = false;
+    });
     try {
       await _restore();
     } catch (error) {
@@ -1231,13 +1243,38 @@ class _MusicPageState extends State<MusicPage> {
 
   @override
   Widget build(BuildContext context) => !_audioReady
-      ? const Scaffold(
-          backgroundColor: Color(0xFFF7F7F7),
+      ? Scaffold(
+          backgroundColor: const Color(0xFFF7F7F7),
           body: Center(
-            child: SizedBox(
-              width: 22,
-              height: 22,
-              child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF555555)),
+            child: Padding(
+              padding: const EdgeInsets.all(28),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (_audioInitializing)
+                    const SizedBox(
+                      width: 22,
+                      height: 22,
+                      child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF555555)),
+                    )
+                  else
+                    const Icon(Icons.music_off_rounded, size: 30, color: Color(0xFF777777)),
+                  const SizedBox(height: 14),
+                  Text(
+                    _audioInitializing ? '正在启动音乐服务…' : (_message.isEmpty ? '音乐服务暂时不可用' : _message),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontSize: 13, height: 1.6, color: Color(0xFF555555)),
+                  ),
+                  if (!_audioInitializing) ...[
+                    const SizedBox(height: 16),
+                    OutlinedButton.icon(
+                      onPressed: _initializePage,
+                      icon: const Icon(Icons.refresh_rounded, size: 17),
+                      label: const Text('重新连接'),
+                    ),
+                  ],
+                ],
+              ),
             ),
           ),
         )
