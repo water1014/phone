@@ -343,6 +343,41 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> {
     }
   }
 
+  Future<void> _deleteFile(String name) async {
+    if (name == 'index.html' || _saving || _project == null) return;
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('删除这个文件？'),
+        content: Text('「$name」将从项目中删除，此操作无法撤销。'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('取消')),
+          TextButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('删除')),
+        ],
+      ),
+    );
+    if (confirm != true || !mounted) return;
+    final saved = await _save(quiet: true);
+    if (!saved || !mounted) return;
+    try {
+      final updated = await WorkshopStore.deleteFile(widget.projectId, name);
+      if (!mounted) return;
+      final next = updated.files.first;
+      final content = await WorkshopStore.readFile(updated.id, next);
+      if (!mounted) return;
+      setState(() {
+        _project = updated;
+        if (_selectedFile == name) {
+          _selectedFile = next;
+          _editor.text = content;
+        }
+      });
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('已删除 $name')));
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('删除文件失败：$error')));
+    }
+  }
+
   Future<void> _addFile() async {
     try {
       final name = await showDialog<String>(
@@ -524,15 +559,29 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> {
                     for (final file in project.files)
                       Padding(
                         padding: const EdgeInsets.only(right: 7),
-                        child: ChoiceChip(
-                          label: Text(file, style: const TextStyle(fontSize: 10, fontFamily: 'monospace')),
-                          selected: _selectedFile == file,
-                          onSelected: (_) => _selectFile(file),
-                          showCheckmark: false,
-                          selectedColor: const Color(0xFFE6E6E6),
-                          backgroundColor: Colors.white,
-                          side: const BorderSide(color: Color(0xFFE7E7E7)),
-                        ),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          ChoiceChip(
+                            label: Text(file, style: const TextStyle(fontSize: 10, fontFamily: 'monospace')),
+                            selected: _selectedFile == file,
+                            onSelected: _saving ? null : (_) => _selectFile(file),
+                            showCheckmark: false,
+                            selectedColor: const Color(0xFFE6E6E6),
+                            backgroundColor: Colors.white,
+                            side: const BorderSide(color: Color(0xFFE7E7E7)),
+                          ),
+                          if (file != 'index.html')
+                            PopupMenuButton<String>(
+                              tooltip: '文件操作',
+                              padding: EdgeInsets.zero,
+                              iconSize: 17,
+                              onSelected: (value) {
+                                if (value == 'delete') _deleteFile(file);
+                              },
+                              itemBuilder: (_) => const [
+                                PopupMenuItem(value: 'delete', child: Text('删除文件')),
+                              ],
+                            ),
+                        ]),
                       ),
                     ActionChip(
                       avatar: const Icon(Icons.add_rounded, size: 14),
