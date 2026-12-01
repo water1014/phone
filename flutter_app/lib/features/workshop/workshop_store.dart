@@ -228,7 +228,7 @@ button {
 
   static Future<Map<String, dynamic>> readAppData(String id) async {
     final directory = await _projectDirectory(id);
-    final file = File(directory.path + '/data.json');
+    final file = File('\${directory.path}/data.json');
     if (!await file.exists()) return <String, dynamic>{};
     if (await file.length() > 256 * 1024) throw StateError('应用数据超过 256 KB');
     final decoded = jsonDecode(await file.readAsString());
@@ -269,7 +269,7 @@ button {
 
   static Future<List<Map<String, dynamic>>> readAppActions(String id) async {
     final directory = await _projectDirectory(id);
-    final file = File(directory.path + '/actions.json');
+    final file = File('\${directory.path}/actions.json');
     if (!await file.exists()) return const [];
     if (await file.length() > 64 * 1024) throw StateError('actions.json 不能超过 64 KB');
     final decoded = jsonDecode(await file.readAsString());
@@ -286,16 +286,16 @@ button {
       final operation = (action['operation'] ?? '').toString();
       final path = (action['path'] ?? '').toString();
       final validId = RegExp(r'^[A-Za-z][A-Za-z0-9_]*').stringMatch(actionId) == actionId;
-      if (!validId || !ids.add(actionId)) throw StateError('动作编号无效或重复：' + actionId);
+      if (!validId || !ids.add(actionId)) throw StateError('动作编号无效或重复：$actionId');
       if (name.isEmpty || name.length > 40) throw StateError('动作名称需要为 1 到 40 个字符');
       if (!const {'append', 'set', 'increment', 'toggle', 'remove_by_id', 'update_by_id'}.contains(operation)) {
-        throw StateError('不支持的动作类型：' + operation);
+        throw StateError('不支持的动作类型：$operation');
       }
       final parts = path.split('.');
       final validPath = path.isNotEmpty && parts.every((part) =>
           RegExp(r'^[A-Za-z][A-Za-z0-9_]*').stringMatch(part) == part &&
           !const {'__proto__', 'prototype', 'constructor'}.contains(part));
-      if (!validPath) throw StateError('动作数据路径无效：' + path);
+      if (!validPath) throw StateError('动作数据路径无效：$path');
       result.add(action);
     }
     return result;
@@ -307,7 +307,7 @@ button {
     final rawActions = decoded is List ? decoded : decoded is Map ? decoded['actions'] : null;
     if (rawActions is! List) throw StateError('配置需要包含 actions 数组');
     final directory = await _projectDirectory(id);
-    final file = File(directory.path + '/actions.json');
+    final file = File('\${directory.path}/actions.json');
     final previous = await file.exists() ? await file.readAsString() : '';
     await writeFile(id, 'actions.json', content);
     try {
@@ -322,7 +322,7 @@ button {
   static dynamic _readActionPath(Map<String, dynamic> data, String path) {
     dynamic current = data;
     for (final part in path.split('.')) {
-      if (current is! Map || !current.containsKey(part)) throw StateError('数据路径不存在：' + path);
+      if (current is! Map || !current.containsKey(part)) throw StateError('数据路径不存在：$path');
       current = current[part];
     }
     return current;
@@ -332,10 +332,10 @@ button {
     final parts = path.split('.');
     dynamic current = data;
     for (final part in parts.take(parts.length - 1)) {
-      if (current is! Map || current[part] is! Map) throw StateError('数据路径不存在：' + path);
+      if (current is! Map || current[part] is! Map) throw StateError('数据路径不存在：$path');
       current = current[part];
     }
-    if (current is! Map) throw StateError('数据路径无效：' + path);
+    if (current is! Map) throw StateError('数据路径无效：$path');
     return Map<String, dynamic>.from(current);
   }
 
@@ -359,7 +359,7 @@ button {
     if (permissions['write'] != true) throw StateError('这个应用尚未授权宋祁执行动作');
     final actions = await readAppActions(id);
     final matches = actions.where((item) => item['id'] == actionId);
-    if (matches.isEmpty) throw StateError('应用没有定义这个动作：' + actionId);
+    if (matches.isEmpty) throw StateError('应用没有定义这个动作：$actionId');
     final action = matches.first;
     final operation = action['operation'].toString();
     final path = action['path'].toString();
@@ -368,14 +368,14 @@ button {
     switch (operation) {
       case 'append':
         final list = _readActionPath(data, path);
-        if (list is! List) throw StateError('动作目标不是列表：' + path);
+        if (list is! List) throw StateError('动作目标不是列表：$path');
         final fields = action['fields'];
         Map<String, dynamic> item;
         if (fields is Map) {
           item = <String, dynamic>{};
           for (final entry in fields.entries) {
             final inputKey = entry.value.toString();
-            if (!payload.containsKey(inputKey)) throw StateError('缺少动作参数：' + inputKey);
+            if (!payload.containsKey(inputKey)) throw StateError('缺少动作参数：$inputKey');
             item[entry.key.toString()] = payload[inputKey];
           }
         } else if (payload['item'] is Map) {
@@ -415,12 +415,12 @@ button {
       case 'remove_by_id':
       case 'update_by_id':
         final list = _readActionPath(data, path);
-        if (list is! List) throw StateError('动作目标不是列表：' + path);
+        if (list is! List) throw StateError('动作目标不是列表：$path');
         final idField = (action['id_field'] ?? 'id').toString();
         final recordId = payload[idField] ?? payload['id'];
-        if (recordId == null) throw StateError('缺少记录编号：' + idField);
+        if (recordId == null) throw StateError('缺少记录编号：$idField');
         final index = list.indexWhere((item) => item is Map && item[idField]?.toString() == recordId.toString());
-        if (index < 0) throw StateError('没有找到编号为 ' + recordId.toString() + ' 的记录');
+        if (index < 0) throw StateError('没有找到编号为 $recordId 的记录');
         if (operation == 'remove_by_id') {
           result = list.removeAt(index);
         } else {
@@ -452,7 +452,7 @@ button {
     var remaining = 12000;
     for (final name in project.files.where((name) => const {'html', 'htm', 'css', 'js', 'json', 'md', 'txt'}.contains(name.split('.').last.toLowerCase()))) {
       if (remaining <= 0) break;
-      final file = File((await _projectDirectory(id)).path + '/' + name);
+      final file = File('\${(await _projectDirectory(id)).path}/$name');
       if (!await file.exists()) continue;
       final content = await file.readAsString();
       final excerpt = content.length > remaining ? content.substring(0, remaining) : content;
