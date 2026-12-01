@@ -57,6 +57,10 @@ class _WorkspacePageState extends State<WorkspacePage> {
       if (await generated.exists()) {
         await for (final entity in generated.list(followLinks: false)) {
           if (entity is File) {
+            // Generated Office/PDF artifacts keep an editable .source.txt
+            // sidecar for future revisions. It is internal metadata, not a
+            // second user-facing deliverable.
+            if (entity.path.toLowerCase().endsWith('.source.txt')) continue;
             final item = await _WorkspaceFile.fromFile(entity);
             found[item.path] = item;
           }
@@ -240,10 +244,20 @@ class _WorkspacePageState extends State<WorkspacePage> {
             onSelected: (value) {
               if (value == '__category__') _chooseCategory(file);
               if (value == '__reset__') _setManualCategory(file, null);
+              if (value == '__delete__') _deleteFile(file);
             },
             itemBuilder: (_) => [
               const PopupMenuItem(value: '__category__', child: Text('移动到分类')),
               if (_manualCategories.containsKey(file.path)) const PopupMenuItem(value: '__reset__', child: Text('恢复自动分类')),
+              const PopupMenuDivider(),
+              const PopupMenuItem(
+                value: '__delete__',
+                child: Row(children: [
+                  Icon(Icons.delete_outline_rounded, size: 18, color: Color(0xFFB54747)),
+                  SizedBox(width: 9),
+                  Text('删除文件', style: TextStyle(color: Color(0xFFB54747))),
+                ]),
+              ),
             ],
           ),
         ]),
@@ -403,6 +417,51 @@ class _WorkspacePageState extends State<WorkspacePage> {
       );
     } else {
       await OpenFilex.open(file.path);
+    }
+  }
+
+  Future<void> _deleteFile(_WorkspaceFile file) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('删除这个文件？'),
+        content: Text('确定删除「${file.name}」吗？此操作会同时清理它的内部编辑源文件，无法撤销。'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: const Color(0xFFB54747)),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('删除'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      final target = File(file.path);
+      if (await target.exists()) await target.delete();
+      // Keep the editable source hidden in the repository list, and remove
+      // it together with its generated deliverable.
+      final sourceSidecar = File('${file.path}.source.txt');
+      if (await sourceSidecar.exists()) await sourceSidecar.delete();
+      _manualCategories.remove(file.path);
+      await _persistCategories();
+      if (!mounted) return;
+      await _loadFiles();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('已删除：${file.name}')),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('删除失败：$error')),
+        );
+      }
     }
   }
 
