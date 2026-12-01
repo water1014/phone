@@ -81,8 +81,31 @@ class _LedgerPageState extends State<LedgerPage> {
 
   Future<void> _persist() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_storageKey, jsonEncode(_entries.map((e) => e.toJson()).toList()));
-    await prefs.setDouble(_openingKey, _openingBalance);
+    final previousEntries = prefs.getString(_storageKey);
+    final previousOpening = prefs.getDouble(_openingKey);
+    try {
+      final savedEntries = await prefs.setString(
+        _storageKey,
+        jsonEncode(_entries.map((e) => e.toJson()).toList()),
+      );
+      if (!savedEntries) throw StateError('账目记录写入失败');
+      final savedOpening = await prefs.setDouble(_openingKey, _openingBalance);
+      if (!savedOpening) throw StateError('期初余额写入失败');
+    } catch (_) {
+      // SharedPreferences has no multi-key transaction. Restore both old
+      // values if either write fails, so a partial save cannot corrupt state.
+      if (previousEntries == null) {
+        await prefs.remove(_storageKey);
+      } else {
+        await prefs.setString(_storageKey, previousEntries);
+      }
+      if (previousOpening == null) {
+        await prefs.remove(_openingKey);
+      } else {
+        await prefs.setDouble(_openingKey, previousOpening);
+      }
+      rethrow;
+    }
   }
 
   List<_LedgerEntry> get _monthEntries => _entries.where((e) => _monthKey(e.date) == _monthKey(_month)).toList();
@@ -120,6 +143,8 @@ class _LedgerPageState extends State<LedgerPage> {
       builder: (context) => _EntryEditor(entry: old),
     );
     if (result == null || !mounted) return;
+    final previousEntries = List<_LedgerEntry>.of(_entries);
+    final previousMonth = _month;
     setState(() {
       final index = _entries.indexWhere((e) => e.id == result.id);
       if (index < 0) {
@@ -130,7 +155,18 @@ class _LedgerPageState extends State<LedgerPage> {
       _entries.sort((a, b) => b.date.compareTo(a.date));
       _month = DateTime(result.date.year, result.date.month);
     });
-    await _persist();
+    try {
+      await _persist();
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _entries = previousEntries;
+        _month = previousMonth;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('账目保存失败，已恢复原数据：$error')),
+      );
+    }
   }
 
   Future<void> _delete(_LedgerEntry entry) async {
@@ -146,8 +182,17 @@ class _LedgerPageState extends State<LedgerPage> {
       ),
     );
     if (ok != true) return;
+    final previousEntries = List<_LedgerEntry>.of(_entries);
     setState(() => _entries.removeWhere((e) => e.id == entry.id));
-    await _persist();
+    try {
+      await _persist();
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _entries = previousEntries);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('删除未能保存，原账目已恢复：$error')),
+      );
+    }
   }
 
   List<_LedgerEntry> get _visibleEntries {
