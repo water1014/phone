@@ -219,7 +219,7 @@ const xiaowoBuiltInTools = <XiaowoToolDefinition>[
     title: '播放歌曲',
     description: '在小窝音乐播放器中搜索并播放歌曲。播放会改变当前播放状态，执行前需要用户确认。',
     write: true,
-    defaultEnabled: false,
+    defaultEnabled: true,
     inputSchema: {
       'type': 'object',
       'properties': {
@@ -235,7 +235,7 @@ const xiaowoBuiltInTools = <XiaowoToolDefinition>[
     title: '暂停音乐',
     description: '暂停小窝当前播放的音乐。执行前需要用户确认。',
     write: true,
-    defaultEnabled: false,
+    defaultEnabled: true,
     inputSchema: {'type': 'object', 'properties': {}},
   ),
   XiaowoToolDefinition(
@@ -243,7 +243,7 @@ const xiaowoBuiltInTools = <XiaowoToolDefinition>[
     title: '继续播放音乐',
     description: '继续播放小窝当前歌曲。执行前需要用户确认。',
     write: true,
-    defaultEnabled: false,
+    defaultEnabled: true,
     inputSchema: {'type': 'object', 'properties': {}},
   ),
   XiaowoToolDefinition(
@@ -251,7 +251,7 @@ const xiaowoBuiltInTools = <XiaowoToolDefinition>[
     title: '切换下一首',
     description: '切换到小窝当前播放队列的下一首歌曲。执行前需要用户确认。',
     write: true,
-    defaultEnabled: false,
+    defaultEnabled: true,
     inputSchema: {'type': 'object', 'properties': {}},
   ),
   XiaowoToolDefinition(
