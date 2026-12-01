@@ -23,6 +23,8 @@ class WorkspacePage extends StatefulWidget {
 class _WorkspacePageState extends State<WorkspacePage> {
   List<_WorkspaceFile> _files = [];
   bool _loading = true;
+  bool _selectionMode = false;
+  final Set<String> _selectedPaths = {};
   String _filter = '全部';
   String _query = '';
   Map<String, String> _manualCategories = {};
@@ -127,9 +129,38 @@ class _WorkspacePageState extends State<WorkspacePage> {
               SizedBox(height: 3),
               Text('宋祁为你制作的文件与作品都收在这里', style: TextStyle(fontSize: 10, color: AppColors.muted)),
             ])),
-            _HeaderButton(icon: Icons.create_new_folder_outlined, onTap: _createCategory),
-            const SizedBox(width: 7),
-            _HeaderButton(icon: Icons.refresh_rounded, onTap: _loadFiles),
+            if (_selectionMode) ...[
+              TextButton(
+                onPressed: () => setState(() {
+                  if (_selectedPaths.length == _visibleFiles.length) {
+                    _selectedPaths.clear();
+                  } else {
+                    _selectedPaths
+                      ..clear()
+                      ..addAll(_visibleFiles.map((file) => file.path));
+                  }
+                }),
+                child: Text(_selectedPaths.length == _visibleFiles.length ? '取消全选' : '全选'),
+              ),
+              IconButton(
+                tooltip: '删除所选',
+                onPressed: _selectedPaths.isEmpty ? null : _deleteSelectedFiles,
+                icon: const Icon(Icons.delete_outline_rounded, color: Color(0xFFB54747)),
+              ),
+              TextButton(
+                onPressed: () => setState(() {
+                  _selectionMode = false;
+                  _selectedPaths.clear();
+                }),
+                child: const Text('完成'),
+              ),
+            ] else ...[
+              _HeaderButton(icon: Icons.checklist_rounded, onTap: () => setState(() => _selectionMode = true)),
+              const SizedBox(width: 7),
+              _HeaderButton(icon: Icons.create_new_folder_outlined, onTap: _createCategory),
+              const SizedBox(width: 7),
+              _HeaderButton(icon: Icons.refresh_rounded, onTap: _loadFiles),
+            ],
           ]),
         )),
         Padding(
@@ -232,6 +263,18 @@ class _WorkspacePageState extends State<WorkspacePage> {
             const SizedBox(height: 3),
             Text(_formatDate(file.modified), style: const TextStyle(fontSize: 10, color: AppColors.muted)),
           ])),
+          if (_selectionMode)
+            Checkbox(
+              value: _selectedPaths.contains(file.path),
+              onChanged: (checked) => setState(() {
+                if (checked == true) {
+                  _selectedPaths.add(file.path);
+                } else {
+                  _selectedPaths.remove(file.path);
+                }
+              }),
+              activeColor: AppColors.ink,
+            ),
           IconButton(
             tooltip: '保存到手机',
             onPressed: () => _saveFile(file),
@@ -245,10 +288,15 @@ class _WorkspacePageState extends State<WorkspacePage> {
               if (value == '__category__') _chooseCategory(file);
               if (value == '__reset__') _setManualCategory(file, null);
               if (value == '__delete__') _deleteFile(file);
+              if (value == '__select__') setState(() {
+                _selectionMode = true;
+                _selectedPaths.add(file.path);
+              });
             },
             itemBuilder: (_) => [
               const PopupMenuItem(value: '__category__', child: Text('移动到分类')),
               if (_manualCategories.containsKey(file.path)) const PopupMenuItem(value: '__reset__', child: Text('恢复自动分类')),
+              const PopupMenuItem(value: '__select__', child: Text('加入批量选择')),
               const PopupMenuDivider(),
               const PopupMenuItem(
                 value: '__delete__',
@@ -417,6 +465,54 @@ class _WorkspacePageState extends State<WorkspacePage> {
       );
     } else {
       await OpenFilex.open(file.path);
+    }
+  }
+
+  Future<void> _deleteSelectedFiles() async {
+    final selected = _files.where((file) => _selectedPaths.contains(file.path)).toList();
+    if (selected.isEmpty) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('删除所选的 ${selected.length} 个文件？'),
+        content: const Text('删除后无法恢复。聊天记录会保留，但对应附件将无法再打开。'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('取消')),
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: const Color(0xFFB54747)),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('全部删除'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    var deleted = 0;
+    final errors = <String>[];
+    for (final file in selected) {
+      try {
+        final target = File(file.path);
+        if (await target.exists()) await target.delete();
+        final sidecar = File('${file.path}.source.txt');
+        if (await sidecar.exists()) await sidecar.delete();
+        _manualCategories.remove(file.path);
+        deleted++;
+      } catch (_) {
+        errors.add(file.name);
+      }
+    }
+    await _persistCategories();
+    if (!mounted) return;
+    setState(() {
+      _selectedPaths.clear();
+      _selectionMode = false;
+    });
+    await _loadFiles();
+    if (mounted) {
+      final suffix = errors.isEmpty ? '' : '，${errors.length} 个失败';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('已删除 $deleted 个文件$suffix')),
+      );
     }
   }
 
