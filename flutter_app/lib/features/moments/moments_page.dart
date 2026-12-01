@@ -76,7 +76,7 @@ class _MomentsPageState extends State<MomentsPage> {
       final directory = Directory('${root.path}/moments_images');
       if (!await directory.exists()) await directory.create(recursive: true);
       final extension = picked.path.contains('.') ? picked.path.split('.').last.toLowerCase() : 'jpg';
-      final target = File('${directory.path}/${DateTime.now().microsecondsSinceEpoch}.\$extension');
+      final target = File('${directory.path}/${DateTime.now().microsecondsSinceEpoch}.$extension');
       await File(picked.path).copy(target.path);
       if (mounted) setState(() => _draftImage = target.path);
     } catch (error) {
