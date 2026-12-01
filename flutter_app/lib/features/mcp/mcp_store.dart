@@ -35,7 +35,7 @@ const xiaowoBuiltInTools = <XiaowoToolDefinition>[
   XiaowoToolDefinition(
     name: 'create_workshop_app',
     title: '创建工坊 App',
-    description: '在工坊中创建一个独立的网页 App 项目并返回 project_id。用户在聊天中提出制作新 App 时直接调用此工具，然后使用 write_workshop_file 分别写入完整的 index.html、style.css、app.js 等文件；完成后再次 list_workshop_files 核对文件。不要只把代码发在聊天里。修改已有 App 时不要新建项目，先 list_workshop_projects 找项目，再读取原文件并按原文件名覆盖。',
+    description: '在工坊中创建一个独立的网页 App 项目并返回 project_id。可在 files 对象中一次性提交 index.html、style.css、app.js 等完整文件内容，避免逐个文件重复请求确认；若未提供 files，再使用 write_workshop_file 补充文件。完成后再次 list_workshop_files 核对文件。不要只把代码发在聊天里。修改已有 App 时不要新建项目，先 list_workshop_projects 找项目，再读取原文件并按原文件名覆盖。',
     write: true,
     defaultEnabled: true,
     inputSchema: {
@@ -43,6 +43,7 @@ const xiaowoBuiltInTools = <XiaowoToolDefinition>[
       'properties': {
         'name': {'type': 'string', 'description': 'App 名称，1 到 32 个字符'},
         'description': {'type': 'string', 'description': 'App 用途和功能简介'},
+        'files': {'type': 'object', 'description': '可选：一次性写入的项目文件，键为文件名、值为完整文本内容。建议包含 index.html、style.css、app.js。'},
       },
       'required': ['name'],
     },
