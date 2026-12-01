@@ -310,7 +310,6 @@ class _WorkshopPageState extends State<WorkshopPage> {
     ),
   );
 }
-}
 
 class WorkshopEditorPage extends StatefulWidget {
   const WorkshopEditorPage({super.key, required this.projectId});
