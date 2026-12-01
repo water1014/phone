@@ -28,7 +28,7 @@ abstract final class AppFocusLockMessages {
         '$appName 专注 心情 习惯',
         limit: 5,
       );
-      final memoryText = memories.map((item) => '- ${item.content}').join('\\n');
+      final memoryText = memories.map((item) => '- ${item.content}').join('\n');
       final prefs = await SharedPreferences.getInstance();
       final mood = prefs.getString('xiaowo.companion.currentMood') ?? '';
       final client = ChatApiClient();
@@ -42,14 +42,14 @@ abstract final class AppFocusLockMessages {
           },
           {
             'role': 'user',
-            'content': '被锁定应用：$appName\\n用户给你的语气参考：${reference.trim().isEmpty ? '由你自然发挥' : reference}\\n当前心情记录：${mood.isEmpty ? '没有明确记录' : mood}\\n相关长期记忆：${memoryText.isEmpty ? '暂无匹配记忆' : memoryText}\\n请写4条可以轮换显示的提醒。',
+            'content': '被锁定应用：$appName\n用户给你的语气参考：${reference.trim().isEmpty ? '由你自然发挥' : reference}\n当前心情记录：${mood.isEmpty ? '没有明确记录' : mood}\n相关长期记忆：${memoryText.isEmpty ? '暂无匹配记忆' : memoryText}\n请写4条可以轮换显示的提醒。',
           },
         ],
       ).timeout(const Duration(seconds: 22))) {
         output.write(event.textDelta);
       }
-      final lines = output.toString().split(RegExp(r'[\\r\\n]+'))
-          .map((line) => line.replaceFirst(RegExp(r'^\\s*[-*0-9.、）)]+\\s*'), '').trim())
+      final lines = output.toString().split(RegExp(r'[\r\n]+'))
+          .map((line) => line.replaceFirst(RegExp(r'^\s*[-*0-9.、）)]+\s*'), '').trim())
           .where((line) => line.length >= 4 && line.length <= 70)
           .take(4)
           .toList();
