@@ -33,6 +33,66 @@ class XiaowoToolDefinition {
 
 const xiaowoBuiltInTools = <XiaowoToolDefinition>[
   XiaowoToolDefinition(
+    name: 'list_workshop_projects',
+    title: '查看工坊项目',
+    description: '列出工坊中的全部项目，包括草稿和已发布项目。先调用此工具找到要修改的项目编号。',
+    inputSchema: {'type': 'object', 'properties': {}},
+  ),
+  XiaowoToolDefinition(
+    name: 'list_workshop_files',
+    title: '查看项目文件',
+    description: '列出指定工坊项目中的文件名。修改或删除前先确认项目和文件。',
+    inputSchema: {
+      'type': 'object',
+      'properties': {'project_id': {'type': 'string', 'description': '工坊项目编号'}},
+      'required': ['project_id'],
+    },
+  ),
+  XiaowoToolDefinition(
+    name: 'read_workshop_file',
+    title: '读取项目文件',
+    description: '读取工坊中指定文件的完整文本内容。修改现有文件前必须先读取原文件。',
+    inputSchema: {
+      'type': 'object',
+      'properties': {
+        'project_id': {'type': 'string', 'description': '工坊项目编号'},
+        'file_name': {'type': 'string', 'description': '项目中的原始文件名'},
+      },
+      'required': ['project_id', 'file_name'],
+    },
+  ),
+  XiaowoToolDefinition(
+    name: 'write_workshop_file',
+    title: '创建或修改项目文件',
+    description: '将文本内容写入工坊指定文件。若文件名已存在则直接覆盖原文件，不会创建副本；若不存在则创建新文件。修改现有文件前先读取原内容，并保留原文件名。',
+    write: true,
+    defaultEnabled: true,
+    inputSchema: {
+      'type': 'object',
+      'properties': {
+        'project_id': {'type': 'string', 'description': '工坊项目编号'},
+        'file_name': {'type': 'string', 'description': '要创建或覆盖的文件名，必须保留扩展名'},
+        'content': {'type': 'string', 'description': '文件完整内容'},
+      },
+      'required': ['project_id', 'file_name', 'content'],
+    },
+  ),
+  XiaowoToolDefinition(
+    name: 'delete_workshop_file',
+    title: '删除项目文件',
+    description: '删除工坊项目中的指定文件。执行前会请求用户确认。',
+    write: true,
+    defaultEnabled: true,
+    inputSchema: {
+      'type': 'object',
+      'properties': {
+        'project_id': {'type': 'string', 'description': '工坊项目编号'},
+        'file_name': {'type': 'string', 'description': '要删除的文件名'},
+      },
+      'required': ['project_id', 'file_name'],
+    },
+  ),
+  XiaowoToolDefinition(
     name: 'list_workshop_apps',
     title: '查看工坊应用',
     description: '列出小窝工坊中已发布的应用及其用途。用于判断哪个应用能完成用户要求。',
@@ -280,8 +340,7 @@ const xiaowoBuiltInTools = <XiaowoToolDefinition>[
     name: 'open_app',
     title: '打开手机应用',
     description: '通过已安装应用的包名打开该应用。执行前需要用户确认。',
-    write: true,
-    defaultEnabled: false,
+    defaultEnabled: true,
     inputSchema: {
       'type': 'object',
       'properties': {'package_name': {'type': 'string', 'description': '目标应用包名'}},
