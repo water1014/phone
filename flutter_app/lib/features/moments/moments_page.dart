@@ -110,11 +110,23 @@ class _MomentsPageState extends State<MomentsPage> {
   }
 
   Future<void> _toggleLike(_MomentPost post) async {
+    final previous = List<_MomentPost>.of(_posts);
     setState(() {
       final index = _posts.indexWhere((item) => item.id == post.id);
-      if (index >= 0) _posts[index] = post.copyWith(liked: !post.liked);
+      if (index >= 0) {
+        final current = _posts[index];
+        _posts[index] = current.copyWith(liked: !current.liked);
+      }
     });
-    await _persist();
+    try {
+      await _persist();
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _posts = previous);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('保存互动失败，已恢复原内容：$error')),
+      );
+    }
   }
 
   Future<void> _addComment(_MomentPost post) async {
@@ -132,11 +144,23 @@ class _MomentsPageState extends State<MomentsPage> {
     );
     controller.dispose();
     if (value == null || value.isEmpty || !mounted) return;
+    final previous = List<_MomentPost>.of(_posts);
     setState(() {
       final index = _posts.indexWhere((item) => item.id == post.id);
-      if (index >= 0) _posts[index] = post.copyWith(comments: [...post.comments, value]);
+      if (index >= 0) {
+        final current = _posts[index];
+        _posts[index] = current.copyWith(comments: [...current.comments, value]);
+      }
     });
-    await _persist();
+    try {
+      await _persist();
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _posts = previous);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('评论保存失败，已恢复原内容：$error')),
+      );
+    }
   }
 
   Future<void> _delete(_MomentPost post) async {
@@ -152,8 +176,17 @@ class _MomentsPageState extends State<MomentsPage> {
       ),
     );
     if (confirmed != true || !mounted) return;
+    final previous = List<_MomentPost>.of(_posts);
     setState(() => _posts.removeWhere((item) => item.id == post.id));
-    await _persist();
+    try {
+      await _persist();
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _posts = previous);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('删除未能保存，已恢复动态：$error')),
+      );
+    }
   }
 
   String _timeLabel(DateTime date) {
