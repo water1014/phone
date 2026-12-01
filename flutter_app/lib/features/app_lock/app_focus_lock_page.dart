@@ -89,7 +89,14 @@ class _AppFocusLockPageState extends State<AppFocusLockPage> {
         TextField(controller: _package, decoration: const InputDecoration(labelText: '应用包名', hintText: '例如：com.ss.android.ugc.aweme')),
         const SizedBox(height: 12),
         const Text('锁定时长', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
-        Wrap(spacing: 8, children: [15, 30, 60, 120, 360, 1440].map((v) => ChoiceChip(label: Text(v == 1440 ? '直到明天' : v >= 60 ? '${v ~/ 60}小时' : '${v}分钟'), selected: _minutes == v, onSelected: (_) => setSheet(() => _minutes = v)).toList()),
+        Wrap(spacing: 8, children: [
+          for (final v in [15, 30, 60, 120, 360, 1440])
+            ChoiceChip(
+              label: Text(v == 1440 ? '直到明天' : v >= 60 ? '${v ~/ 60}小时' : '$v分钟'),
+              selected: _minutes == v,
+              onSelected: (_) => setSheet(() => _minutes = v),
+            ),
+        ]),
         const SizedBox(height: 12),
         TextField(controller: _note, maxLines: 2, decoration: const InputDecoration(labelText: '宋祁的拦截语气参考', hintText: '可留空，由宋祁临场发挥')),
         const SizedBox(height: 18),
