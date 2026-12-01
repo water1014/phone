@@ -1769,8 +1769,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     if (_sending || id == _activeConversationId) return;
     try {
       await _persistChat();
-    await ChatConversationStore.switchTo(id);
-    final conversations = await ChatConversationStore.loadConversations();
+      final conversations = await ChatConversationStore.loadConversations();
     ChatConversationRecord? selected;
     for (final item in conversations) {
       if (item.id == id) selected = item;
@@ -1781,6 +1780,9 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       try { await ContactStore.setActive(selectedConversation.contactId); } catch (_) {}
     }
     final saved = await ChatConversationStore.loadMessages(id);
+    if (!mounted) return;
+    // Commit the active-window pointer only after its messages have loaded.
+    await ChatConversationStore.switchTo(id);
     if (!mounted) return;
     setState(() {
       _activeConversationId = selectedConversation.id;
