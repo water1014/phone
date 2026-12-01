@@ -2213,6 +2213,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
               Padding(
                 padding: const EdgeInsets.only(left: 1, bottom: 5),
                 child: _ReasoningFold(
+                  key: ValueKey('reasoning-${message.time.microsecondsSinceEpoch}'),
                   reasoning: message.reasoning!,
                   isTyping: message.isTyping,
                 ),
@@ -3749,7 +3750,7 @@ class _ReasoningFoldState extends State<_ReasoningFold> {
             const Icon(Icons.psychology_outlined, size: 13, color: Color(0xFF888888)),
             const SizedBox(width: 5),
             Text(
-              widget.isTyping ? 'Thinking…' : 'Thinking · 双击折叠/展开',
+              widget.isTyping ? 'Thinking… · 双击折叠/展开' : 'Thinking · 双击折叠/展开',
               style: const TextStyle(fontSize: 10, color: Color(0xFF888888), fontWeight: FontWeight.w400),
             ),
             const SizedBox(width: 4),
