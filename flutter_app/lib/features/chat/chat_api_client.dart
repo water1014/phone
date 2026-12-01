@@ -543,6 +543,11 @@ class ChatApiClient {
           cancelToken: cancelToken,
         );
       } on DioException catch (error) {
+        // Cancellation is an intentional user action. Never retry another
+        // completion URL after the caller has stopped this generation.
+        if (CancelToken.isCancel(error) || cancelToken?.isCancelled == true) {
+          rethrow;
+        }
         lastError = error;
         continue;
       }
