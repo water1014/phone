@@ -476,7 +476,7 @@ jobs:
           if '"com.water1014.xiaowo/device_control"' not in kotlin:
               kotlin = kotlin.replace(
                   "import io.flutter.embedding.android.FlutterActivity",
-                  "import com.ryanheise.audioservice.AudioServiceActivity\\n" + imports.strip(),
+                  "import com.ryanheise.audioservice.AudioServiceActivity\n" + imports.strip(),
               )
               if "configureFlutterEngine" in kotlin:
                   # Some Flutter templates already provide an empty override.
@@ -513,13 +513,13 @@ jobs:
                   start, end = extract_method(kotlin, marker)
                   kotlin = kotlin[:start] + method + kotlin[end:]
                   kotlin = re.sub(
-                      r"class MainActivity\\s*:\\s*FlutterActivity\\s*\\(\\)",
+                      r"class MainActivity\s*:\s*FlutterActivity\s*\(\)",
                       "class MainActivity : AudioServiceActivity()",
                       kotlin,
                   )
               else:
                   kotlin = re.sub(
-                      r"class MainActivity\\s*:\\s*FlutterActivity\\s*\\(\\)",
+                      r"class MainActivity\s*:\s*FlutterActivity\s*\(\)",
                       activity_body,
                       kotlin,
                   )
