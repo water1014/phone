@@ -403,8 +403,12 @@ abstract final class McpStore {
     final headers = <String, dynamic>{
       'Content-Type': 'application/json',
       'Accept': 'application/json, text/event-stream',
-      'MCP-Protocol-Version': server.protocolVersion,
     };
+    // The initialize body performs version negotiation. The protocol-version
+    // header is required on subsequent requests using the negotiated version.
+    if (method != 'initialize') {
+      headers['MCP-Protocol-Version'] = server.protocolVersion;
+    }
     final secret = await loadServerSecret(server.id);
     if (secret.isNotEmpty) headers['Authorization'] = 'Bearer $secret';
     final prefs = await SharedPreferences.getInstance();
