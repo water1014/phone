@@ -231,14 +231,33 @@ jobs:
                                   }
                               }
                               "openApp" -> {
-                                  val target = call.argument<String>("packageName")?.trim().orEmpty()
-                                  val launch = if (target.isEmpty()) null else packageManager.getLaunchIntentForPackage(target)
-                                  if (launch == null) {
-                                      result.success(false)
-                                  } else {
-                                      launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                      startActivity(launch)
-                                      result.success(true)
+                                  try {
+                                      val target = call.argument<String>("packageName")?.trim().orEmpty()
+                                      if (target.isEmpty()) {
+                                          result.success(false)
+                                      } else {
+                                          val launch = packageManager.getLaunchIntentForPackage(target) ?: run {
+                                              val launcherIntent = Intent(Intent.ACTION_MAIN)
+                                                  .addCategory(Intent.CATEGORY_LAUNCHER)
+                                                  .setPackage(target)
+                                              val match = packageManager.queryIntentActivities(launcherIntent, PackageManager.MATCH_ALL)
+                                                  .firstOrNull()
+                                              match?.activityInfo?.let { info ->
+                                                  Intent(Intent.ACTION_MAIN)
+                                                      .addCategory(Intent.CATEGORY_LAUNCHER)
+                                                      .setComponent(ComponentName(info.packageName, info.name))
+                                              }
+                                          }
+                                          if (launch == null) {
+                                              result.success(false)
+                                          } else {
+                                              launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+                                              startActivity(launch)
+                                              result.success(true)
+                                          }
+                                      }
+                                  } catch (error: Exception) {
+                                      result.error("OPEN_APP_FAILED", error.message ?: "无法启动目标应用", null)
                                   }
                               }
                               "getSoundState" -> {
