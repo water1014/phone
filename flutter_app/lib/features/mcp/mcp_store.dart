@@ -195,6 +195,13 @@ const xiaowoBuiltInTools = <XiaowoToolDefinition>[
     inputSchema: {'type': 'object', 'properties': {}},
   ),
   XiaowoToolDefinition(
+    name: 'read_music_account_status',
+    title: '查看网易云登录状态',
+    description: '验证当前保存的网易云 MUSIC_U 登录凭据并返回账号昵称与用户编号；不会读取或输出 Cookie。',
+    defaultEnabled: true,
+    inputSchema: {'type': 'object', 'properties': {}},
+  ),
+  XiaowoToolDefinition(
     name: 'search_music',
     title: '搜索歌曲',
     description: '使用小窝的网易云音乐模块搜索歌曲，只返回匹配结果，不会播放。',
