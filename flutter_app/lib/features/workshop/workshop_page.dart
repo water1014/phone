@@ -856,7 +856,8 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> with WidgetsBin
         actions: [
           IconButton(tooltip: '编辑项目资料', onPressed: _saving ? null : _editProjectDetails, icon: const Icon(Icons.edit_outlined)),
           IconButton(tooltip: '宋祁的应用权限', onPressed: _showAssistantPermissions, icon: const Icon(Icons.security_outlined)),
-          IconButton(tooltip: '小窝数据接口', onPressed: _showBridgeHelp, icon: const Icon(Icons.hub_outlined)),\n          IconButton(tooltip: '让宋祁帮我制作', onPressed: _askAiToBuild, icon: const Icon(Icons.auto_awesome_outlined)),
+          IconButton(tooltip: '小窝数据接口', onPressed: _showBridgeHelp, icon: const Icon(Icons.hub_outlined)),
+          IconButton(tooltip: '让宋祁帮我制作', onPressed: _askAiToBuild, icon: const Icon(Icons.auto_awesome_outlined)),
           IconButton(tooltip: '导入文件', onPressed: _importFile, icon: const Icon(Icons.file_upload_outlined)),
           IconButton(tooltip: '预览应用', onPressed: _preview, icon: const Icon(Icons.play_arrow_rounded)),
           IconButton(tooltip: '保存', onPressed: _saving ? null : () => _save(), icon: const Icon(Icons.save_outlined)),
