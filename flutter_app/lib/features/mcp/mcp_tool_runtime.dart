@@ -83,7 +83,7 @@ class McpToolRuntime {
 
     final definition = definitionMatches.first;
     if (!await McpStore.isToolEnabled(name)) throw Exception('这个小窝工具尚未启用：$name');
-    if (definition.write && await McpStore.confirmWrites()) {
+    if (definition.write && (const {'write_workshop_app_data', 'call_workshop_app_action'}.contains(definition.name) || await McpStore.confirmWrites())) {
       final approved = await approve(definition.title, '宋祁希望使用「${definition.title}」。\n参数：${jsonEncode(arguments)}\n是否允许执行？');
       if (!approved) return '用户取消了这次写入操作，没有修改任何数据。';
     }
