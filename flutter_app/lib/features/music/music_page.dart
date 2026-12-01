@@ -1682,7 +1682,8 @@ class _TogetherListeningPageState extends State<_TogetherListeningPage> {
                   OutlinedButton.icon(
                     onPressed: () async {
                       await Clipboard.setData(ClipboardData(text: _roomCode));
-                      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('房间号已复制')));
+                      if (!context.mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('房间号已复制')));
                     },
                     icon: const Icon(Icons.copy_rounded, size: 15),
                     label: const Text('复制房间号'),
