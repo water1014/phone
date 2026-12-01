@@ -1369,7 +1369,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
         final cleanedName = withoutGeneratedStamp.replaceAll(RegExp(r'[<>:"|?*]'), '_');
         var outputName = cleanedName.isEmpty || cleanedName == '.' || cleanedName == '..' ? '作品.txt' : cleanedName;
         final requestedExtension = outputName.split('.').last.toLowerCase();
-        final isFileRevision = RegExp(r'(修改|改一下|改成|改为|继续编辑|继续修改|原文件|同一个文件|这个文件|在原文件)').hasMatch(latestUserRequest);
+        final isFileRevision = RegExp(r'(修改|改一下|改成|改为|帮我改|继续编辑|继续修改|原文件|同一个文件|这个文件|在原文件|优化|完善|更新|修复|调整|补充|加上|删掉|删除|移除)').hasMatch(latestUserRequest);
         _ChatMessage? previousArtifact;
         if (isFileRevision) {
           for (var i = replyIndex - 1; i >= 0; i--) {
@@ -1476,7 +1476,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
             await WorkshopStore.saveGeneratedFile(
               fileName: outputName,
               content: artifact.content,
-              overwriteExisting: isFileRevision,
+              overwriteExisting: true,
             );
             workshopSaved = true;
           } catch (error) {
