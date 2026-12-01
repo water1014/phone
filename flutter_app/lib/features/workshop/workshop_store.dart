@@ -243,6 +243,22 @@ button {
     return updated;
   }
 
+  static Future<WorkshopProject> saveAppActions(String id, String content) async {
+    if (utf8.encode(content).length > 64 * 1024) throw StateError('动作配置不能超过 64 KB');
+    final decoded = jsonDecode(content);
+    final rawActions = decoded is List ? decoded : decoded is Map ? decoded['actions'] : null;
+    if (rawActions is! List) throw StateError('配置需要包含 actions 数组');
+    final previous = await readFile(id, 'actions.json').catchError((_) => '');
+    await writeFile(id, 'actions.json', content);
+    try {
+      await readAppActions(id);
+      return (await getProject(id))!;
+    } catch (_) {
+      await writeFile(id, 'actions.json', previous.isEmpty ? '{"actions":[]}' : previous);
+      rethrow;
+    }
+  }
+
   static Future<List<Map<String, dynamic>>> readAppActions(String id) async {
     final directory = await _projectDirectory(id);
     final file = File('${directory.path}/actions.json');
