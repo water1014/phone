@@ -252,13 +252,61 @@ const xiaowoBuiltInTools = <XiaowoToolDefinition>[
   XiaowoToolDefinition(
     name: 'read_workspace_text_file',
     title: '读取仓库文本文件',
-    description: '读取小窝 chat_generated 目录内的文本类文件。仅允许 txt、md、csv、json、html、htm、css、js，最多读取 12000 字符。',
+    description: '读取聊天生成仓库或工坊「AI生成文件」项目中的原文件内容。修改文件前先搜索并读取，随后使用原文件名覆盖，不要另起新文件。',
     inputSchema: {
       'type': 'object',
       'properties': {
-        'filename': {'type': 'string', 'description': '仓库中显示的完整文件名，不包含路径'},
+        'filename': {'type': 'string', 'description': '完整原文件名，不包含路径'},
+        'project_id': {'type': 'string', 'description': '搜索结果中的工坊项目编号；读取 chat_generated 文件时可省略'},
       },
       'required': ['filename'],
+    },
+  ),
+  XiaowoToolDefinition(
+    name: 'write_workspace_text_file',
+    title: '修改或保存仓库文件',
+    description: '按原文件名保存文本文件。用户要求修改已有文件时，必须先 search_workspace_files 和 read_workspace_text_file，然后用完全相同的 filename 覆盖原文件；不得因为修改而新建副本或增加编号。未指定 project_id 时自动更新聊天仓库与工坊 AI生成文件项目。',
+    write: true,
+    defaultEnabled: true,
+    inputSchema: {
+      'type': 'object',
+      'properties': {
+        'filename': {'type': 'string', 'description': '要保存的完整文件名，修改时必须与原文件名完全相同'},
+        'content': {'type': 'string', 'description': '修改后的完整文件内容'},
+        'project_id': {'type': 'string', 'description': '可选，搜索结果返回的工坊项目编号'},
+      },
+      'required': ['filename', 'content'],
+    },
+  ),
+  XiaowoToolDefinition(
+    name: 'delete_workspace_file',
+    title: '删除仓库文件',
+    description: '删除聊天生成仓库或工坊「AI生成文件」项目中的指定文件。必须先搜索并确认文件名，删除前需要用户确认。',
+    write: true,
+    defaultEnabled: true,
+    inputSchema: {
+      'type': 'object',
+      'properties': {
+        'filename': {'type': 'string', 'description': '需要删除的完整文件名'},
+        'project_id': {'type': 'string', 'description': '可选，搜索结果返回的工坊项目编号'},
+      },
+      'required': ['filename'],
+    },
+  ),
+  XiaowoToolDefinition(
+    name: 'rename_workspace_file',
+    title: '重命名仓库文件',
+    description: '重命名聊天生成仓库或工坊中的文件并保留扩展名。必须先搜索文件；重命名前需要用户确认。',
+    write: true,
+    defaultEnabled: true,
+    inputSchema: {
+      'type': 'object',
+      'properties': {
+        'filename': {'type': 'string', 'description': '原文件完整名称'},
+        'new_filename': {'type': 'string', 'description': '新的完整文件名称'},
+        'project_id': {'type': 'string', 'description': '可选，搜索结果返回的工坊项目编号'},
+      },
+      'required': ['filename', 'new_filename'],
     },
   ),
   XiaowoToolDefinition(
@@ -339,12 +387,18 @@ const xiaowoBuiltInTools = <XiaowoToolDefinition>[
   XiaowoToolDefinition(
     name: 'open_app',
     title: '打开手机应用',
-    description: '通过已安装应用的包名打开该应用。执行前需要用户确认。',
+    description: '用户要求打开某个应用时直接执行。优先使用应用名称 app_name 自动匹配已安装应用，也可使用 package_name。打开应用不需要无障碍或通知读取权限。',
     defaultEnabled: true,
     inputSchema: {
       'type': 'object',
-      'properties': {'package_name': {'type': 'string', 'description': '目标应用包名'}},
-      'required': ['package_name'],
+      'properties': {
+        'app_name': {'type': 'string', 'description': '手机桌面显示的应用名称，例如微信、设置'},
+        'package_name': {'type': 'string', 'description': '可选，Android 应用包名'},
+      },
+      'anyOf': [
+        {'required': ['app_name']},
+        {'required': ['package_name']},
+      ],
     },
   ),
   XiaowoToolDefinition(
