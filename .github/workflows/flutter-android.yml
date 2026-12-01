@@ -103,7 +103,7 @@ jobs:
           for extra_permission in extra_permissions:
               tag = f'<uses-permission android:name="{extra_permission}"/>'
               if extra_permission not in source:
-                  source = source.replace("<application", f"    {tag}\\n    <application", 1)
+                  source = source.replace("<application", f"    {tag}\n    <application", 1)
           if "android.permission.QUERY_ALL_PACKAGES" not in source:
               source = source.replace("<application", permission + "\n    <application", 1)
 
