@@ -37,11 +37,11 @@ abstract final class AudioBackgroundBootstrap {
       debugPrintStack(stackTrace: stackTrace);
       return false;
     } catch (error, stackTrace) {
-      // A completed failure can be retried on the next explicit entry.
-      if (identical(_platformInitialization, initialization)) {
-        _platformInitialization = null;
-      }
-      _lastError = '音乐服务初始化失败：$error';
+      // AudioService may partially initialize its singleton cache manager
+      // before throwing. Retrying JustAudioBackground.init in the same
+      // process then trips audio_service's cache-manager assertion.
+      // Keep the failed future for this process so callers never initialize twice.
+      _lastError = '音乐服务初始化失败：$error。请完全退出小窝后重新打开，再尝试连接。';
       debugPrint('Audio background service initialization failed: $error');
       debugPrintStack(stackTrace: stackTrace);
       return false;
