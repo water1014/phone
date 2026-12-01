@@ -1316,17 +1316,61 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
           outputFile = File('${outputDir.path}/$safeName');
         }
         final extension = outputName.split('.').last.toLowerCase();
-        if (const {'pdf', 'docx', 'pptx', 'xlsx'}.contains(extension)) {
-          final bytes = await ChatDocumentGenerator.generate(outputName, artifact.content);
-          await outputFile.writeAsBytes(bytes, flush: true);
-        } else {
-          await outputFile.writeAsString(artifact.content, flush: true);
+        final generatedBytes = const {'pdf', 'docx', 'pptx', 'xlsx'}.contains(extension)
+            ? await ChatDocumentGenerator.generate(outputName, artifact.content)
+            : utf8.encode(artifact.content);
+        if (cancelToken.isCancelled || !hasReplySlot()) return;
+
+        // Stage both the deliverable and its editable source before replacing
+        // any existing artifact. This prevents interrupted writes from leaving
+        // a partial file attached to the conversation.
+        final stamp = DateTime.now().microsecondsSinceEpoch;
+        final stagedOutput = File('${outputFile.path}.tmp-$stamp');
+        final sourceFile = File('${outputFile.path}.source.txt');
+        final stagedSource = File('${sourceFile.path}.tmp-$stamp');
+        final backupOutput = File('${outputFile.path}.bak-$stamp');
+        final backupSource = File('${sourceFile.path}.bak-$stamp');
+        var backedUpOutput = false;
+        var backedUpSource = false;
+        var committedOutput = false;
+        var committedSource = false;
+        try {
+          await stagedOutput.writeAsBytes(generatedBytes, flush: true);
+          await stagedSource.writeAsString(artifact.content, flush: true);
+          if (cancelToken.isCancelled || !hasReplySlot()) return;
+
+          if (await outputFile.exists()) {
+            await outputFile.rename(backupOutput.path);
+            backedUpOutput = true;
+          }
+          if (await sourceFile.exists()) {
+            await sourceFile.rename(backupSource.path);
+            backedUpSource = true;
+          }
+          await stagedOutput.rename(outputFile.path);
+          committedOutput = true;
+          await stagedSource.rename(sourceFile.path);
+          committedSource = true;
+          if (backedUpOutput && await backupOutput.exists()) await backupOutput.delete();
+          if (backedUpSource && await backupSource.exists()) await backupSource.delete();
+        } catch (_) {
+          if (committedOutput && await outputFile.exists()) await outputFile.delete();
+          if (committedSource && await sourceFile.exists()) await sourceFile.delete();
+          if (backedUpOutput && await backupOutput.exists()) await backupOutput.rename(outputFile.path);
+          if (backedUpSource && await backupSource.exists()) await backupSource.rename(sourceFile.path);
+          rethrow;
+        } finally {
+          if (await stagedOutput.exists()) await stagedOutput.delete();
+          if (await stagedSource.exists()) await stagedSource.delete();
+          if (await backupOutput.exists() && !await outputFile.exists()) {
+            await backupOutput.rename(outputFile.path);
+          }
+          if (await backupSource.exists() && !await sourceFile.exists()) {
+            await backupSource.rename(sourceFile.path);
+          }
         }
-        // Keep the editable source for future in-place revisions of generated
-        // Word, Excel, PowerPoint and PDF attachments.
-        await File('${outputFile.path}.source.txt').writeAsString(artifact.content, flush: true);
+        if (cancelToken.isCancelled || !hasReplySlot()) return;
         final outputSize = await outputFile.length();
-        if (!hasReplySlot()) return;
         final current = _messages[replyIndex];
         setState(() {
           _messages[replyIndex] = _ChatMessage(
