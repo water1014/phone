@@ -45,6 +45,7 @@ class _AppSideDrawerState extends State<AppSideDrawer> {
     _DrawerGroup('系统与扩展', [
       _DrawerEntry('MCP', Icons.extension_outlined, 'mcp'),
       _DrawerEntry('工作流', Icons.account_tree_outlined, 'workflow'),
+      _DrawerEntry('应用专注锁', Icons.lock_outline_rounded, 'app-lock'),
       _DrawerEntry('工坊', Icons.construction_outlined, 'workshop'),
       _DrawerEntry('美化', Icons.palette_outlined, 'beautify'),
       _DrawerEntry('设置', Icons.settings_outlined, 'settings'),
