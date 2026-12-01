@@ -61,9 +61,11 @@ class _AppIconSettingsPageState extends State<AppIconSettingsPage> {
       if (!mounted) return;
       setState(() => _path = target.path);
       final pinned = await _channel.invokeMethod<bool>('pinCustomAppShortcut', {'imagePath': target.path});
-      if (mounted) _toast(pinned == true
-        ? '已请求更新桌面快捷图标，请按系统提示确认。'
-        : '图片已保存，但当前系统不支持固定自定义快捷图标。');
+      if (mounted) {
+        _toast(pinned == true
+          ? '已请求更新桌面快捷图标，请按系统提示确认。'
+          : '图片已保存，但当前系统不支持固定自定义快捷图标。');
+      }
     } catch (e) {
       if (mounted) { _toast('处理失败：$e'); }
     } finally { if (mounted) setState(() => _busy = false); }
