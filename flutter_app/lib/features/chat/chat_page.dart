@@ -884,6 +884,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
         '- [${item.category}] ${item.content}').join('\n');
       ChatMemoryRecord? pendingMemorySuggestion;
       final currentMemoryRecords = await ChatMemoryStore.load();
+      if (!mounted || cancelToken.isCancelled) return;
       for (final record in currentMemoryRecords) {
         if (record.pending &&
             record.sourceConversationId == _activeConversationId &&
@@ -1430,6 +1431,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       _pendingFileSize = failedMessage.attachmentSize;
     });
     try { await _saveDraft(text); } catch (_) {}
+    if (!mounted) return;
     await _send();
   }
 
@@ -1458,7 +1460,8 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       _pendingFileName = userMessage.attachmentName;
       _pendingFileSize = userMessage.attachmentSize;
     });
-    await _saveDraft(userMessage.text);
+    try { await _saveDraft(userMessage.text); } catch (_) {}
+    if (!mounted) return;
     final minimumNewIndex = _messages.length;
     await _send();
     if (!mounted) return;
