@@ -590,6 +590,7 @@ class _WorkshopPreviewPageState extends State<WorkshopPreviewPage> {
   WebViewController? _controller;
   WorkshopProject? _project;
   String? _error;
+  bool _loading = true;
 
   @override
   void initState() {
@@ -598,6 +599,11 @@ class _WorkshopPreviewPageState extends State<WorkshopPreviewPage> {
   }
 
   Future<void> _prepare() async {
+    if (!mounted) return;
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     try {
       final project = await WorkshopStore.getProject(widget.projectId);
       if (project == null) throw StateError('找不到这个应用');
@@ -605,25 +611,32 @@ class _WorkshopPreviewPageState extends State<WorkshopPreviewPage> {
       final docs = await getApplicationDocumentsDirectory();
       final index = File('${docs.path}/xiaowo_workshop/projects/${project.id}/index.html');
       if (!await index.exists()) throw StateError('index.html 文件不存在');
-      final controller = WebViewController()
-        ..setJavaScriptMode(JavaScriptMode.unrestricted)
-        ..setNavigationDelegate(NavigationDelegate(
-          onNavigationRequest: (request) {
-            final uri = Uri.tryParse(request.url);
-            if (uri == null || const {'file', 'about', 'data', 'javascript'}.contains(uri.scheme)) {
-              return NavigationDecision.navigate;
-            }
-            return NavigationDecision.prevent;
-          },
-        ))
-        ..loadFile(index.path);
+      final controller = WebViewController();
+      await controller.setJavaScriptMode(JavaScriptMode.unrestricted);
+      await controller.setNavigationDelegate(NavigationDelegate(
+        onNavigationRequest: (request) {
+          final uri = Uri.tryParse(request.url);
+          if (uri == null) return NavigationDecision.prevent;
+          if (const {'file', 'about', 'data', 'javascript'}.contains(uri.scheme)) {
+            return NavigationDecision.navigate;
+          }
+          return NavigationDecision.prevent;
+        },
+      ));
       if (!mounted) return;
       setState(() {
         _project = project;
         _controller = controller;
       });
+      await controller.loadFile(index.path);
+      if (!mounted) return;
+      setState(() => _loading = false);
     } catch (error) {
-      if (mounted) setState(() => _error = error.toString());
+      if (!mounted) return;
+      setState(() {
+        _error = '预览加载失败：$error';
+        _loading = false;
+      });
     }
   }
 
@@ -635,15 +648,34 @@ class _WorkshopPreviewPageState extends State<WorkshopPreviewPage> {
       surfaceTintColor: Colors.transparent,
       title: Text(_project?.name ?? '应用预览', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
       actions: [
-        IconButton(tooltip: '重新加载', onPressed: _controller == null ? null : () async {
-          final docs = await getApplicationDocumentsDirectory();
-          await _controller!.loadFile('${docs.path}/xiaowo_workshop/projects/${widget.projectId}/index.html');
-        }, icon: const Icon(Icons.refresh_rounded)),
+        IconButton(
+          tooltip: '重新加载',
+          onPressed: _loading ? null : _prepare,
+          icon: const Icon(Icons.refresh_rounded),
+        ),
       ],
     ),
     body: _error != null
-      ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(_error!, textAlign: TextAlign.center)))
-      : _controller == null
+      ? Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.error_outline_rounded, size: 32, color: AppColors.muted),
+                const SizedBox(height: 12),
+                Text(_error!, textAlign: TextAlign.center),
+                const SizedBox(height: 16),
+                OutlinedButton.icon(
+                  onPressed: _loading ? null : _prepare,
+                  icon: const Icon(Icons.refresh_rounded),
+                  label: const Text('重试'),
+                ),
+              ],
+            ),
+          ),
+        )
+      : _loading || _controller == null
         ? const Center(child: CircularProgressIndicator(strokeWidth: 2))
         : WebViewWidget(controller: _controller!),
   );
