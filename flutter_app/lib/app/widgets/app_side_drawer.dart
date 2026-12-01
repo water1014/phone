@@ -76,6 +76,8 @@ class _AppSideDrawerState extends State<AppSideDrawer> {
       context.push('/memory');
     } else if (entry.id == 'contacts') {
       context.push('/contacts');
+    } else if (entry.id == 'moments') {
+      context.push('/moments');
     } else if (entry.id == 'settings') {
       context.push('/settings');
     } else if (entry.id == 'worldbook') {
