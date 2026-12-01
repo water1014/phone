@@ -1316,7 +1316,8 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
           await outputDir.create(recursive: true);
         }
         final requestedName = artifact.fileName.replaceAll(String.fromCharCode(92), '/').split('/').last.trim();
-        final cleanedName = requestedName.replaceAll(RegExp(r'[<>:"|?*]'), '_');
+        final withoutGeneratedStamp = requestedName.replaceFirst(RegExp(r'^\d{10,}[_-]+'), '');
+        final cleanedName = withoutGeneratedStamp.replaceAll(RegExp(r'[<>:"|?*]'), '_');
         var outputName = cleanedName.isEmpty || cleanedName == '.' || cleanedName == '..' ? '作品.txt' : cleanedName;
         final requestedExtension = outputName.split('.').last.toLowerCase();
         final isFileRevision = RegExp(r'(修改|改一下|改成|改为|继续编辑|继续修改|原文件|同一个文件|这个文件|在原文件)').hasMatch(latestUserRequest);
@@ -1340,8 +1341,18 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
           outputName = previousArtifact.attachmentName!;
           outputFile = File(previousArtifact.attachmentPath!);
         } else {
-          final safeName = '${DateTime.now().microsecondsSinceEpoch}_$outputName';
-          outputFile = File('${outputDir.path}/$safeName');
+          // Use a readable filename; only add a suffix when the same name exists.
+          final dot = outputName.lastIndexOf('.');
+          final stem = dot > 0 ? outputName.substring(0, dot) : outputName;
+          final extensionWithDot = dot > 0 ? outputName.substring(dot) : '';
+          var candidateName = outputName;
+          var duplicate = 2;
+          while (await File('${outputDir.path}/$candidateName').exists()) {
+            candidateName = '$stem ($duplicate)$extensionWithDot';
+            duplicate++;
+          }
+          outputName = candidateName;
+          outputFile = File('${outputDir.path}/$outputName');
         }
         final extension = outputName.split('.').last.toLowerCase();
         final generatedBytes = const {'pdf', 'docx', 'pptx', 'xlsx'}.contains(extension)
