@@ -279,6 +279,7 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> {
     try {
       final project = await WorkshopStore.getProject(widget.projectId);
       if (project == null) throw StateError('项目不存在');
+      if (project.files.isEmpty) throw StateError('项目没有可编辑文件，请重新导入或新建文件');
       final selected = project.files.contains(_selectedFile) ? _selectedFile! : project.files.first;
       final content = await WorkshopStore.readFile(project.id, selected);
       if (!mounted) return;
@@ -357,6 +358,8 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> {
         ),
       );
       if (name == null || name.trim().isEmpty || !mounted) return;
+      final saved = await _save(quiet: true);
+      if (!saved || !mounted) return;
       final project = await WorkshopStore.addFile(widget.projectId, name);
       final content = await WorkshopStore.readFile(widget.projectId, name);
       if (!mounted) return;
@@ -382,6 +385,8 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> {
       final source = File(result.files.single.path!);
       final name = source.uri.pathSegments.last;
       final content = await source.readAsString();
+      final saved = await _save(quiet: true);
+      if (!saved || !mounted) return;
       final project = await WorkshopStore.writeFile(widget.projectId, name, content);
       if (!mounted) return;
       setState(() {
@@ -446,6 +451,8 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> {
       if (selected == null || !mounted) return;
       final name = selected.uri.pathSegments.last;
       final content = await selected.readAsString();
+      final saved = await _save(quiet: true);
+      if (!saved || !mounted) return;
       final project = await WorkshopStore.writeFile(widget.projectId, name, content);
       if (!mounted) return;
       setState(() {
@@ -460,9 +467,11 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> {
   }
 
   Future<void> _publish() async {
-    await _save(quiet: true);
+    if (_saving) return;
+    final saved = await _save(quiet: true);
+    if (!saved || !mounted) return;
     final project = _project;
-    if (project == null || !mounted) return;
+    if (project == null) return;
     if (!project.published && !project.files.contains('index.html')) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('发布前请先添加 index.html 作为应用入口')));
       return;
