@@ -551,8 +551,29 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> with WidgetsBin
         title: const Text('删除这个文件？'),
         content: Text('「$name」将从项目中删除，此操作无法撤销。'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('取消')),
-          TextButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('删除')),
+          PopupMenuButton<String>(
+            tooltip: '项目工具',
+            onSelected: (value) {
+              switch (value) {
+                case 'details': _editProjectDetails(); break;
+                case 'permissions': _showAssistantPermissions(); break;
+                case 'bridge': _showBridgeHelp(); break;
+                case 'actions': _editAppActions(); break;
+                case 'ai': _askAiToBuild(); break;
+                case 'import': _importFile(); break;
+              }
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'details', child: Row(children: [Icon(Icons.edit_outlined, size: 18), SizedBox(width: 10), Text('项目资料')])),
+              PopupMenuItem(value: 'permissions', child: Row(children: [Icon(Icons.security_outlined, size: 18), SizedBox(width: 10), Text('宋祁应用权限')])),
+              PopupMenuItem(value: 'bridge', child: Row(children: [Icon(Icons.hub_outlined, size: 18), SizedBox(width: 10), Text('数据接口说明')])),
+              PopupMenuItem(value: 'actions', child: Row(children: [Icon(Icons.bolt_outlined, size: 18), SizedBox(width: 10), Text('应用动作配置')])),
+              PopupMenuItem(value: 'ai', child: Row(children: [Icon(Icons.auto_awesome_outlined, size: 18), SizedBox(width: 10), Text('让宋祁帮我制作')])),
+              PopupMenuItem(value: 'import', child: Row(children: [Icon(Icons.file_upload_outlined, size: 18), SizedBox(width: 10), Text('导入文件')])),
+            ],
+          ),
+          IconButton(tooltip: '预览应用', onPressed: _preview, icon: const Icon(Icons.play_arrow_rounded)),
+          IconButton(tooltip: '保存', onPressed: _saving ? null : () => _save(), icon: const Icon(Icons.save_outlined)),
         ],
       ),
     );
