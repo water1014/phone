@@ -483,7 +483,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     } catch (error) {
       // Chat remains usable if a device or Android version rejects the
       // foreground-service request. The OS may then suspend background work.
-      debugPrint('Chat foreground service ' + (active ? 'start' : 'stop') + ' failed: $error');
+      debugPrint('Chat foreground service ${active ? 'start' : 'stop'} failed: $error');
     }
   }
 
