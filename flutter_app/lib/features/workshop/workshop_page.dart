@@ -471,11 +471,12 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> with WidgetsBin
     try {
       final project = await WorkshopStore.getProject(widget.projectId);
       if (project == null) throw StateError('项目不存在');
-      if (project.files.isEmpty) throw StateError('项目没有可编辑文件，请重新导入或新建文件');
-      final selected = project.files.contains(_selectedFile)
-          ? _selectedFile!
-          : project.files.contains('index.html') ? 'index.html' : project.files.first;
-      final content = await WorkshopStore.readFile(project.id, selected);
+      final selected = project.files.isEmpty
+          ? null
+          : project.files.contains(_selectedFile)
+              ? _selectedFile!
+              : project.files.contains('index.html') ? 'index.html' : project.files.first;
+      final content = selected == null ? '' : await WorkshopStore.readFile(project.id, selected);
       if (!mounted) return;
       setState(() {
         _project = project;
@@ -495,7 +496,8 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> with WidgetsBin
   Future<bool> _save({bool quiet = false}) async {
     final project = _project;
     final fileName = _selectedFile;
-    if (project == null || fileName == null || _saving) return false;
+    if (project == null || _saving) return false;
+    if (fileName == null) return !_dirty;
     if (!_dirty) return true;
     _autoSaveTimer?.cancel();
     final snapshot = _editor.text;
@@ -616,7 +618,7 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> with WidgetsBin
   }
 
   Future<void> _deleteFile(String name) async {
-    if (name == 'index.html' || _saving || _project == null) return;
+    if (_saving || _project == null) return;
     final confirm = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -634,8 +636,12 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> with WidgetsBin
     try {
       final updated = await WorkshopStore.deleteFile(widget.projectId, name);
       if (!mounted) return;
-      final next = updated.files.first;
-      final content = await WorkshopStore.readFile(updated.id, next);
+      final next = updated.files.isEmpty
+          ? null
+          : updated.files.contains('index.html')
+              ? 'index.html'
+              : updated.files.first;
+      final content = next == null ? '' : await WorkshopStore.readFile(updated.id, next);
       if (!mounted) return;
       setState(() {
         _project = updated;
@@ -1107,8 +1113,7 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> with WidgetsBin
                             side: BorderSide(color: _selectedFile == file ? const Color(0xFFD8D8D4) : const Color(0xFFEAEAE8)),
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                           ),
-                          if (file != 'index.html')
-                            PopupMenuButton<String>(
+                          PopupMenuButton<String>(
                               tooltip: '文件操作',
                               padding: EdgeInsets.zero,
                               iconSize: 17,
@@ -1118,9 +1123,10 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> with WidgetsBin
                                 if (value == 'delete') _deleteFile(file);
                               },
                               itemBuilder: (_) => [
-                                if (file.toLowerCase().endsWith('.html') || file.toLowerCase().endsWith('.htm'))
-                                  const PopupMenuItem(value: 'entry', child: Row(children: [Icon(Icons.home_outlined, size: 18), SizedBox(width: 9), Text('设为应用入口')])) ,
-                                const PopupMenuItem(value: 'rename', child: Text('重命名')),
+                                if (file != 'index.html' && (file.toLowerCase().endsWith('.html') || file.toLowerCase().endsWith('.htm')))
+                                  const PopupMenuItem(value: 'entry', child: Row(children: [Icon(Icons.home_outlined, size: 18), SizedBox(width: 9), Text('设为应用入口')])),
+                                if (file != 'index.html')
+                                  const PopupMenuItem(value: 'rename', child: Text('重命名')),
                                 const PopupMenuItem(value: 'delete', child: Text('删除文件')),
                               ],
                             ),
@@ -1151,7 +1157,8 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> with WidgetsBin
                     autocorrect: false,
                     enableSuggestions: false,
                     style: const TextStyle(fontFamily: 'monospace', fontSize: 12, height: 1.65, color: Color(0xFF303030)),
-                    decoration: const InputDecoration(contentPadding: EdgeInsets.fromLTRB(17, 17, 17, 22), border: InputBorder.none, hintText: '在这里编辑文件内容…', hintStyle: TextStyle(color: Color(0xFFB0B0AC), fontSize: 12)),
+                    readOnly: _selectedFile == null,
+                    decoration: InputDecoration(contentPadding: const EdgeInsets.fromLTRB(17, 17, 17, 22), border: InputBorder.none, hintText: _selectedFile == null ? '项目中还没有文件，点击上方「文件」新建' : '在这里编辑文件内容…', hintStyle: const TextStyle(color: Color(0xFFB0B0AC), fontSize: 12)),
                     onChanged: _markDirty,
                   ),
                 ),
