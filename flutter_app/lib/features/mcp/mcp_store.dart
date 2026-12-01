@@ -277,6 +277,72 @@ const xiaowoBuiltInTools = <XiaowoToolDefinition>[
     inputSchema: {'type': 'object', 'properties': {}},
   ),
   XiaowoToolDefinition(
+    name: 'list_schedules',
+    title: '查看日程安排',
+    description: '读取小窝日程记录，可查询指定时间范围。返回日期、标题、提醒和完成状态。',
+    inputSchema: {
+      'type': 'object',
+      'properties': {
+        'from': {'type': 'integer', 'description': '开始时间，Unix 毫秒时间戳，可省略'},
+        'to': {'type': 'integer', 'description': '结束时间，Unix 毫秒时间戳，可省略'},
+      },
+    },
+  ),
+  XiaowoToolDefinition(
+    name: 'add_schedule',
+    title: '添加日程安排',
+    description: '在小窝日程中新增事项，可设置提醒。时间使用 13 位 Unix 毫秒时间戳。写入前需要用户确认。',
+    write: true,
+    defaultEnabled: false,
+    inputSchema: {
+      'type': 'object',
+      'properties': {
+        'title': {'type': 'string', 'description': '日程标题'},
+        'timestamp': {'type': 'integer', 'description': '日程开始时间，Unix 毫秒时间戳'},
+        'note': {'type': 'string', 'description': '补充说明，可省略'},
+        'remind': {'type': 'boolean', 'description': '是否在日程时间到达时发送本地提醒，默认 false'},
+      },
+      'required': ['title', 'timestamp'],
+    },
+  ),
+  XiaowoToolDefinition(
+    name: 'change_schedule',
+    title: '修改或删除日程',
+    description: '按日程 ID 修改标题、时间、说明或提醒；设置 delete=true 可删除。写入前需要用户确认。',
+    write: true,
+    defaultEnabled: false,
+    inputSchema: {
+      'type': 'object',
+      'properties': {
+        'id': {'type': 'string', 'description': '日程 ID'},
+        'title': {'type': 'string'},
+        'timestamp': {'type': 'integer', 'description': 'Unix 毫秒时间戳'},
+        'note': {'type': 'string'},
+        'remind': {'type': 'boolean'},
+        'done': {'type': 'boolean'},
+        'delete': {'type': 'boolean'},
+      },
+      'required': ['id'],
+    },
+  ),
+  XiaowoToolDefinition(
+    name: 'add_alarm',
+    title: '设置手机闹钟',
+    description: '通过 Android 系统时钟设置闹钟，支持重复星期。会跳转系统时钟由用户确认保存。',
+    write: true,
+    defaultEnabled: false,
+    inputSchema: {
+      'type': 'object',
+      'properties': {
+        'hour': {'type': 'integer', 'description': '小时 0 到 23'},
+        'minute': {'type': 'integer', 'description': '分钟 0 到 59'},
+        'message': {'type': 'string', 'description': '闹钟名称，可省略'},
+        'days': {'type': 'array', 'items': {'type': 'integer', 'minimum': 1, 'maximum': 7}, 'description': '重复星期，1 周一到 7 周日；省略为仅一次'},
+      },
+      'required': ['hour', 'minute'],
+    },
+  ),
+  XiaowoToolDefinition(
     name: 'list_locked_apps',
     title: '查看专注锁列表',
     description: '读取小窝当前配置的应用专注锁及到期时间。只读操作。',
