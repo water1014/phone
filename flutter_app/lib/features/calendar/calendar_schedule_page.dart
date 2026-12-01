@@ -16,6 +16,7 @@ class CalendarSchedulePage extends StatefulWidget {
 
 class _CalendarSchedulePageState extends State<CalendarSchedulePage> {
   static const _storageKey = 'xiaowo.calendar.events.v1';
+  static const _courseStorageKey = 'xiaowo.calendar.courses.v1';
   static const _ink = Color(0xFF202020);
   static const _muted = Color(0xFF929292);
   static const _line = Color(0xFFEAEAEA);
@@ -24,7 +25,10 @@ class _CalendarSchedulePageState extends State<CalendarSchedulePage> {
   late DateTime _month;
   late DateTime _selectedDay;
   late bool _scheduleMode;
+  bool _courseMode = false;
+  int _courseWeekday = DateTime.now().weekday;
   List<_CalendarEvent> _events = [];
+  List<_CourseItem> _courses = [];
   bool _loading = true;
 
   @override
@@ -54,9 +58,25 @@ class _CalendarSchedulePageState extends State<CalendarSchedulePage> {
         }
       } catch (_) {}
     }
+    final courseRaw = prefs.getString(_courseStorageKey);
+    final loadedCourses = <_CourseItem>[];
+    if (courseRaw != null) {
+      try {
+        final decoded = jsonDecode(courseRaw);
+        if (decoded is List) {
+          for (final item in decoded) {
+            if (item is Map) {
+              final course = _CourseItem.fromJson(Map<String, dynamic>.from(item));
+              if (course != null) loadedCourses.add(course);
+            }
+          }
+        }
+      } catch (_) {}
+    }
     if (!mounted) return;
     setState(() {
       _events = loaded..sort(_sortEvents);
+      _courses = loadedCourses..sort((a, b) => a.startPeriod.compareTo(b.startPeriod));
       _loading = false;
     });
   }
@@ -73,6 +93,48 @@ class _CalendarSchedulePageState extends State<CalendarSchedulePage> {
       _storageKey,
       jsonEncode(_events.map((event) => event.toJson()).toList()),
     );
+  }
+
+  Future<void> _persistCourses() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      _courseStorageKey,
+      jsonEncode(_courses.map((course) => course.toJson()).toList()),
+    );
+  }
+
+  List<_CourseItem> get _selectedCourses => _courses
+      .where((course) => course.weekday == _courseWeekday)
+      .toList()
+    ..sort((a, b) => a.startPeriod.compareTo(b.startPeriod));
+
+  Future<void> _openCourseEditor({_CourseItem? existing}) async {
+    final result = await showModalBottomSheet<_CourseItem>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _CourseEditor(
+        initial: existing,
+        initialWeekday: _courseWeekday,
+      ),
+    );
+    if (result == null || !mounted) return;
+    setState(() {
+      final index = _courses.indexWhere((item) => item.id == result.id);
+      if (index >= 0) {
+        _courses[index] = result;
+      } else {
+        _courses.add(result);
+      }
+      _courseWeekday = result.weekday;
+      _courses.sort((a, b) => a.startPeriod.compareTo(b.startPeriod));
+    });
+    await _persistCourses();
+  }
+
+  Future<void> _deleteCourse(_CourseItem course) async {
+    setState(() => _courses.removeWhere((item) => item.id == course.id));
+    await _persistCourses();
   }
 
   List<_CalendarEvent> get _selectedEvents => _events
@@ -189,7 +251,7 @@ class _CalendarSchedulePageState extends State<CalendarSchedulePage> {
         ],
       ),
       floatingActionButton: FloatingActionButton(
-        onPressed: () => _openEditor(),
+        onPressed: _courseMode ? () => _openCourseEditor() : () => _openEditor(),
         backgroundColor: _ink,
         foregroundColor: Colors.white,
         elevation: 2,
@@ -207,21 +269,113 @@ class _CalendarSchedulePageState extends State<CalendarSchedulePage> {
                       padding: const EdgeInsets.all(4),
                       decoration: BoxDecoration(color: _soft, borderRadius: BorderRadius.circular(13)),
                       child: Row(children: [
-                        _ModeButton(label: '日历', selected: !_scheduleMode, onTap: () => setState(() => _scheduleMode = false)),
-                        _ModeButton(label: '安排', selected: _scheduleMode, onTap: () => setState(() => _scheduleMode = true)),
+                        _ModeButton(label: '日历', selected: !_scheduleMode && !_courseMode, onTap: () => setState(() { _scheduleMode = false; _courseMode = false; })),
+                        _ModeButton(label: '安排', selected: _scheduleMode, onTap: () => setState(() { _scheduleMode = true; _courseMode = false; })),
+                        _ModeButton(label: '课程表', selected: _courseMode, onTap: () => setState(() { _scheduleMode = false; _courseMode = true; })),
                       ]),
                     ),
                   ),
-                  if (!_scheduleMode) ...[
+                  if (!_scheduleMode && !_courseMode) ...[
                     _buildMonthHeader(),
                     _buildCalendarGrid(),
                     const Divider(height: 1, color: _line),
                     Expanded(child: _buildSelectedDayList()),
-                  ] else
+                  ] else if (_courseMode)
+                    Expanded(child: _buildCourseTimetable())
+                  else
                     Expanded(child: _buildScheduleList()),
                 ],
               ),
       ),
+    );
+  }
+
+  Widget _buildCourseTimetable() {
+    const weekdays = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+    final courses = _selectedCourses;
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(13, 4, 13, 13),
+          child: Row(
+            children: List.generate(7, (index) {
+              final day = index + 1;
+              final selected = _courseWeekday == day;
+              return Expanded(
+                child: GestureDetector(
+                  onTap: () => setState(() => _courseWeekday = day),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 150),
+                    margin: const EdgeInsets.symmetric(horizontal: 2),
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    decoration: BoxDecoration(
+                      color: selected ? _ink : _soft,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Column(children: [
+                      Text(weekdays[index].substring(1), style: TextStyle(fontSize: 10, color: selected ? Colors.white : _muted)),
+                      const SizedBox(height: 4),
+                      Text(day.toString(), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: selected ? Colors.white : _ink)),
+                    ]),
+                  ),
+                ),
+              );
+            }),
+          ),
+        ),
+        Expanded(
+          child: courses.isEmpty
+              ? const Center(child: _EmptyState(title: '这一天还没有课程', subtitle: '点击右下角添加课程，建立你的每周课表'))
+              : ListView(
+                  padding: const EdgeInsets.fromLTRB(18, 0, 18, 90),
+                  children: [
+                    Row(children: [
+                      Expanded(child: Text(weekdays[_courseWeekday - 1], style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w600, color: _ink))),
+                      Text('${courses.length} 门课程', style: const TextStyle(fontSize: 11, color: _muted)),
+                    ]),
+                    const SizedBox(height: 12),
+                    for (final course in courses)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 9),
+                        child: Material(
+                          color: _soft,
+                          borderRadius: BorderRadius.circular(15),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(15),
+                            onTap: () => _openCourseEditor(existing: course),
+                            onLongPress: () => _deleteCourse(course),
+                            child: Padding(
+                              padding: const EdgeInsets.all(14),
+                              child: Row(children: [
+                                Container(
+                                  width: 43,
+                                  padding: const EdgeInsets.symmetric(vertical: 8),
+                                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(11)),
+                                  child: Column(children: [
+                                    Text(course.startPeriod.toString().padLeft(2, '0'), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: _ink)),
+                                    const Text('节', style: TextStyle(fontSize: 9, color: _muted)),
+                                  ]),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                  Text(course.title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _ink)),
+                                  const SizedBox(height: 5),
+                                  Text([
+                                    if (course.teacher.isNotEmpty) course.teacher,
+                                    if (course.location.isNotEmpty) course.location,
+                                    if (course.endPeriod > course.startPeriod) '${course.endPeriod - course.startPeriod + 1} 节连上',
+                                  ].join(' · '), style: const TextStyle(fontSize: 10, color: _muted)),
+                                ])),
+                                const Icon(Icons.chevron_right_rounded, color: _muted, size: 18),
+                              ]),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+        ),
+      ],
     );
   }
 
@@ -648,4 +802,147 @@ class _CalendarEvent {
       done: json['done'] == true,
     );
   }
+}
+
+
+class _CourseItem {
+  const _CourseItem({
+    required this.id,
+    required this.title,
+    required this.weekday,
+    required this.startPeriod,
+    required this.endPeriod,
+    this.teacher = '',
+    this.location = '',
+  });
+
+  final String id;
+  final String title;
+  final int weekday;
+  final int startPeriod;
+  final int endPeriod;
+  final String teacher;
+  final String location;
+
+  Map<String, dynamic> toJson() => {
+    'id': id, 'title': title, 'weekday': weekday,
+    'startPeriod': startPeriod, 'endPeriod': endPeriod,
+    'teacher': teacher, 'location': location,
+  };
+
+  static _CourseItem? fromJson(Map<String, dynamic> json) {
+    final title = (json['title'] ?? '').toString().trim();
+    final weekday = (json['weekday'] as num?)?.toInt() ?? 1;
+    final start = (json['startPeriod'] as num?)?.toInt() ?? 1;
+    final end = (json['endPeriod'] as num?)?.toInt() ?? start;
+    if (title.isEmpty || weekday < 1 || weekday > 7 || start < 1 || end < start || end > 12) return null;
+    return _CourseItem(
+      id: (json['id'] ?? DateTime.now().microsecondsSinceEpoch).toString(),
+      title: title, weekday: weekday, startPeriod: start, endPeriod: end,
+      teacher: (json['teacher'] ?? '').toString(),
+      location: (json['location'] ?? '').toString(),
+    );
+  }
+}
+
+class _CourseEditor extends StatefulWidget {
+  const _CourseEditor({required this.initial, required this.initialWeekday});
+  final _CourseItem? initial;
+  final int initialWeekday;
+
+  @override
+  State<_CourseEditor> createState() => _CourseEditorState();
+}
+
+class _CourseEditorState extends State<_CourseEditor> {
+  late final TextEditingController _title;
+  late final TextEditingController _teacher;
+  late final TextEditingController _location;
+  late int _weekday;
+  late int _start;
+  late int _end;
+
+  @override
+  void initState() {
+    super.initState();
+    final item = widget.initial;
+    _title = TextEditingController(text: item?.title ?? '');
+    _teacher = TextEditingController(text: item?.teacher ?? '');
+    _location = TextEditingController(text: item?.location ?? '');
+    _weekday = item?.weekday ?? widget.initialWeekday;
+    _start = item?.startPeriod ?? 1;
+    _end = item?.endPeriod ?? _start;
+  }
+
+  @override
+  void dispose() {
+    _title.dispose();
+    _teacher.dispose();
+    _location.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    final title = _title.text.trim();
+    if (title.isEmpty || _end < _start) return;
+    Navigator.pop(context, _CourseItem(
+      id: widget.initial?.id ?? DateTime.now().microsecondsSinceEpoch.toString(),
+      title: title, weekday: _weekday, startPeriod: _start, endPeriod: _end,
+      teacher: _teacher.text.trim(), location: _location.text.trim(),
+    ));
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+    child: Container(
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 22),
+      decoration: const BoxDecoration(color: Colors.white, borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(widget.initial == null ? '添加课程' : '编辑课程', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 16),
+            TextField(controller: _title, autofocus: true, decoration: const InputDecoration(labelText: '课程名称', border: OutlineInputBorder())),
+            const SizedBox(height: 10),
+            Row(children: [
+              Expanded(child: DropdownButtonFormField<int>(
+                value: _weekday,
+                decoration: const InputDecoration(labelText: '星期', border: OutlineInputBorder()),
+                items: List.generate(7, (i) => DropdownMenuItem(value: i + 1, child: Text('周${['一','二','三','四','五','六','日'][i]}'))),
+                onChanged: (value) => setState(() => _weekday = value ?? _weekday),
+              )),
+              const SizedBox(width: 9),
+              Expanded(child: DropdownButtonFormField<int>(
+                value: _start,
+                decoration: const InputDecoration(labelText: '开始节次', border: OutlineInputBorder()),
+                items: List.generate(12, (i) => DropdownMenuItem(value: i + 1, child: Text('第 ${i + 1} 节'))),
+                onChanged: (value) => setState(() { _start = value ?? _start; if (_end < _start) _end = _start; }),
+              )),
+            ]),
+            const SizedBox(height: 10),
+            DropdownButtonFormField<int>(
+              value: _end,
+              decoration: const InputDecoration(labelText: '结束节次', border: OutlineInputBorder()),
+              items: List.generate(12 - _start + 1, (i) => DropdownMenuItem(value: _start + i, child: Text('第 ${_start + i} 节'))),
+              onChanged: (value) => setState(() => _end = value ?? _end),
+            ),
+            const SizedBox(height: 10),
+            TextField(controller: _teacher, decoration: const InputDecoration(labelText: '老师（选填）', border: OutlineInputBorder())),
+            const SizedBox(height: 10),
+            TextField(controller: _location, decoration: const InputDecoration(labelText: '教室 / 地点（选填）', border: OutlineInputBorder())),
+            const SizedBox(height: 18),
+            SizedBox(width: double.infinity, child: FilledButton(
+              onPressed: _save,
+              style: FilledButton.styleFrom(backgroundColor: const Color(0xFF202020), foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 13)),
+              child: const Text('保存课程'),
+            )),
+          ],
+        )),
+      ),
+    ),
+  );
 }
