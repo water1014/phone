@@ -3853,14 +3853,18 @@ class _ToolActivityViewState extends State<_ToolActivityView> {
           ),
         ),
         if (_expanded)
-          Container(
-            width: double.infinity,
-            margin: const EdgeInsets.only(left: 2, top: 2, bottom: 2),
-            padding: const EdgeInsets.only(left: 9, top: 2, bottom: 3),
-            decoration: const BoxDecoration(
-              border: Border(left: BorderSide(color: Color(0xFFCCCCCC), width: 1)),
-            ),
-            child: AnimatedSize(
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => setState(() => _expanded = true),
+            onDoubleTap: () => setState(() => _expanded = false),
+            child: Container(
+              width: double.infinity,
+              margin: const EdgeInsets.only(left: 2, top: 2, bottom: 2),
+              padding: const EdgeInsets.only(left: 9, top: 2, bottom: 3),
+              decoration: const BoxDecoration(
+                border: Border(left: BorderSide(color: Color(0xFFCCCCCC), width: 1)),
+              ),
+              child: AnimatedSize(
               duration: const Duration(milliseconds: 160),
               alignment: Alignment.topLeft,
               child: Column(
@@ -3871,6 +3875,7 @@ class _ToolActivityViewState extends State<_ToolActivityView> {
                 )).toList(),
               ),
             ),
+          ),
           ),
       ],
     ),
@@ -3906,14 +3911,18 @@ class _ReasoningFoldState extends State<_ReasoningFold> {
           ),
         ),
         if (_expanded)
-          Container(
-            width: double.infinity,
-            margin: const EdgeInsets.only(left: 2, top: 2, bottom: 2),
-            padding: const EdgeInsets.only(left: 9, top: 2, bottom: 3),
-            decoration: const BoxDecoration(
-              border: Border(left: BorderSide(color: Color(0xFFCCCCCC), width: 1)),
-            ),
-            child: AnimatedSize(
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => setState(() => _expanded = true),
+            onDoubleTap: () => setState(() => _expanded = false),
+            child: Container(
+              width: double.infinity,
+              margin: const EdgeInsets.only(left: 2, top: 2, bottom: 2),
+              padding: const EdgeInsets.only(left: 9, top: 2, bottom: 3),
+              decoration: const BoxDecoration(
+                border: Border(left: BorderSide(color: Color(0xFFCCCCCC), width: 1)),
+              ),
+              child: AnimatedSize(
               duration: const Duration(milliseconds: 160),
               alignment: Alignment.topLeft,
               child: Text(
@@ -3921,6 +3930,7 @@ class _ReasoningFoldState extends State<_ReasoningFold> {
                 style: const TextStyle(fontSize: 10, height: 1.5, color: Color(0xFF777777)),
               ),
             ),
+          ),
           ),
       ],
     ),
