@@ -11,3 +11,57 @@
 .memory-list{padding:0 16px calc(30px + env(safe-area-inset-bottom))}
 .memory-card{margin-bottom:12px;border-radius:15px}
 @media(max-width:380px){.memory-intro{margin-left:13px;margin-right:13px}.memory-list{padding-left:13px;padding-right:13px}}
+
+
+/* Memory archive layout migrated from the Flutter edition */
+.memory-top .memory-rule-button{border:1px solid #e8e8e8;border-radius:50%}
+.memory-scroll{flex:1;min-height:0;overflow:auto;padding:8px 16px calc(28px + env(safe-area-inset-bottom))}
+.memory-archive-cover{padding:16px 16px 12px;background:#fff;border:1px solid #e9e9e9;border-radius:13px;margin-bottom:12px}
+.memory-archive-counts{display:flex;align-items:center;gap:8px}
+.memory-archive-counts>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.memory-archive-counts strong{font-size:27px;line-height:1.1;font-weight:600;color:#171717;font-variant-numeric:tabular-nums}
+.memory-archive-counts span{font-size:10px;color:#8e8e93}
+.memory-archive-counts>button{width:30px;height:30px;display:grid;place-items:center;color:#888;border:1px solid #eee;border-radius:50%}
+.memory-archive-divider{height:1px;background:#ececec;margin:13px 0 10px}
+.memory-archive-foot{display:flex;align-items:center;gap:7px;color:#8e8e93;font-size:10px}
+.memory-archive-foot span{flex:1}
+.memory-archive-foot small{font-size:8px;letter-spacing:1.1px;color:#aaa}
+.memory-scroll .memory-search{margin:0 0 17px}
+.memory-section-heading{display:flex;align-items:center;gap:7px;margin:0 1px 9px;color:#6d6d72}
+.memory-section-heading>b{font-size:13px;font-weight:600}
+.memory-section-heading>small{font-size:8px;letter-spacing:1px;color:#aaa}
+.memory-section-heading>span{margin-left:auto;font-size:10px;color:#999}
+.memory-tabs{padding:0 0 14px;gap:7px}
+.memory-tabs button{border-radius:9px;background:#e8e8ed;border:0;color:#6d6d72}
+.memory-tabs button.active{background:#fff;color:#171717;box-shadow:0 1px 3px #00000012}
+.memory-tabs button i{font-style:normal;margin-left:6px;font-size:9px;color:inherit;opacity:.65}
+.memory-entry-heading{margin-top:3px;margin-bottom:8px}
+.memory-entry-heading>button{margin-left:auto;display:flex;align-items:center;gap:4px;padding:4px;color:#888;font-size:10px}
+.memory-month-group{margin-bottom:13px}
+.memory-month-heading{display:flex;align-items:baseline;gap:10px;padding:7px 3px 8px}
+.memory-month-heading strong{font-size:18px;font-weight:350;letter-spacing:.5px;color:#333}
+.memory-month-heading span{font-size:10px;color:#aaa}
+.memory-card{cursor:pointer;border-radius:12px;margin-bottom:9px;padding:14px 14px 10px}
+.memory-card-head{gap:7px}
+.memory-card-flags{display:flex;align-items:center;gap:5px;font-size:9px;color:#9a7441}
+.memory-card>p{font-size:13px;line-height:1.8}
+.memory-actions{gap:12px}
+.memory-endnote{text-align:center;margin:15px 0 5px;color:#b0b0b0;font-size:10px;letter-spacing:.3px}
+.memory-rules-modal{max-height:min(85%,620px);overflow:auto}
+.memory-rule-row{display:flex;align-items:center;gap:14px;padding:15px 0;border-bottom:1px solid #eee}
+.memory-rule-row>span{flex:1;display:flex;flex-direction:column;gap:5px}
+.memory-rule-row b{font-size:12px;font-weight:600;color:#333}
+.memory-rule-row small{font-size:10px;line-height:1.55;color:#999}
+.memory-rule-row input{width:18px;height:18px;accent-color:#222}
+.memory-protection-note{margin-top:13px;padding:11px;background:#f7f7f5;border-radius:10px;font-size:10px;line-height:1.6;color:#777}
+.memory-detail-meta{display:flex;gap:8px;margin:14px 0 10px}
+.memory-detail-meta span{padding:4px 8px;background:#f2f2f2;border-radius:5px;font-size:10px;color:#777}
+.memory-detail-content{font-size:14px;line-height:1.85;color:#292929;white-space:pre-wrap;overflow-wrap:anywhere;margin:10px 0 16px}
+.memory-detail-source{padding:11px;background:#f8f8f8;border-radius:9px}
+.memory-detail-source b{font-size:10px;color:#777}
+.memory-detail-source p{font-size:11px;line-height:1.65;color:#555;white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0}
+.memory-detail-source small{font-size:9px;color:#aaa}
+.memory-detail-modal footer{justify-content:space-between;gap:10px;flex-wrap:wrap}
+.memory-detail-modal footer button{font-size:11px;color:#888}
+.memory-detail-modal footer .memory-save{color:#777}
+@media(max-width:380px){.memory-scroll{padding-left:13px;padding-right:13px}.memory-archive-cover{padding:14px}.memory-archive-counts strong{font-size:24px}.memory-actions{gap:9px}}
