@@ -111,6 +111,7 @@ class McpToolRuntime {
         final packageName = (arguments['package_name'] ?? '').toString().trim();
         final appName = (arguments['app_name'] ?? '').toString().trim();
         final minutes = (arguments['minutes'] as num?)?.toInt();
+        final mode = (arguments['mode'] ?? 'normal').toString() == 'strict' ? 'strict' : 'normal';
         if (packageName.isEmpty || !packageName.contains('.') || appName.isEmpty) {
           throw Exception('请提供有效的应用名称和 Android 包名');
         }
@@ -136,6 +137,7 @@ class McpToolRuntime {
           'until': until.toIso8601String(),
           'note': '由宋祁发起的专注锁',
           'messages': messages,
+          'mode': mode,
         });
         await prefs.setString('xiaowo.app_focus_locks.v1', jsonEncode(locks));
         return jsonEncode({'success': true, 'appName': appName, 'packageName': packageName, 'until': until.toIso8601String(), 'minutes': minutes,
@@ -148,6 +150,25 @@ class McpToolRuntime {
         final raw = prefs.getString('xiaowo.app_focus_locks.v1');
         final decoded = raw == null || raw.isEmpty ? <dynamic>[] : jsonDecode(raw);
         if (decoded is! List) throw Exception('应用专注锁数据格式无法读取');
+        final target = decoded.whereType<Map>().where((item) => item['packageName'] == packageName).toList();
+        if (target.isEmpty) return jsonEncode({'success': true, 'removed': 0, 'packageName': packageName});
+        final lock = Map<String, dynamic>.from(target.first);
+        if (lock['mode'] == 'strict') {
+          final requestedAt = DateTime.tryParse(lock['unlockRequestedAt']?.toString() ?? '');
+          if (requestedAt == null) {
+            lock['unlockRequestedAt'] = DateTime.now().toIso8601String();
+            final updated = decoded.whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList();
+            final index = updated.indexWhere((item) => item['packageName'] == packageName);
+            if (index >= 0) updated[index] = lock;
+            await prefs.setString('xiaowo.app_focus_locks.v1', jsonEncode(updated));
+            return jsonEncode({'success': false, 'cooldownStarted': true, 'waitMinutes': 5, 'message': '严格锁已申请解除，5 分钟冷静期结束后再调用一次 unlock_app。'});
+          }
+          final availableAt = requestedAt.add(const Duration(minutes: 5));
+          if (DateTime.now().isBefore(availableAt)) {
+            final remaining = availableAt.difference(DateTime.now());
+            return jsonEncode({'success': false, 'cooldown': true, 'waitSeconds': remaining.inSeconds, 'message': '严格锁仍在冷静期，暂不能解除。'});
+          }
+        }
         final before = decoded.length;
         final locks = decoded.whereType<Map>()
             .where((item) => item['packageName'] != packageName)
