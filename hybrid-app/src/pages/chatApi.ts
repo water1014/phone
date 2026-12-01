@@ -50,6 +50,7 @@ function readUsage(payload:any):ChatUsage|undefined{
   usage.prompt_cache_miss_tokens,usage.cache_miss_input_tokens,usage.cache_miss_tokens,usage.promptCacheMissTokens,
   details.cache_miss_tokens,details.cache_miss_input_tokens,cache.miss_tokens,cache.write_miss_tokens
  );
+ if(inputTokens!==undefined&&inputTokens>0&&cacheHitTokens===0&&cacheMissTokens===0){cacheHitTokens=undefined;cacheMissTokens=undefined}
  const cacheInfoAvailable=cacheHitTokens!==undefined||cacheMissTokens!==undefined;
  if(cacheMissTokens===undefined&&cacheHitTokens!==undefined&&inputTokens!==undefined)cacheMissTokens=Math.max(0,inputTokens-cacheHitTokens);
  if(cacheHitTokens===undefined&&cacheMissTokens!==undefined&&inputTokens!==undefined)cacheHitTokens=Math.max(0,inputTokens-cacheMissTokens);
