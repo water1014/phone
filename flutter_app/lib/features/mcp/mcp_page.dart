@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../app/widgets/app_side_drawer.dart';
 import 'mcp_store.dart';
+import '../device/device_control_bridge.dart';
 
 const _ink = Color(0xFF171717);
 const _muted = Color(0xFF888888);
@@ -24,9 +25,44 @@ class _McpPageState extends State<McpPage> {
   String? _connectingId;
   String _toolQuery = '';
   String _callQuery = '';
+  bool _accessibilityGranted = false;
+  bool _notificationGranted = false;
+  bool _permissionLoading = true;
 
   @override
-  void initState() { super.initState(); _load(); }
+  void initState() { super.initState(); _load(); _loadDevicePermissions(); }
+
+  Future<void> _loadDevicePermissions() async {
+    if (mounted) setState(() => _permissionLoading = true);
+    try {
+      final values = await Future.wait([
+        XiaowoDeviceControlBridge.accessibilityStatus(),
+        XiaowoDeviceControlBridge.notificationAccessStatus(),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        _accessibilityGranted = values[0] as bool;
+        _notificationGranted = (values[1] as Map<String, dynamic>)['granted'] == true;
+        _permissionLoading = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _permissionLoading = false);
+    }
+  }
+
+  Future<void> _openAccessibilitySettings() async {
+    try {
+      await XiaowoDeviceControlBridge.openAccessibilitySettings();
+      _notice('请在系统设置中自行决定是否启用小窝无障碍服务');
+    } catch (error) { _notice('无法打开无障碍设置：$error'); }
+  }
+
+  Future<void> _openNotificationSettings() async {
+    try {
+      await XiaowoDeviceControlBridge.openNotificationListenerSettings();
+      _notice('请在系统设置中自行决定是否允许小窝读取通知');
+    } catch (error) { _notice('无法打开通知使用权设置：$error'); }
+  }
 
   Future<void> _load() async {
     if (mounted) {
@@ -278,6 +314,9 @@ class _McpPageState extends State<McpPage> {
       (title: '文件仓库', subtitle: '查找聊天生成的文件，安全读取文本内容', names: ['search_workspace_files', 'read_workspace_text_file']),
     ];
     return [
+    _sectionHeading('手机权限', '前台应用识别和通知读取需要你在 Android 系统中主动授权'),
+    _devicePermissionPanel(),
+    const SizedBox(height: 17),
     _sectionHeading('小窝工具', '像整理自己的工具抽屉一样，逐项决定宋祁可以使用什么'),
     Container(
       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
@@ -317,6 +356,50 @@ class _McpPageState extends State<McpPage> {
     ];
   }
 
+  Widget _devicePermissionPanel() => _card(children: [
+    Row(children: [
+      const Icon(Icons.accessibility_new_rounded, size: 18, color: _ink),
+      const SizedBox(width: 8),
+      const Expanded(child: Text('无障碍服务', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _ink))),
+      _permissionTag(_accessibilityGranted),
+    ]),
+    const SizedBox(height: 4),
+    const Text('用于识别当前前台应用，也为应用专注锁提供拦截能力。', style: TextStyle(fontSize: 10, height: 1.5, color: _muted)),
+    Align(alignment: Alignment.centerRight, child: TextButton(
+      onPressed: _permissionLoading ? null : _openAccessibilitySettings,
+      child: const Text('打开系统设置', style: TextStyle(fontSize: 10, color: _ink)),
+    )),
+    const Divider(height: 15, color: _line),
+    Row(children: [
+      const Icon(Icons.notifications_none_rounded, size: 18, color: _ink),
+      const SizedBox(width: 8),
+      const Expanded(child: Text('通知读取权限', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _ink))),
+      _permissionTag(_notificationGranted),
+    ]),
+    const SizedBox(height: 4),
+    const Text('用于读取当前通知和最近通知。通知内容可能包含私人信息，仅在你授权后读取。', style: TextStyle(fontSize: 10, height: 1.5, color: _muted)),
+    Align(alignment: Alignment.centerRight, child: TextButton(
+      onPressed: _permissionLoading ? null : _openNotificationSettings,
+      child: const Text('打开系统设置', style: TextStyle(fontSize: 10, color: _ink)),
+    )),
+    Row(children: [
+      const Spacer(),
+      TextButton.icon(
+        onPressed: _permissionLoading ? null : _loadDevicePermissions,
+        icon: const Icon(Icons.refresh_rounded, size: 14),
+        label: const Text('刷新权限状态', style: TextStyle(fontSize: 10)),
+        style: TextButton.styleFrom(foregroundColor: _muted, visualDensity: VisualDensity.compact),
+      ),
+    ]),
+    if (_permissionLoading) const LinearProgressIndicator(minHeight: 2, color: _ink, backgroundColor: _soft),
+  ]);
+
+  Widget _permissionTag(bool granted) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+    decoration: BoxDecoration(color: granted ? const Color(0xFFEAF2EC) : _soft, borderRadius: BorderRadius.circular(20)),
+    child: Text(granted ? '已授权' : '未授权', style: TextStyle(fontSize: 9, color: granted ? const Color(0xFF52745D) : _muted)),
+  );
+
   Widget _toolTile(XiaowoToolDefinition tool) {
     final enabled = _enabled(tool.name, fallback: tool.defaultEnabled);
     return _card(margin: const EdgeInsets.only(bottom: 9), children: [Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -340,6 +423,8 @@ class _McpPageState extends State<McpPage> {
     'create_diary_entry' => Icons.note_add_outlined,
     'search_music' || 'play_music' || 'pause_music' || 'resume_music' || 'next_music' || 'list_music_queue' => Icons.music_note_rounded,
     'search_workspace_files' || 'read_workspace_text_file' => Icons.folder_open_outlined,
+    'read_current_app' || 'open_accessibility_settings' => Icons.phone_android_rounded,
+    'read_notifications' || 'read_notification_access_status' || 'open_notification_listener_settings' => Icons.notifications_none_rounded,
     _ => Icons.extension_outlined,
   };
 
