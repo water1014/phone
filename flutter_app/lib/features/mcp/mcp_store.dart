@@ -33,6 +33,38 @@ class XiaowoToolDefinition {
 
 const xiaowoBuiltInTools = <XiaowoToolDefinition>[
   XiaowoToolDefinition(
+    name: 'list_workshop_apps',
+    title: '查看工坊应用',
+    description: '列出小窝工坊中已发布的应用及其用途。用于判断哪个应用能完成用户要求。',
+    inputSchema: {'type': 'object', 'properties': {}},
+  ),
+  XiaowoToolDefinition(
+    name: 'read_workshop_app',
+    title: '读取工坊应用',
+    description: '读取指定工坊应用的介绍、网页源码摘要和持久化数据。只读，不会修改内容。',
+    inputSchema: {
+      'type': 'object',
+      'properties': {'app_id': {'type': 'string', 'description': '工坊应用编号'}},
+      'required': ['app_id'],
+    },
+  ),
+  XiaowoToolDefinition(
+    name: 'write_workshop_app_data',
+    title: '操作工坊应用数据',
+    description: '向指定工坊应用的持久化数据写入 JSON 对象。应用可通过 window.Xiaowo.getData()/setData() 读取和更新；写入前需要用户确认。',
+    write: true,
+    defaultEnabled: false,
+    inputSchema: {
+      'type': 'object',
+      'properties': {
+        'app_id': {'type': 'string', 'description': '工坊应用编号'},
+        'data': {'type': 'object', 'description': '要保存的完整 JSON 数据对象'},
+      },
+      'required': ['app_id', 'data'],
+    },
+  ),
+
+  XiaowoToolDefinition(
     name: 'search_memories',
     title: '搜索长期记忆',
     description: '在小窝独立长期记忆库中搜索已确认的记忆。不会修改记忆。',
