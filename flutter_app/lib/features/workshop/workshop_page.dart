@@ -22,6 +22,13 @@ class WorkshopPage extends StatefulWidget {
 class _WorkshopPageState extends State<WorkshopPage> {
   List<WorkshopProject> _projects = [];
   bool _loading = true;
+  String _searchQuery = '';
+
+  List<WorkshopProject> get _visibleProjects {
+    final query = _searchQuery.trim().toLowerCase();
+    if (query.isEmpty) return _projects;
+    return _projects.where((project) => project.name.toLowerCase().contains(query) || project.description.toLowerCase().contains(query)).toList();
+  }
 
   @override
   void initState() {
@@ -186,27 +193,61 @@ class _WorkshopPageState extends State<WorkshopPage> {
           ),
         ),
         Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+          child: Container(
+            height: 45,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: const Color(0xFFE9E9E9)),
+            ),
+            child: Row(children: [
+              const SizedBox(width: 13),
+              const Icon(Icons.search_rounded, size: 18, color: AppColors.muted),
+              const SizedBox(width: 9),
+              Expanded(child: TextField(
+                onChanged: (value) => setState(() => _searchQuery = value),
+                style: const TextStyle(fontSize: 12, color: AppColors.ink),
+                decoration: const InputDecoration(
+                  hintText: '搜索应用名称或描述',
+                  hintStyle: TextStyle(fontSize: 11, color: AppColors.muted),
+                  border: InputBorder.none,
+                  isDense: true,
+                ),
+              )),
+              if (_searchQuery.isNotEmpty)
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () => setState(() => _searchQuery = ''),
+                  icon: const Icon(Icons.close_rounded, size: 16),
+                ),
+              const SizedBox(width: 5),
+            ]),
+          ),
+        ),
+        Padding(
           padding: const EdgeInsets.fromLTRB(17, 0, 17, 10),
           child: Row(children: [
             const Text('我的项目', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.ink)),
             const Spacer(),
-            Text('${_projects.length} 个', style: const TextStyle(fontSize: 10, color: AppColors.muted)),
+            Text('${_visibleProjects.length} / ${_projects.length}', style: const TextStyle(fontSize: 10, color: AppColors.muted)),
           ]),
         ),
         Expanded(
           child: _loading
             ? const Center(child: CircularProgressIndicator(strokeWidth: 2))
-            : _projects.isEmpty
+            : _visibleProjects.isEmpty
               ? Center(child: Padding(
                   padding: const EdgeInsets.all(28),
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
                     Container(width: 68, height: 68, decoration: BoxDecoration(color: const Color(0xFFF0F0F0), borderRadius: BorderRadius.circular(22)), child: const Icon(Icons.construction_outlined, size: 30, color: AppColors.secondary)),
                     const SizedBox(height: 14),
-                    const Text('工坊还是空的', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.ink)),
+                    Text(_projects.isEmpty ? '工坊还是空的' : '没有找到匹配的应用', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.ink)),
                     const SizedBox(height: 6),
-                    const Text('创建一个应用，先从 HTML、CSS 和 JS 文件开始。', textAlign: TextAlign.center, style: TextStyle(fontSize: 11, height: 1.6, color: AppColors.muted)),
+                    Text(_projects.isEmpty ? '创建一个应用，先从 HTML、CSS 和 JS 文件开始。' : '换个关键词试试，或者清空搜索。', textAlign: TextAlign.center, style: const TextStyle(fontSize: 11, height: 1.6, color: AppColors.muted)),
                     const SizedBox(height: 16),
-                    FilledButton.icon(onPressed: _create, icon: const Icon(Icons.add_rounded, size: 17), label: const Text('新建第一个应用')),
+                    if (_projects.isEmpty) FilledButton.icon(onPressed: _create, icon: const Icon(Icons.add_rounded, size: 17), label: const Text('新建第一个应用'))
+                    else OutlinedButton(onPressed: () => setState(() => _searchQuery = ''), child: const Text('清空搜索')),
                   ]),
                 ))
               : RefreshIndicator(
@@ -214,9 +255,9 @@ class _WorkshopPageState extends State<WorkshopPage> {
                   child: ListView.separated(
                     physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-                    itemCount: _projects.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 9),
-                    itemBuilder: (context, index) => _projectCard(_projects[index]),
+                    itemCount: _visibleProjects.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 10),
+                    itemBuilder: (context, index) => _projectCard(_visibleProjects[index]),
                   ),
                 ),
         ),
@@ -226,40 +267,61 @@ class _WorkshopPageState extends State<WorkshopPage> {
 
   Widget _projectCard(WorkshopProject project) => Material(
     color: Colors.white,
-    borderRadius: BorderRadius.circular(18),
+    borderRadius: BorderRadius.circular(19),
     child: InkWell(
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(19),
       onTap: () => _openEditor(project.id),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Row(children: [
-          Container(width: 48, height: 48, decoration: BoxDecoration(color: const Color(0xFFF0F0F0), borderRadius: BorderRadius.circular(15)), child: const Icon(Icons.web_asset_rounded, size: 23, color: AppColors.secondary)),
-          const SizedBox(width: 12),
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(project.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.ink)),
-            const SizedBox(height: 4),
-            Text(project.description.isEmpty ? '${project.files.length} 个文件' : project.description, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, color: AppColors.muted)),
-            const SizedBox(height: 6),
-            Row(children: [
-              _StatusTag(label: project.published ? '已发布为功能' : '编辑中', active: project.published),
-              const SizedBox(width: 7),
-              Text('${project.files.length} 个文件', style: const TextStyle(fontSize: 9, color: AppColors.muted)),
-            ]),
-          ])),
-          PopupMenuButton<String>(
-            onSelected: (value) {
-              if (value == 'edit') _openEditor(project.id);
-              if (value == 'duplicate') _duplicate(project);
-              if (value == 'export') _exportProjectZip(project);
-              if (value == 'delete') _delete(project);
-            },
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'edit', child: Text('编辑项目')),
-              PopupMenuItem(value: 'duplicate', child: Text('复制为新应用')),
-              PopupMenuItem(value: 'export', child: Text('导出 ZIP 项目')),
-              PopupMenuItem(value: 'delete', child: Text('删除项目')),
-            ],
-          ),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(14, 14, 10, 13),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(19),
+          border: Border.all(color: const Color(0xFFEAEAEA)),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Container(
+              width: 46,
+              height: 46,
+              decoration: BoxDecoration(
+                color: const Color(0xFFF2F2F2),
+                borderRadius: BorderRadius.circular(15),
+              ),
+              child: Icon(project.published ? Icons.widgets_rounded : Icons.web_asset_rounded, size: 22, color: AppColors.secondary),
+            ),
+            const SizedBox(width: 12),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(project.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.ink)),
+              const SizedBox(height: 5),
+              Text(project.description.isEmpty ? '还没有添加应用说明' : project.description, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, color: AppColors.muted)),
+            ])),
+            PopupMenuButton<String>(
+              tooltip: '应用管理',
+              onSelected: (value) {
+                if (value == 'edit') _openEditor(project.id);
+                if (value == 'duplicate') _duplicate(project);
+                if (value == 'export') _exportProjectZip(project);
+                if (value == 'delete') _delete(project);
+              },
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: 'edit', child: Text('编辑应用')),
+                PopupMenuItem(value: 'duplicate', child: Text('复制为新应用')),
+                PopupMenuItem(value: 'export', child: Text('导出 ZIP')),
+                PopupMenuItem(value: 'delete', child: Text('删除应用')),
+              ],
+            ),
+          ]),
+          const SizedBox(height: 13),
+          const Divider(height: 1, color: Color(0xFFF0F0F0)),
+          const SizedBox(height: 10),
+          Row(children: [
+            _StatusTag(label: project.published ? '已发布' : '草稿', active: project.published),
+            const SizedBox(width: 7),
+            _StatusTag(label: '${project.files.length} 个文件', active: false),
+            const Spacer(),
+            Text('${project.updatedAt.month.toString().padLeft(2, '0')}/${project.updatedAt.day.toString().padLeft(2, '0')} 更新', style: const TextStyle(fontSize: 9, color: AppColors.muted)),
+            const SizedBox(width: 6),
+            const Icon(Icons.arrow_forward_ios_rounded, size: 11, color: AppColors.muted),
+          ]),
         ]),
       ),
     ),
