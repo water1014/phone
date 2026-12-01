@@ -234,6 +234,7 @@ const xiaowoBuiltInTools = <XiaowoToolDefinition>[
         'package_name': {'type': 'string', 'description': 'Android 应用包名'},
         'app_name': {'type': 'string', 'description': '应用显示名称'},
         'minutes': {'type': 'integer', 'description': '锁定分钟数，15 到 1440'},
+        'mode': {'type': 'string', 'enum': ['normal', 'strict'], 'description': 'normal 普通专注锁；strict 严格锁，提前解除需经过 5 分钟冷静期'},
       },
       'required': ['package_name', 'app_name', 'minutes'],
     },
