@@ -95,18 +95,32 @@ class McpToolRuntime {
         final appName = (arguments['name'] ?? '').toString().trim();
         final description = (arguments['description'] ?? '').toString().trim();
         if (appName.isEmpty) throw Exception('请提供 App 名称');
-        final project = await WorkshopStore.createProject(
+        var project = await WorkshopStore.createProject(
           name: appName,
           description: description,
         );
+        final rawFiles = arguments['files'];
+        var writtenFiles = 0;
+        if (rawFiles != null) {
+          if (rawFiles is! Map) throw Exception('files 必须是文件名到文本内容的对象');
+          for (final entry in rawFiles.entries) {
+            final fileName = WorkshopStore.validateFileName(entry.key.toString());
+            if (entry.value is! String) throw Exception('文件 $fileName 的内容必须是文本');
+            project = await WorkshopStore.writeFile(project.id, fileName, entry.value as String);
+            writtenFiles++;
+          }
+        }
         return jsonEncode({
           'success': true,
           'project_id': project.id,
           'project_name': project.name,
           'description': project.description,
           'files': project.files,
+          'written_files': writtenFiles,
           'published': project.published,
-          'message': '已创建独立工坊项目。请继续写入完整页面、样式和脚本文件，不要把代码留在聊天气泡中。',
+          'message': writtenFiles > 0
+              ? '已创建独立工坊项目并一次性保存 $writtenFiles 个文件。'
+              : '已创建独立工坊项目，请继续写入完整页面、样式和脚本文件。',
         });
       }
       case 'list_workshop_projects': {
