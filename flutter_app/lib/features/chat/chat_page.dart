@@ -1835,8 +1835,19 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
         drawer: const AppSideDrawer(active: 'chat'),
         drawerEnableOpenDragGesture: false,
         backgroundColor: _chatColor(prefs.chatPageColor, const Color(0xFFFAFAFA)),
-        body: Stack(
-          children: [
+        body: Builder(
+          builder: (scaffoldContext) => GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onLongPressStart: (_) => _drawerGestureTriggered = false,
+            onLongPressMoveUpdate: (details) {
+              if (!_drawerGestureTriggered && details.offsetFromOrigin.dx < -48) {
+                _drawerGestureTriggered = true;
+                FocusScope.of(scaffoldContext).unfocus();
+                Scaffold.of(scaffoldContext).openDrawer();
+              }
+            },
+            child: Stack(
+              children: [
             Positioned.fill(child: _buildWallpaper(prefs)),
             SafeArea(
               bottom: false,
@@ -1855,7 +1866,9 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                 ],
               ),
             ),
-          ],
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -1914,6 +1927,12 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
         ),
       ]),
       const Spacer(),
+      _HeaderAction(
+        icon: Icons.add_rounded,
+        tooltip: '新建聊天窗口',
+        onTap: () => unawaited(_createNewConversation()),
+      ),
+      const SizedBox(width: 5),
       _HeaderAction(
         icon: _searching ? Icons.close_rounded : Icons.search_rounded,
         tooltip: '搜索聊天',
