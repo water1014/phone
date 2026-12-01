@@ -28,10 +28,10 @@ class _WakeupPageState extends State<WakeupPage> {
       _tone = (state['tone'] as num?)?.toDouble() ?? .5;
       _drift = (state['drift'] as num?)?.toDouble() ?? .2;
       _paused = state['paused'] as bool? ?? true;
-      _startHour = ((state['startHour'] as num?)?.toInt() ?? 8).clamp(0, 23);
-      _endHour = ((state['endHour'] as num?)?.toInt() ?? 23).clamp(0, 23);
-      _minInterval = ((state['minIntervalMinutes'] as num?)?.toInt() ?? 90).clamp(15, 720);
-      _dailyLimit = ((state['dailyLimit'] as num?)?.toInt() ?? 3).clamp(1, 20);
+      _startHour = ((state['startHour'] as num?)?.toInt() ?? 8).clamp(0, 23).toInt();
+      _endHour = ((state['endHour'] as num?)?.toInt() ?? 23).clamp(0, 23).toInt();
+      _minInterval = ((state['minIntervalMinutes'] as num?)?.toInt() ?? 90).clamp(15, 720).toInt();
+      _dailyLimit = ((state['dailyLimit'] as num?)?.toInt() ?? 3).clamp(1, 20).toInt();
       _events = events.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).take(80).toList();
     } catch (_) { _events = []; }
     if (mounted) setState(() => _loading = false);
