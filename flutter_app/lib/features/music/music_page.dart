@@ -10,6 +10,7 @@ import 'package:just_audio_background/just_audio_background.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'music_api_client.dart';
+import '../../app/audio_background_bootstrap.dart';
 
 const _ink = Color(0xFF202020);
 const _muted = Color(0xFF888888);
@@ -65,6 +66,14 @@ class _MusicPageState extends State<MusicPage> {
   void initState() {
     super.initState();
     _activePage = this;
+    // Wait for media-session setup before touching AudioPlayer. This avoids
+    // racing JustAudioBackground.init when the user opens Music immediately.
+    unawaited(_initializePage());
+  }
+
+  Future<void> _initializePage() async {
+    await AudioBackgroundBootstrap.ensureInitialized();
+    if (!mounted) return;
     // Keep one listener for the lifetime of the process, not the music page.
     // The Android media service can therefore advance the queue after the
     // user navigates away from this screen.
@@ -77,7 +86,7 @@ class _MusicPageState extends State<MusicPage> {
         unawaited(_advanceBackgroundQueue());
       }
     });
-    _restore();
+    await _restore();
   }
 
   @override
@@ -424,11 +433,13 @@ class _MusicPageState extends State<MusicPage> {
 
 
   static Future<String> pauseForTool() async {
+    await AudioBackgroundBootstrap.ensureInitialized();
     await _audio.pause();
     return '已暂停当前歌曲。';
   }
 
   static Future<void> _resumePlayback() async {
+    await AudioBackgroundBootstrap.ensureInitialized();
     if (_audio.audioSource == null) {
       final prefs = await SharedPreferences.getInstance();
       if (_backgroundQueue.isEmpty) {
@@ -479,6 +490,7 @@ class _MusicPageState extends State<MusicPage> {
   }
 
   static Future<String> nextForTool() async {
+    await AudioBackgroundBootstrap.ensureInitialized();
     if (_backgroundQueue.isEmpty) {
       final prefs = await SharedPreferences.getInstance();
       _backgroundQueue = _decodeQueue(prefs.getString(_queueKey));
@@ -495,6 +507,7 @@ class _MusicPageState extends State<MusicPage> {
   }
 
   static Future<String> readQueueForTool() async {
+    await AudioBackgroundBootstrap.ensureInitialized();
     final prefs = await SharedPreferences.getInstance();
     if (_backgroundQueue.isEmpty) {
       _backgroundQueue = _decodeQueue(prefs.getString(_queueKey));
@@ -518,6 +531,7 @@ class _MusicPageState extends State<MusicPage> {
   }
 
   static Future<String> playSongForTool(String query, {int index = 1}) async {
+    await AudioBackgroundBootstrap.ensureInitialized();
     final keyword = query.trim();
     if (keyword.isEmpty) throw Exception('请先提供歌曲名或歌手');
     final cookie = _backgroundCookie.isNotEmpty
