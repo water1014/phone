@@ -750,6 +750,15 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     unawaited(_saveDraft('').catchError((_) {}));
     final cancelToken = CancelToken();
     _activeCancelToken = cancelToken;
+    var replyIndex = -1;
+    var replySlotTime = DateTime.fromMillisecondsSinceEpoch(0);
+    bool hasReplySlot() =>
+        mounted &&
+        replyIndex >= 0 &&
+        replyIndex < _messages.length &&
+        !_messages[replyIndex].mine &&
+        !_messages[replyIndex].isSystem &&
+        _messages[replyIndex].time == replySlotTime;
     try {
       // Persistence is part of the send transaction. Keep it inside the same
       // guarded path as the network request so a storage error cannot escape
@@ -958,14 +967,8 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
         ...history,
       ];
 
-      final replyIndex = _messages.length;
-      final replySlotTime = DateTime.now();
-      bool hasReplySlot() =>
-          mounted &&
-          replyIndex < _messages.length &&
-          !_messages[replyIndex].mine &&
-          !_messages[replyIndex].isSystem &&
-          _messages[replyIndex].time == replySlotTime;
+      replyIndex = _messages.length;
+      replySlotTime = DateTime.now();
       setState(() {
         _messages.add(_ChatMessage(
           text: '',
