@@ -1302,6 +1302,7 @@ class _NetEaseLoginDialogState extends State<_NetEaseLoginDialog> {
   final TextEditingController _manualController = TextEditingController();
   Timer? _timer;
   String? _qrKey;
+  String _qrCookie = '';
   String _status = '正在生成二维码…';
   bool _checking = false;
   bool _finished = false;
@@ -1316,6 +1317,7 @@ class _NetEaseLoginDialogState extends State<_NetEaseLoginDialog> {
     try {
       final response = await widget.api.qrKey('');
       final key = MusicApiClient.qrKeyValue(response);
+      _qrCookie = (response['cookie'] ?? '').toString();
       if (key == null || key.isEmpty) throw Exception('无法获取登录二维码');
       if (!mounted) return;
       setState(() {
@@ -1338,7 +1340,9 @@ class _NetEaseLoginDialogState extends State<_NetEaseLoginDialog> {
     if (!mounted || _finished || _checking || key == null) return;
     _checking = true;
     try {
-      final response = await widget.api.qrCheck('', key);
+      final response = await widget.api.qrCheck('', key, cookie: _qrCookie);
+      final returnedCookie = (response['cookie'] ?? '').toString();
+      if (returnedCookie.isNotEmpty) _qrCookie = _mergeCookies(_qrCookie, returnedCookie);
       if (!mounted || _finished) return;
       final code = MusicApiClient.qrCode(response);
       String nextStatus;
@@ -1350,7 +1354,7 @@ class _NetEaseLoginDialogState extends State<_NetEaseLoginDialog> {
       } else if (code == 802) {
         nextStatus = '已扫描，请在网易云音乐 App 中确认登录';
       } else if (code == 803) {
-        final cookie = MusicApiClient.extractMusicCookie((response['cookie'] ?? '').toString());
+        final cookie = MusicApiClient.extractMusicCookie(_qrCookie);
         if (cookie == null) {
           nextStatus = '登录完成，但没有取得登录凭据，请改用 Cookie 登录';
         } else {
@@ -1368,6 +1372,20 @@ class _NetEaseLoginDialogState extends State<_NetEaseLoginDialog> {
     } finally {
       _checking = false;
     }
+  }
+
+  String _mergeCookies(String first, String second) {
+    final values = <String, String>{};
+    for (final source in [first, second]) {
+      for (final part in source.split(';')) {
+        final separator = part.indexOf('=');
+        if (separator <= 0) continue;
+        final name = part.substring(0, separator).trim();
+        final value = part.substring(separator + 1).trim();
+        if (name.isNotEmpty && value.isNotEmpty) values[name] = value;
+      }
+    }
+    return values.entries.map((entry) => '${entry.key}=${entry.value}').join('; ');
   }
 
   void _finish(String cookie) {
