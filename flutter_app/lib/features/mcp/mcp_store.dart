@@ -217,6 +217,40 @@ const xiaowoBuiltInTools = <XiaowoToolDefinition>[
     },
   ),
   XiaowoToolDefinition(
+    name: 'list_locked_apps',
+    title: '查看专注锁列表',
+    description: '读取小窝当前配置的应用专注锁及到期时间。只读操作。',
+    inputSchema: {'type': 'object', 'properties': {}},
+  ),
+  XiaowoToolDefinition(
+    name: 'lock_app',
+    title: '锁定手机应用',
+    description: '将指定 Android 应用加入小窝专注锁列表，支持锁定分钟数。需要用户确认；必须提供准确包名。',
+    write: true,
+    defaultEnabled: false,
+    inputSchema: {
+      'type': 'object',
+      'properties': {
+        'package_name': {'type': 'string', 'description': 'Android 应用包名'},
+        'app_name': {'type': 'string', 'description': '应用显示名称'},
+        'minutes': {'type': 'integer', 'description': '锁定分钟数，15 到 1440'},
+      },
+      'required': ['package_name', 'app_name', 'minutes'],
+    },
+  ),
+  XiaowoToolDefinition(
+    name: 'unlock_app',
+    title: '解除手机应用专注锁',
+    description: '从小窝专注锁列表移除指定应用。需要用户确认。',
+    write: true,
+    defaultEnabled: false,
+    inputSchema: {
+      'type': 'object',
+      'properties': {'package_name': {'type': 'string', 'description': 'Android 应用包名'}},
+      'required': ['package_name'],
+    },
+  ),
+  XiaowoToolDefinition(
     name: 'create_diary_entry',
     title: '写入日记',
     description: '在小窝日记中新增一条长日记或留言。执行前需要用户确认。',
