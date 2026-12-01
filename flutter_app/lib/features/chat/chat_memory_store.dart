@@ -138,14 +138,21 @@ abstract final class ChatMemoryStore {
 
   static Future<void> saveSettings(ChatMemorySettings settings) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool('$_settingsKey.autoSuggest', settings.autoSuggest);
-    await prefs.setBool(
+    final autoSuggestSaved = await prefs.setBool(
+      '$_settingsKey.autoSuggest',
+      settings.autoSuggest,
+    );
+    final approvalSaved = await prefs.setBool(
       '$_settingsKey.explicitRequestsAutoApprove',
       settings.explicitRequestsAutoApprove,
     );
+    if (!autoSuggestSaved || !approvalSaved) {
+      throw StateError('记忆规则保存失败');
+    }
   }
 
   static const _storageKey = 'chat.longTermMemories.v1';
+  static const _corruptBackupKey = 'chat.longTermMemories.corruptBackup.v1';
 
   static Future<List<ChatMemoryRecord>> load() async {
     final prefs = await SharedPreferences.getInstance();
@@ -159,17 +166,27 @@ abstract final class ChatMemoryStore {
           .where((item) => item.content.trim().isNotEmpty)
           .toList()
         ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
-    } catch (_) {
+    } catch (error) {
+      // Preserve malformed legacy data before allowing a clean list to be
+      // written. A bad JSON payload must never disappear silently.
+      if (prefs.getString(_corruptBackupKey) == null) {
+        final backedUp = await prefs.setString(_corruptBackupKey, raw);
+        if (!backedUp) {
+          throw StateError('无法备份损坏的记忆数据，已停止修改以保护原内容');
+        }
+      }
+      debugPrint('Long-term memory data was malformed and has been backed up: $error');
       return <ChatMemoryRecord>[];
     }
   }
 
   static Future<void> _save(List<ChatMemoryRecord> records) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(
+    final saved = await prefs.setString(
       _storageKey,
       jsonEncode(records.map((item) => item.toJson()).toList()),
     );
+    if (!saved) throw StateError('长期记忆保存失败');
   }
 
   static bool _isExplicitMemoryRequest(String text) => RegExp(
