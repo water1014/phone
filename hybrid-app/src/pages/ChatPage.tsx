@@ -6,7 +6,7 @@ import { readLegacyChatData, getRuntimeInfo, nativeSaveGeneratedFile } from '../
 import { migrateFlutterChatPreferences } from './chatPreferencesMigration';
 import { captureChatMemory, migrateFlutterMemories, searchChatMemories } from './chatMemory';
 import { loadChatApiConfig, streamChatReply, type ChatUsage } from './chatApi';
-import { buildChatFiles, extractChatFileBlocks, stripChatFileBlocks, stripChatFileBlocksForDisplay, isHtmlFileResponse } from './chatFiles';
+import { buildChatFiles, detectRequestedFileExtension, extractChatFileBlocks, stripChatFileBlocks, stripChatFileBlocksForDisplay } from './chatFiles';
 import {
   ArrowUp, Pause, CalendarDays, FilePlus2, ImagePlus, Menu, MoreHorizontal,
   Search, Settings2, Smile, X, Plus, MessageSquareText, ChevronDown
@@ -112,16 +112,17 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
   const touchTimer = useRef<number | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const usageTotals=useMemo(()=>{
-    const totals={input:0,output:0,cacheHit:0,cacheMiss:0,cacheCreation:0,responses:0,hasCache:false};
+    const totals={input:0,output:0,cacheHit:0,cacheMiss:0,cacheCreation:0,responses:0,cacheResponses:0,hasCache:false};
     for(const item of messages){
       if(item.role!=='assistant')continue;
-      const hasAny=[item.inputTokens,item.outputTokens,item.cacheHitTokens,item.cacheMissTokens,item.cacheCreationTokens].some(value=>typeof value==='number');
+      const hasCache=item.cacheInfoAvailable===true||typeof item.cacheHitTokens==='number'||typeof item.cacheMissTokens==='number';
+      const hasAny=[item.inputTokens,item.outputTokens,item.cacheHitTokens,item.cacheMissTokens,item.cacheCreationTokens].some(value=>typeof value==='number')||hasCache;
       if(!hasAny)continue;
       totals.responses++;
       totals.input+=item.inputTokens||0;totals.output+=item.outputTokens||0;
       totals.cacheHit+=item.cacheHitTokens||0;totals.cacheMiss+=item.cacheMissTokens||0;
       totals.cacheCreation+=item.cacheCreationTokens||0;
-      if(typeof item.cacheHitTokens==='number'||typeof item.cacheMissTokens==='number')totals.hasCache=true;
+      if(hasCache){totals.hasCache=true;totals.cacheResponses++}
     }
     return totals;
   },[messages]);
@@ -450,7 +451,8 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
       const persona=[activeContact?.bio?.trim()?('简介：'+activeContact.bio.trim()):'',activeContact?.prompt?.trim()?('角色设定：'+activeContact.prompt.trim()):''].filter(Boolean).join('\n\n');
       if(persona)requestMessages.push({role:'system',content:'当前聊天联系人的资料与角色设定：\n'+persona});
       const wantsFile=/(生成|制作|做成|整理成|导出|发给我|给我|做一个|创建).{0,24}(文件|文档|表格|PPT|幻灯片|PDF|Word|Excel|网页|HTML|DOCX|XLSX|PPTX)|\.(docx|xlsx|pptx|pdf|html|csv)\b/i.test(text);
-      if(wantsFile)requestMessages.push({role:'system',content:'【文件交付协议】用户要的是可下载的真实文件，不是聊天里展示源码。优先使用 ```file filename="文件名.html" 这种专用文件块；HTML 请给出完整、可直接打开的 HTML 文档。若你输出普通 ```html 代码块，小窝也会尝试识别并转换成附件。正文只写简短说明，绝对不要把完整源码重复贴在正文。支持 docx、xlsx、pptx、pdf、html、txt、md、csv、json、xml、css、js、py、svg 等。'});
+      const requestedFileExtension=wantsFile?(detectRequestedFileExtension(text)||'txt'):undefined;
+      if(wantsFile)requestMessages.push({role:'system',content:'【文件交付协议】用户要的是可下载的真实文件，不是聊天里展示源码。目标格式：.'+requestedFileExtension+'。优先使用 '+String.fromCharCode(96).repeat(3)+'file filename="文件名.'+requestedFileExtension+'" 专用文件块，文件块内部只放完整文件内容。若不能使用专用文件块，必须把完整内容放在一个语言正确的代码块中；DOCX/PDF/PPTX 请用 Markdown 正文，XLSX/CSV 请用 CSV 或 Markdown 表格，HTML/JS/Python 等请给完整源码。正文只写一句简短说明，不要把完整源码重复贴在正文。不要只回复 sandbox 临时路径；没有真实内容就明确说明无法生成。'});
       for(const item of recentMessages){
         const quoted=item.replyToText?'[引用消息：'+(item.replyToMine?'我':(prefs.partnerName||'宋祁'))+'：'+item.replyToText+']\n':'';
         const fileNote=item.attachmentName?'[用户附加文件：'+item.attachmentName+'，'+formatFileSize(item.attachmentSize||0)+'。'+(item.attachmentText?'文件内容如下：\n'+item.attachmentText:'文件已保存在聊天记录中，当前格式未提取文本。')+']\n':'';
@@ -483,14 +485,24 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
         if(delta.usage)streamedUsage=delta.usage;
         setMessages(old=>old.map(item=>item.id===assistantId?{
           ...item,
-          text:stripChatFileBlocksForDisplay(streamedText,wantsFile&&isHtmlFileResponse(streamedText)?'html':undefined),
+          text:stripChatFileBlocksForDisplay(streamedText,requestedFileExtension),
           reasoning:streamedReasoning
         }:item));
         if(stickToLatestRef.current)listRef.current?.scrollTo({top:listRef.current.scrollHeight,behavior:'auto'});
       });
       if(streamedUsage)setMessages(old=>old.map(item=>item.id===assistantId?{...item,...streamedUsage}:item));
-      const fileBlocks=extractChatFileBlocks(streamedText,wantsFile&&isHtmlFileResponse(streamedText)?'html':undefined);
-      if(fileBlocks.length){try{const generatedAttachments=await buildChatFiles(fileBlocks);const displayText=stripChatFileBlocks(streamedText,wantsFile&&isHtmlFileResponse(streamedText)?'html':undefined).trim();setMessages(old=>old.map(item=>item.id===assistantId?{...item,text:displayText||'文件已制作完成。',generatedAttachments}:item))}catch(fileError){setMessages(old=>old.map(item=>item.id===assistantId?{...item,text:item.text+'\n\n（文件生成失败：'+(fileError instanceof Error?fileError.message:String(fileError))+'）'}:item))}}
+      const fileBlocks=extractChatFileBlocks(streamedText,requestedFileExtension);
+      if(fileBlocks.length){
+        try{
+          const generatedAttachments=await buildChatFiles(fileBlocks);
+          const displayText=stripChatFileBlocks(streamedText,requestedFileExtension).trim();
+          setMessages(old=>old.map(item=>item.id===assistantId?{...item,text:displayText||'文件已制作完成，附件在下方。',generatedAttachments}:item));
+        }catch(fileError){
+          setMessages(old=>old.map(item=>item.id===assistantId?{...item,text:'文件内容已收到，但转换附件失败：'+(fileError instanceof Error?fileError.message:String(fileError))}:item));
+        }
+      }else if(wantsFile){
+        setMessages(old=>old.map(item=>item.id===assistantId?{...item,text:'这次没有生成可下载附件。模型没有按文件交付格式返回可转换的完整内容，请再试一次，或换一个支持完整文件内容输出的模型。'}:item));
+      }
       setMessages(old=>old.map(item=>item.id===assistantId&&!item.text.trim()?{...item,text:'（接口已完成响应，但没有返回文本内容）'}:item));
     }catch(error){
       const message=controller.signal.aborted?'已停止生成':(error instanceof Error?error.message:'未知错误');
@@ -627,7 +639,7 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
           return value;
         };
         const generated=Array.isArray(item.generatedAttachments)?item.generatedAttachments.map((file:any)=>[file?.name||'',file?.size||0,file?.mime||'',portableIdentity(file?.dataUrl)]):[];
-        return JSON.stringify([item.role,item.time||'',item.text||'',portableIdentity(item.imagePath),portableIdentity(item.stickerUrl),portableIdentity(item.audioPath),item.attachmentName||'',item.attachmentSize||0,item.attachmentText||'',portableIdentity(item.attachmentPath),generated,item.inputTokens??null,item.outputTokens??null,item.cacheHitTokens??null,item.cacheMissTokens??null,item.cacheCreationTokens??null]);
+        return JSON.stringify([item.role,item.time||'',item.text||'',portableIdentity(item.imagePath),portableIdentity(item.stickerUrl),portableIdentity(item.audioPath),item.attachmentName||'',item.attachmentSize||0,item.attachmentText||'',portableIdentity(item.attachmentPath),generated,item.inputTokens??null,item.outputTokens??null,item.cacheHitTokens??null,item.cacheMissTokens??null,item.cacheCreationTokens??null,item.cacheInfoAvailable??null]);
       };
       const knownFingerprints=new Set(messages.map(fingerprint));
       let missingAttachments=0;
@@ -714,7 +726,7 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
         </div>}
       </div>
     </header>
-    {showUsagePanel&&<section className="chat-usage-summary"><div className="chat-usage-summary-heading"><strong>当前聊天 · 模型用量</strong><button onClick={()=>setShowUsagePanel(false)}>收起</button></div>{usageTotals.responses>0?<><div className="chat-usage-summary-grid"><div><span>输入 Token</span><b>{formatTokenCount(usageTotals.input)}</b></div><div><span>输出 Token</span><b>{formatTokenCount(usageTotals.output)}</b></div><div><span>缓存命中</span><b>{formatTokenCount(usageTotals.cacheHit)}</b></div><div><span>缓存未命中</span><b>{formatTokenCount(usageTotals.cacheMiss)}</b></div><div><span>缓存创建</span><b>{formatTokenCount(usageTotals.cacheCreation)}</b></div><div><span>缓存命中率</span><b>{usageTotals.hasCache&&usageTotals.cacheHit+usageTotals.cacheMiss>0?(usageTotals.cacheHit/(usageTotals.cacheHit+usageTotals.cacheMiss)*100).toFixed(1)+'%':'暂无数据'}</b></div></div><small>累计 {usageTotals.responses} 次有用量回报的回复。命中率按缓存命中 ÷（命中 + 未命中）计算。</small></>:<p>当前接口尚未返回 Token usage 数据。支持用量回报的模型会在回复完成后自动记录。</p>}</section>}
+    {showUsagePanel&&<section className="chat-usage-summary"><div className="chat-usage-summary-heading"><strong>当前聊天 · 模型用量</strong><button onClick={()=>setShowUsagePanel(false)}>收起</button></div>{usageTotals.responses>0?<><div className="chat-usage-summary-grid"><div><span>输入 Token</span><b>{formatTokenCount(usageTotals.input)}</b></div><div><span>输出 Token</span><b>{formatTokenCount(usageTotals.output)}</b></div><div><span>缓存命中</span><b>{usageTotals.hasCache?formatTokenCount(usageTotals.cacheHit):'未提供'}</b></div><div><span>缓存未命中</span><b>{usageTotals.hasCache?formatTokenCount(usageTotals.cacheMiss):'未提供'}</b></div><div><span>缓存创建</span><b>{formatTokenCount(usageTotals.cacheCreation)}</b></div><div><span>缓存命中率</span><b>{usageTotals.hasCache&&usageTotals.cacheHit+usageTotals.cacheMiss>0?(usageTotals.cacheHit/(usageTotals.cacheHit+usageTotals.cacheMiss)*100).toFixed(1)+'%':'未提供'}</b></div></div><small>累计 {usageTotals.responses} 次有用量回报的回复；其中 {usageTotals.cacheResponses} 次包含接口缓存明细。缓存命中率只按接口明确返回的命中/未命中 Token 计算。</small></>:<p>当前接口尚未返回 Token usage 数据。支持用量回报的模型会在回复完成后自动记录。</p>}</section>}}
     {dateFilter && <div className="chat-date-filter"><CalendarDays size={14}/><span>日期筛选：{dateFilter}</span><button onClick={() => setDateFilter('')}><X size={14}/></button></div>}
     {messages.some(item=>item.pinned)&&<div className="chat-pinned-strip"><span>置顶</span><button onClick={()=>{const item=messages.find(value=>value.pinned);if(item){setQuery('');setDateFilter('');listRef.current?.scrollTo({top:0,behavior:'smooth'});}}}>{messages.filter(item=>item.pinned).length} 条置顶消息</button></div>}
     {batchMode&&<div className="chat-batch-toolbar"><span>已选 {selectedMessageIds.length} 条</span><button onClick={()=>setSelectedMessageIds(visible.map(item=>item.id))}>全选当前结果</button><button onClick={()=>exportChat(true)}>导出所选</button><button onClick={deleteSelected}>删除所选</button><button onClick={()=>{setBatchMode(false);setSelectedMessageIds([])}}>完成</button></div>}
@@ -758,7 +770,7 @@ export function ChatPage({ onOpenDrawer, onOpenSettings, onOpenArchive, conversa
                 })()}
                 {!!message.reactions?.length&&<div className="chat-message-reactions">{message.reactions.map(emoji=><button key={emoji} onClick={()=>toggleReaction(message,emoji)}>{emoji}</button>)}</div>}
                 {prefs.showTime&&<time className="chat-message-time mes_timer">{formatTime(message.time)}</time>}
-                {message.role==='assistant'&&[message.inputTokens,message.outputTokens,message.cacheHitTokens,message.cacheMissTokens].some(value=>typeof value==='number')&&<div className="chat-usage-stats"><span>输入 {formatTokenCount(message.inputTokens||0)}</span><span>输出 {formatTokenCount(message.outputTokens||0)}</span>{typeof message.cacheHitTokens==='number'&&typeof message.cacheMissTokens==='number'&&<span>缓存命中率 {message.cacheHitTokens+message.cacheMissTokens>0?(message.cacheHitTokens/(message.cacheHitTokens+message.cacheMissTokens)*100).toFixed(1)+'%':'0%'}</span>}</div>}
+                {message.role==='assistant'&&[message.inputTokens,message.outputTokens,message.cacheHitTokens,message.cacheMissTokens].some(value=>typeof value==='number')&&<div className="chat-usage-stats"><span>输入 {formatTokenCount(message.inputTokens||0)}</span><span>输出 {formatTokenCount(message.outputTokens||0)}</span>{message.cacheInfoAvailable===true||typeof message.cacheHitTokens==='number'||typeof message.cacheMissTokens==='number'?<span>缓存命中率 {((message.cacheHitTokens||0)+(message.cacheMissTokens||0))>0?((message.cacheHitTokens||0)/((message.cacheHitTokens||0)+(message.cacheMissTokens||0))*100).toFixed(1)+'%':'0%'}</span>:<span>缓存明细未返回</span>}</div>}
               </div>
               {message.role === 'user' && <div className={'chat-message-avatar user-avatar mesAvatarWrapper msg-avatar-me-container'+(!prefs.showAvatar?' chat-avatar-disabled':'')} aria-hidden="true">{chatAssets.myAvatar?<img src={chatAssets.myAvatar} alt=""/>:'我'}</div>}
             </div>
