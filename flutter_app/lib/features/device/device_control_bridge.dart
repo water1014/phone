@@ -66,6 +66,9 @@ class XiaowoDeviceControlBridge {
   static Future<void> openAccessibilitySettings() =>
       _channel.invokeMethod<void>('openAccessibilitySettings');
 
+  static Future<bool> accessibilityStatus() async =>
+      await _channel.invokeMethod<bool>('isFocusLockServiceEnabled') ?? false;
+
   static Future<Map<String, dynamic>> notificationAccessStatus() async {
     final value = await _channel.invokeMapMethod<String, dynamic>('getNotificationAccessStatus');
     return value ?? <String, dynamic>{};
