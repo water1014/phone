@@ -719,15 +719,20 @@ class McpToolRuntime {
             );
           }
         }
-        final root = await getApplicationDocumentsDirectory();
-        final directory = Directory('${root.path}/chat_generated');
-        if (!await directory.exists()) await directory.create(recursive: true);
-        final target = File('${directory.path}/$filename');
-        final temporary = File('${target.path}.tmp-${DateTime.now().microsecondsSinceEpoch}');
-        await temporary.writeAsString(content, flush: true);
-        if (await target.exists()) await target.delete();
-        await temporary.rename(target.path);
-        await File('${target.path}.source.txt').writeAsString(content, flush: true);
+        // Mirror only the dedicated AI-generated-files project. An explicit
+        // write into another workshop project must not overwrite a chat file
+        // that happens to have the same filename.
+        if (projectId.isEmpty || project?.name == 'AI生成文件') {
+          final root = await getApplicationDocumentsDirectory();
+          final directory = Directory('${root.path}/chat_generated');
+          if (!await directory.exists()) await directory.create(recursive: true);
+          final target = File('${directory.path}/$filename');
+          final temporary = File('${target.path}.tmp-${DateTime.now().microsecondsSinceEpoch}');
+          await temporary.writeAsString(content, flush: true);
+          if (await target.exists()) await target.delete();
+          await temporary.rename(target.path);
+          await File('${target.path}.source.txt').writeAsString(content, flush: true);
+        }
         return jsonEncode({
           'success': true,
           'filename': filename,
