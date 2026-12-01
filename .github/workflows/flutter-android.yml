@@ -869,8 +869,25 @@ jobs:
                   }
                   val imagePath = call.argument<String>("imagePath")
                       ?: throw IllegalArgumentException("imagePath is required")
-                  val original = android.graphics.BitmapFactory.decodeFile(imagePath)
-                      ?: throw IllegalArgumentException("Cannot decode custom icon")
+                  // Do not decode a full-resolution camera photo into memory.
+                  // Large 12-50 MP images can otherwise OOM-kill the app here.
+                  val bounds = android.graphics.BitmapFactory.Options().apply {
+                      inJustDecodeBounds = true
+                  }
+                  android.graphics.BitmapFactory.decodeFile(imagePath, bounds)
+                  if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+                      throw IllegalArgumentException("无法读取图片尺寸或图片格式不受支持")
+                  }
+                  var sampleSize = 1
+                  while (bounds.outWidth / sampleSize > 768 || bounds.outHeight / sampleSize > 768) {
+                      sampleSize *= 2
+                  }
+                  val decodeOptions = android.graphics.BitmapFactory.Options().apply {
+                      inSampleSize = sampleSize
+                      inPreferredConfig = android.graphics.Bitmap.Config.ARGB_8888
+                  }
+                  val original = android.graphics.BitmapFactory.decodeFile(imagePath, decodeOptions)
+                      ?: throw IllegalArgumentException("无法解码图片")
                   val bitmap = android.graphics.Bitmap.createScaledBitmap(original, 192, 192, true)
                   if (bitmap !== original) original.recycle()
                   val manager = getSystemService(android.content.pm.ShortcutManager::class.java)
