@@ -320,6 +320,43 @@ jobs:
                                       result.error("SOUND_CHANGE_FAILED", error.message, null)
                                   }
                               }
+                              "setSystemAlarm" -> {
+                                  try {
+                                      val hour = call.argument<Int>("hour") ?: throw IllegalArgumentException("Missing hour")
+                                      val minute = call.argument<Int>("minute") ?: throw IllegalArgumentException("Missing minute")
+                                      val message = call.argument<String>("message") ?: "小窝闹钟"
+                                      val days = call.argument<List<Int>>("days")
+                                      if (hour !in 0..23 || minute !in 0..59) throw IllegalArgumentException("Invalid alarm time")
+                                      val alarmIntent = Intent(AlarmClock.ACTION_SET_ALARM).apply {
+                                          putExtra(AlarmClock.EXTRA_HOUR, hour)
+                                          putExtra(AlarmClock.EXTRA_MINUTES, minute)
+                                          putExtra(AlarmClock.EXTRA_MESSAGE, message)
+                                          putExtra(AlarmClock.EXTRA_SKIP_UI, false)
+                                          if (!days.isNullOrEmpty()) {
+                                              putExtra(AlarmClock.EXTRA_DAYS, ArrayList(days.map { day ->
+                                                  when (day) {
+                                                      1 -> java.util.Calendar.MONDAY
+                                                      2 -> java.util.Calendar.TUESDAY
+                                                      3 -> java.util.Calendar.WEDNESDAY
+                                                      4 -> java.util.Calendar.THURSDAY
+                                                      5 -> java.util.Calendar.FRIDAY
+                                                      6 -> java.util.Calendar.SATURDAY
+                                                      7 -> java.util.Calendar.SUNDAY
+                                                      else -> throw IllegalArgumentException("Invalid repeat day")
+                                                  }
+                                              }))
+                                          }
+                                      }
+                                      if (alarmIntent.resolveActivity(packageManager) == null) {
+                                          result.error("NO_CLOCK_APP", "没有找到可设置闹钟的系统时钟应用", null)
+                                      } else {
+                                          startActivity(alarmIntent)
+                                          result.success(null)
+                                      }
+                                  } catch (error: Exception) {
+                                      result.error("SET_ALARM_FAILED", error.message, null)
+                                  }
+                              }
                               "openNotificationPolicySettings" -> {
                                   startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                                   result.success(null)
@@ -351,6 +388,7 @@ jobs:
           import android.os.Build
           import android.media.AudioManager
           import android.app.NotificationManager
+          import android.provider.AlarmClock
           import io.flutter.embedding.engine.FlutterEngine
           import io.flutter.plugin.common.MethodChannel
           """
