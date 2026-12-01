@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:path_provider/path_provider.dart';
 import 'mcp_store.dart';
 import '../chat/chat_memory_store.dart';
+import '../app_lock/app_focus_lock_messages.dart';
 import '../music/music_page.dart';
 import '../workshop/workshop_store.dart';
 
@@ -127,16 +128,18 @@ class McpToolRuntime {
             .map((item) => Map<String, dynamic>.from(item))
             .where((item) => item['packageName'] != packageName && DateTime.tryParse(item['until']?.toString() ?? '')?.isAfter(DateTime.now()) == true)
             .toList();
+        final messages = await AppFocusLockMessages.generate(appName: appName, reference: (arguments['message_context'] ?? '').toString());
         final until = DateTime.now().add(Duration(minutes: minutes));
         locks.add({
           'packageName': packageName,
           'appName': appName,
           'until': until.toIso8601String(),
           'note': '由宋祁发起的专注锁',
+          'messages': messages,
         });
         await prefs.setString('xiaowo.app_focus_locks.v1', jsonEncode(locks));
         return jsonEncode({'success': true, 'appName': appName, 'packageName': packageName, 'until': until.toIso8601String(), 'minutes': minutes,
-          'notice': '锁定配置已保存。Android 前台应用拦截服务尚未启用，因此目前不会实际阻止应用启动。'});
+          'messagesPrepared': messages.length});
       }
       case 'unlock_app': {
         final packageName = (arguments['package_name'] ?? '').toString().trim();
