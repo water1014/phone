@@ -81,6 +81,8 @@ class _AppSideDrawerState extends State<AppSideDrawer> {
       context.push('/moments');
     } else if (entry.id == 'workflow') {
       context.push('/workflow');
+    } else if (entry.id == 'app-lock') {
+      context.push('/app-lock');
     } else if (entry.id == 'settings') {
       context.push('/settings');
     } else if (entry.id == 'worldbook') {
