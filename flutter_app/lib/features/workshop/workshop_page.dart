@@ -792,7 +792,7 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> with WidgetsBin
           actions: [
             TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('取消')),
             FilledButton(
-              onPressed: () => Navigator.pop(dialogContext, {'read': readAllowed || writeAllowed, 'write': writeAllowed}),
+              onPressed: () => Navigator.pop(dialogContext, {'read': readAllowed, 'write': writeAllowed}),
               child: const Text('保存权限'),
             ),
           ],
@@ -850,7 +850,7 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> with WidgetsBin
 1. 适配手机屏幕，交互完整，视觉简洁精致。
 2. 不依赖外部 CDN、服务器或第三方在线资源，尽量离线可用。
 3. 所有按钮都必须有真实功能，不能只做静态展示。
-4. 数据优先保存在本地浏览器存储中。
+4. 业务数据以 Xiaowo.getData()/setData() 为唯一持久化来源；localStorage 只用于非关键界面偏好，避免聊天操作与页面数据分叉。
 5. 请把完整 HTML 源码制作成真正的 index.html 文件附件交付，不要只把代码贴在聊天气泡里。
 6. 在文件后简短说明功能和如何测试。''';
     await context.push('/chat', extra: {'draftText': prompt});
