@@ -757,12 +757,16 @@ class McpToolRuntime {
           final projectDeleted = await WorkshopStore.deleteGeneratedFile(filename);
           deleted = deleted || projectDeleted;
         }
-        if (await file.exists() && await FileSystemEntity.type(file.path, followLinks: false) == FileSystemEntityType.file) {
+        // Only mirror files in the AI-generated project (or legacy calls
+        // without a project id) to chat_generated. A same-named file in an
+        // unrelated workshop project must never delete another local file.
+        if (projectId.isEmpty && await file.exists() &&
+            await FileSystemEntity.type(file.path, followLinks: false) == FileSystemEntityType.file) {
           await file.delete();
           deleted = true;
+          final source = File('${file.path}.source.txt');
+          if (await source.exists()) await source.delete();
         }
-        final source = File('${file.path}.source.txt');
-        if (await source.exists()) await source.delete();
         if (!deleted) throw Exception('没有找到需要删除的文件：$filename');
         return jsonEncode({'success': true, 'deleted': filename});
       }
@@ -779,7 +783,10 @@ class McpToolRuntime {
             ? await WorkshopStore.getProject(projectId)
             : await WorkshopStore.findGeneratedFilesProject();
         final inProject = project != null && project.files.contains(filename);
-        final inLocal = await source.exists();
+        // Keep local chat-generated copies in sync only for the generated-files
+        // project. Other workshop projects may legitimately share a filename.
+        final mirrorsChatGenerated = projectId.isEmpty || project?.name == 'AI生成文件';
+        final inLocal = mirrorsChatGenerated && await source.exists();
         if (!inProject && !inLocal) throw Exception('没有找到需要重命名的文件：$filename');
         if (inLocal && await target.exists()) throw Exception('目标文件名已经存在：$newFilename');
         var renamedLocal = false;
