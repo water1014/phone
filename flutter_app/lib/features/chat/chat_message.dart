@@ -25,6 +25,7 @@ class ChatMessageRecord {
     this.replyToText,
     this.replyToMine,
     this.replyLayoutOverride,
+    this.toolActivity = const [],
   });
 
   final String text;
@@ -50,6 +51,7 @@ class ChatMessageRecord {
   final String? replyToText;
   final bool? replyToMine;
   final int? replyLayoutOverride;
+  final List<String> toolActivity;
 
   Map<String, dynamic> toJson() => {
     'text': text,
@@ -74,6 +76,7 @@ class ChatMessageRecord {
     'replyToText': replyToText,
     'replyToMine': replyToMine,
     'replyLayoutOverride': replyLayoutOverride,
+    'toolActivity': toolActivity,
   };
 
   factory ChatMessageRecord.fromJson(Map<String, dynamic> json) =>
@@ -100,6 +103,7 @@ class ChatMessageRecord {
         replyToText: json['replyToText'] as String?,
         replyToMine: json['replyToMine'] as bool?,
         replyLayoutOverride: json['replyLayoutOverride'] as int?,
+        toolActivity: (json['toolActivity'] as List<dynamic>?)?.whereType<String>().toList() ?? const [],
       );
 
   static String encodeList(List<ChatMessageRecord> messages) =>
