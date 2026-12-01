@@ -198,54 +198,127 @@ _GeneratedTextArtifact? _extractGeneratedTextArtifact(
     'hpp', 'rs', 'go', 'php', 'rb', 'sh', 'bash', 'sql', 'toml',
     'ini', 'conf', 'properties', 'gradle', 'svg', 'pdf', 'docx', 'pptx', 'xlsx',
   };
-
   final request = userRequest.toLowerCase();
+  final asksForFile = RegExp(
+    r'(生成|制作|做成|整理成|导出|发给我|给我|做一个|创建|保存).{0,32}(文件|附件|文档|表格|ppt|幻灯片|pdf|word|excel|网页|html|txt|md|csv|json)',
+    caseSensitive: false,
+  ).hasMatch(userRequest) ||
+      RegExp(r'\.(docx?|xlsx?|pptx?|pdf|html?|txt|md|csv|json|xml|css|js|ts|py|svg)\b', caseSensitive: false).hasMatch(userRequest);
   String? requestedExtension;
-  if (RegExp(r'(pdf|便携式文档)').hasMatch(request)) {
+  if (RegExp(r'\bpdf\b|便携式文档').hasMatch(request)) {
     requestedExtension = 'pdf';
-  } else if (RegExp(r'(docx|word|word文档|word文件|文档|简历|合同|报告)').hasMatch(request)) {
+  } else if (RegExp(r'\b(docx?|word)\b|word文档|word文件|文档|简历|合同|报告').hasMatch(request)) {
     requestedExtension = 'docx';
-  } else if (RegExp(r'(pptx|powerpoint|power point|ppt|幻灯片|演示文稿|课件|做.*ppt)').hasMatch(request)) {
+  } else if (RegExp(r'\b(pptx?|power\s?point)\b|幻灯片|演示文稿|课件').hasMatch(request)) {
     requestedExtension = 'pptx';
-  } else if (RegExp(r'(xlsx|excel|表格|电子表格|工作簿|做.*表)').hasMatch(request)) {
+  } else if (RegExp(r'\b(xlsx?|excel)\b|表格|电子表格|工作簿').hasMatch(request)) {
     requestedExtension = 'xlsx';
-  } else if (RegExp(r'(html|网页|网页文件|网站|前端页面)').hasMatch(request)) {
+  } else if (RegExp(r'\b(html?)\b|网页|网页文件|网站|前端页面').hasMatch(request)) {
     requestedExtension = 'html';
-  } else if (RegExp(r'\.(txt|md|csv|json|xml|html|css|js)\b').hasMatch(request)) {
-    requestedExtension = RegExp(r'\.([a-z0-9]+)\b').firstMatch(request)?.group(1);
+  } else {
+    final explicitExtension = RegExp(
+      r'\.([a-z0-9]{2,5})\b',
+      caseSensitive: false,
+    ).firstMatch(request)?.group(1)?.toLowerCase();
+    if (explicitExtension != null && supportedExtensions.contains(explicitExtension)) {
+      requestedExtension = explicitExtension;
+    } else if (RegExp(r'\b(txt|md|markdown|csv|json|xml|css|javascript|js|typescript|ts|python|py|svg|sql|yaml|yml)\b').hasMatch(request)) {
+      final match = RegExp(r'\b(txt|md|markdown|csv|json|xml|css|javascript|js|typescript|ts|python|py|svg|sql|yaml|yml)\b').firstMatch(request);
+      final raw = match?.group(1)?.toLowerCase();
+      requestedExtension = switch (raw) {
+        'markdown' => 'md',
+        'javascript' => 'js',
+        'typescript' => 'ts',
+        'python' => 'py',
+        _ => raw,
+      };
+    }
   }
 
   final explicitPattern = RegExp(
-    r"""\x60\x60\x60([A-Za-z0-9_+#.-]*)[ \t]+(?:filename|file)=["']([^"']+)["'][^\r\n]*\r?\n([\s\S]*?)\x60\x60\x60""",
+    r"""\x60\x60\x60([A-Za-z0-9_+#.-]*)[ \t]+(?:filename|file)=[\"']([^\"']+)[\"'][^\r\n]*\r?\n([\s\S]*?)\x60\x60\x60""",
   );
   final explicitMatch = explicitPattern.firstMatch(response);
+  final genericFence = RegExp(
+    r'\x60\x60\x60([A-Za-z0-9_+#.-]*)[^\r\n]*\r?\n([\s\S]*?)\x60\x60\x60',
+  );
+  final fences = genericFence.allMatches(response).toList();
+  const languageExtensions = {
+    'html': 'html', 'htm': 'html', 'css': 'css',
+    'javascript': 'js', 'js': 'js', 'typescript': 'ts', 'ts': 'ts',
+    'dart': 'dart', 'python': 'py', 'py': 'py', 'json': 'json',
+    'xml': 'xml', 'svg': 'svg', 'sql': 'sql', 'bash': 'sh', 'sh': 'sh',
+    'markdown': 'md', 'md': 'md', 'text': 'txt', 'txt': 'txt',
+    'csv': 'csv', 'yaml': 'yaml', 'yml': 'yml',
+  };
+
   String? fileName;
   String? artifactContent;
+  int? extractedStart;
+  int? extractedEnd;
   if (explicitMatch != null) {
     fileName = explicitMatch.group(2)?.trim();
     artifactContent = explicitMatch.group(3) ?? '';
-  } else {
-    final genericFence = RegExp(
-      r'\x60\x60\x60([A-Za-z0-9_+#.-]*)[^\r\n]*\r?\n([\s\S]*?)\x60\x60\x60',
+    extractedStart = explicitMatch.start;
+    extractedEnd = explicitMatch.end;
+  } else if (fences.isNotEmpty && requestedExtension != null) {
+    final selected = fences.firstWhere(
+      (match) {
+        final language = (match.group(1) ?? '').toLowerCase();
+        return languageExtensions[language] == requestedExtension;
+      },
+      orElse: () => fences.first,
     );
-    final fence = genericFence.firstMatch(response);
-    if (requestedExtension != null) {
-      final extension = requestedExtension;
+    fileName = '作品.$requestedExtension';
+    artifactContent = selected.group(2) ?? '';
+    extractedStart = selected.start;
+    extractedEnd = selected.end;
+  } else if (fences.isNotEmpty && asksForFile) {
+    final selected = fences.firstWhere(
+      (match) => languageExtensions.containsKey((match.group(1) ?? '').toLowerCase()),
+      orElse: () => fences.first,
+    );
+    final language = (selected.group(1) ?? '').toLowerCase();
+    final extension = languageExtensions[language];
+    if (extension != null) {
       fileName = '作品.$extension';
-      artifactContent = fence?.group(2) ?? response.trim();
-    } else if (fence != null &&
-        RegExp(r'(文件|附件|下载|保存|生成|制作|做一个)').hasMatch(userRequest)) {
-      final language = (fence.group(1) ?? '').toLowerCase();
-      const languageExtensions = {
-        'html': 'html', 'htm': 'html', 'css': 'css',
-        'javascript': 'js', 'js': 'js', 'typescript': 'ts', 'ts': 'ts',
-        'dart': 'dart', 'python': 'py', 'py': 'py', 'json': 'json',
-        'xml': 'xml', 'svg': 'svg', 'sql': 'sql', 'bash': 'sh', 'sh': 'sh',
-      };
-      final extension = languageExtensions[language];
-      if (extension != null) {
+      artifactContent = selected.group(2) ?? '';
+      extractedStart = selected.start;
+      extractedEnd = selected.end;
+    }
+  }
+
+  // Some models return raw source without Markdown fences. Extract the actual
+  // document/code start instead of saving the conversational preface.
+  final cleanedResponse = response
+      .replaceAll(RegExp(r'\[[^\]]*\]\(sandbox:/mnt/data/[^)\s]+\)', caseSensitive: false), '')
+      .replaceAll(RegExp(r'sandbox:/mnt/data/[^\s)]+', caseSensitive: false), '')
+      .trim();
+  if (artifactContent == null && requestedExtension != null && cleanedResponse.isNotEmpty) {
+    final extension = requestedExtension;
+    final RegExp? sourceStart = switch (extension) {
+      'html' || 'htm' => RegExp(r'(?im)^\s*(?:<!doctype\s+html|<html\b|<body\b)'),
+      'json' => RegExp(r'(?m)^\s*[\{\[]'),
+      'xml' => RegExp(r'(?im)^\s*(?:<\?xml\b|<[a-z_][\w:.-]*\b)'),
+      'svg' => RegExp(r'(?im)^\s*<svg\b'),
+      'css' => RegExp(r'(?m)^\s*(?:@media\b|@import\b|[.#a-zA-Z][^{\n]*\{)'),
+      'js' || 'mjs' || 'ts' || 'tsx' || 'jsx' => RegExp(r'(?m)^\s*(?:import\s|export\s|const\s|let\s|var\s|function\s|class\s|async\s+function|document\.|window\.|//)'),
+      'py' => RegExp(r'(?m)^\s*(?:def\s+\w+|class\s+\w+|import\s+\w+|from\s+\S+\s+import)'),
+      'sql' => RegExp(r'(?im)^\s*(?:SELECT|CREATE|INSERT|UPDATE|DELETE|ALTER|WITH)\b'),
+      'sh' || 'bash' => RegExp(r'(?m)^\s*(?:#!|set\s+-|echo\s|export\s+\w+=)'),
+      'md' || 'markdown' => RegExp(r'(?m)^\s*(?:#{1,6}\s|[-*+]\s|\d+[.)]\s)'),
+      _ => null,
+    };
+    final sourceMatch = sourceStart?.firstMatch(cleanedResponse);
+    if (sourceMatch != null) {
+      artifactContent = cleanedResponse.substring(sourceMatch.start).trim();
+      fileName = '作品.$extension';
+    } else if (const {'txt', 'md', 'markdown', 'docx', 'pdf', 'pptx', 'xlsx', 'csv', 'yaml', 'yml', 'log'}.contains(extension)) {
+      // Office/PDF documents can be authored as plain Markdown or text.
+      // Refuse a link-only response, but allow a real document body.
+      if (cleanedResponse.length >= 12) {
+        artifactContent = cleanedResponse;
         fileName = '作品.$extension';
-        artifactContent = fence.group(2) ?? '';
       }
     }
   }
@@ -259,8 +332,8 @@ _GeneratedTextArtifact? _extractGeneratedTextArtifact(
       : '';
   if (!supportedExtensions.contains(extension)) return null;
   final cleanName = normalizedName.contains('.') ? normalizedName : '$normalizedName.txt';
-  final message = explicitMatch != null
-      ? (response.substring(0, explicitMatch.start) + response.substring(explicitMatch.end)).trim()
+  final message = explicitMatch != null && extractedStart != null && extractedEnd != null
+      ? (response.substring(0, extractedStart) + response.substring(extractedEnd)).trim()
       : '已经整理成文件啦，点下面的附件卡片就可以预览或保存。';
   return _GeneratedTextArtifact(
     fileName: cleanName,
@@ -268,6 +341,7 @@ _GeneratedTextArtifact? _extractGeneratedTextArtifact(
     message: message,
   );
 }
+
 List<String> _chatReplySegments(String text, bool splitMode) {
   final trimmed = text.trim();
   if (!splitMode || trimmed.isEmpty) return [text];
