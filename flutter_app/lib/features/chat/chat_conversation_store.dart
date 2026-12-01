@@ -160,13 +160,13 @@ abstract final class ChatConversationStore {
       return initial;
     }
 
-    final activeId = prefs.getString(_activeKey);
-    for (final conversation in conversations) {
-      if (conversation.id == activeId) return conversation;
+    // The default chat entry always resumes the most recently updated window.
+    // Explicit window navigation is handled by ChatPage before this fallback.
+    final latest = conversations.first;
+    if (prefs.getString(_activeKey) != latest.id) {
+      await prefs.setString(_activeKey, latest.id);
     }
-    final active = conversations.first;
-    await prefs.setString(_activeKey, active.id);
-    return active;
+    return latest;
   }
 
   static Future<List<ChatMessageRecord>> loadMessages(String id) async {
