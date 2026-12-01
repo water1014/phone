@@ -179,7 +179,7 @@ jobs:
           BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
           echo "=== APK package/version ==="
           "$BUILD_TOOLS/aapt" dump badging "$APK" | grep -E "^package:|^sdkVersion:|^targetSdkVersion:"
-          "$BUILD_TOOLS/aapt" dump badging "$APK" | grep -q "name='com.water1014.xiaowo'.*versionCode='115'"
+          "$BUILD_TOOLS/aapt" dump badging "$APK" | grep -q "name='com.water1014.xiaowo'.*versionCode='116'"
           echo "=== APK signing certificate SHA-256 ==="
           CERT_OUTPUT="$("$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK")"
           echo "$CERT_OUTPUT"
