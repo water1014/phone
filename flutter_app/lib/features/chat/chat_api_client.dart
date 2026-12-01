@@ -183,38 +183,58 @@ class ChatApiClient {
     return zeroValue;
   }
 
+  /// Normalize provider-specific usage containers without inventing metrics.
+  /// Gateways may wrap usage in metadata, response, or the first choice.
+  Map? _usageContainer(Map? payload) {
+    if (payload == null) return null;
+    for (final key in const ['usage', 'usage_metadata', 'token_usage']) {
+      final value = payload[key];
+      if (value is Map) return value;
+    }
+    final response = payload['response'];
+    if (response is Map) {
+      final nested = _usageContainer(response);
+      if (nested != null) return nested;
+    }
+    final choices = payload['choices'];
+    if (choices is List && choices.isNotEmpty && choices.first is Map) {
+      final nested = _usageContainer(choices.first as Map);
+      if (nested != null) return nested;
+    }
+    // Some compatible gateways put token counters directly on the payload.
+    if (_usageValue(payload, const ['prompt_tokens', 'input_tokens', 'inputTokens', 'promptTokens']) != null ||
+        _usageValue(payload, const ['completion_tokens', 'output_tokens', 'outputTokens', 'completionTokens']) != null) {
+      return payload;
+    }
+    return null;
+  }
+
+  int? _inputTokenCount(Map? usage) => _usageValue(usage, const [
+    'prompt_tokens', 'input_tokens', 'inputTokens', 'promptTokens',
+  ]);
+
+  int? _outputTokenCount(Map? usage) => _usageValue(usage, const [
+    'completion_tokens', 'output_tokens', 'outputTokens', 'completionTokens',
+  ]);
+
   int? _cacheHitTokens(Map? usage) {
     final direct = _usageValue(usage, const [
-      'prompt_cache_hit_tokens',
-      'cache_hit_tokens',
-      'cached_tokens',
-      'cache_read_input_tokens',
-      'cache_read_tokens',
-      'cached_input_tokens',
-      'cached_prompt_tokens',
-      'cache_read',
-      'cache_read_tokens_total',
+      'prompt_cache_hit_tokens', 'cache_hit_input_tokens', 'promptCacheHitTokens',
+      'cacheReadInputTokens', 'cache_read_input_tokens', 'cache_hit_tokens',
+      'cache_read_tokens', 'cache_read_tokens_total', 'cached_tokens',
+      'cached_input_tokens', 'cached_prompt_tokens', 'cache_read',
     ]);
     if (direct != null) return direct;
 
-    // Providers place the same metric under different OpenAI/Anthropic usage
-    // detail objects. Check both shapes rather than silently treating a
-    // supported cache metric as missing.
     for (final key in const [
-      'prompt_tokens_details',
-      'input_tokens_details',
-      'prompt_token_details',
-      'cache_usage',
-      'prompt_cache',
+      'prompt_tokens_details', 'input_tokens_details', 'prompt_token_details',
+      'cache_usage', 'prompt_cache', 'cache',
     ]) {
       final details = usage?[key];
       if (details is Map) {
         final value = _usageValue(details, const [
-          'cached_tokens',
-          'cache_read_tokens',
-          'cache_read_input_tokens',
-          'hit_tokens',
-          'read_tokens',
+          'cached_tokens', 'cache_read_tokens', 'cache_read_input_tokens',
+          'cacheReadInputTokens', 'hit_tokens', 'read_tokens',
         ]);
         if (value != null) return value;
       }
@@ -224,29 +244,45 @@ class ChatApiClient {
 
   int? _cacheMissTokens(Map? usage) {
     final direct = _usageValue(usage, const [
-      'prompt_cache_miss_tokens',
-      'cache_miss_tokens',
-      'cache_miss_input_tokens',
-      'uncached_tokens',
+      'prompt_cache_miss_tokens', 'cache_miss_input_tokens',
+      'cache_miss_tokens', 'promptCacheMissTokens', 'uncached_tokens',
     ]);
     if (direct != null) return direct;
-    for (final key in const ['prompt_tokens_details', 'input_tokens_details', 'cache_usage']) {
+    for (final key in const [
+      'prompt_tokens_details', 'input_tokens_details', 'cache_usage', 'cache',
+    ]) {
       final details = usage?[key];
       if (details is Map) {
-        final value = _usageValue(details, const ['uncached_tokens', 'miss_tokens', 'missed_tokens']);
+        final value = _usageValue(details, const [
+          'uncached_tokens', 'miss_tokens', 'missed_tokens',
+        ]);
         if (value != null) return value;
       }
     }
-    final prompt = _usageValue(usage, const ['prompt_tokens', 'input_tokens']);
+    final prompt = _inputTokenCount(usage);
     final cached = _cacheHitTokens(usage);
     if (prompt != null && cached != null) return (prompt - cached).clamp(0, prompt).toInt();
     return null;
   }
 
-  int? _cacheCreationTokens(Map? usage) => _usageValue(
-    usage,
-    const ['cache_creation_input_tokens', 'cache_write_input_tokens', 'cache_creation_tokens'],
-  );
+  int? _cacheCreationTokens(Map? usage) {
+    final direct = _usageValue(usage, const [
+      'cache_creation_input_tokens', 'cache_write_input_tokens',
+      'cache_creation_tokens', 'cache_write_tokens',
+      'cacheWriteInputTokens', 'cacheCreationInputTokens',
+    ]);
+    if (direct != null) return direct;
+    for (final key in const ['cache', 'cache_usage', 'prompt_cache']) {
+      final details = usage?[key];
+      if (details is Map) {
+        final value = _usageValue(details, const [
+          'creation_tokens', 'write_tokens', 'cache_write_tokens',
+        ]);
+        if (value != null) return value;
+      }
+    }
+    return null;
+  }
 
   String _base(String url) => url.trim().replaceAll(RegExp(r'/+$'), '')
       .replaceFirst(RegExp(r'/chat/completions$'), '');
@@ -354,7 +390,7 @@ class ChatApiClient {
           final calls = rawCalls is List
               ? rawCalls.whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList()
               : <Map<String, dynamic>>[];
-          final usage = decoded['usage'] is Map ? decoded['usage'] as Map : null;
+          final usage = _usageContainer(decoded);
           final content = (message['content'] ?? '').toString();
           final reasoning = (message['reasoning_content'] ?? message['reasoning'] ?? '').toString();
           if (content.isNotEmpty || reasoning.isNotEmpty) {
@@ -364,8 +400,8 @@ class ChatApiClient {
             content: content,
             reasoning: reasoning,
             toolCalls: calls,
-            inputTokens: (usage?['prompt_tokens'] as num?)?.toInt(),
-            outputTokens: (usage?['completion_tokens'] as num?)?.toInt(),
+            inputTokens: _inputTokenCount(usage),
+            outputTokens: _outputTokenCount(usage),
             cacheHitTokens: _cacheHitTokens(usage),
             cacheMissTokens: _cacheMissTokens(usage),
             cacheCreationTokens: _cacheCreationTokens(usage),
@@ -432,9 +468,9 @@ class ChatApiClient {
             }
           }
 
-          final usage = decoded['usage'] as Map?;
-          inputTokens = (usage?['prompt_tokens'] as num?)?.toInt() ?? inputTokens;
-          outputTokens = (usage?['completion_tokens'] as num?)?.toInt() ?? outputTokens;
+          final usage = _usageContainer(decoded);
+          inputTokens = _inputTokenCount(usage) ?? inputTokens;
+          outputTokens = _outputTokenCount(usage) ?? outputTokens;
           cacheHits = _cacheHitTokens(usage) ?? cacheHits;
           cacheMisses = _cacheMissTokens(usage) ?? cacheMisses;
           cacheCreations = _cacheCreationTokens(usage) ?? cacheCreations;
@@ -535,12 +571,12 @@ class ChatApiClient {
                 ? content.map((part) => part is Map ? part['text'] ?? '' : '').join()
                 : '';
         final reasoning = message?['reasoning_content'] ?? message?['reasoning'] ?? '';
-        final usage = decoded['usage'] as Map?;
+        final usage = _usageContainer(decoded);
         yield ChatStreamEvent(
           textDelta: text.toString(),
           reasoningDelta: reasoning.toString(),
-          inputTokens: (usage?['prompt_tokens'] as num?)?.toInt(),
-          outputTokens: (usage?['completion_tokens'] as num?)?.toInt(),
+          inputTokens: _inputTokenCount(usage),
+          outputTokens: _outputTokenCount(usage),
           cacheHitTokens: _cacheHitTokens(usage),
           cacheMissTokens: _cacheMissTokens(usage),
           cacheCreationTokens: _cacheCreationTokens(usage),
@@ -572,12 +608,12 @@ class ChatApiClient {
                   ? content.map((part) => part is Map ? part['text'] ?? '' : '').join()
                   : '';
           final reasoning = delta?['reasoning_content'] ?? delta?['reasoning'] ?? '';
-          final usage = decoded['usage'] as Map?;
+          final usage = _usageContainer(decoded);
           yield ChatStreamEvent(
             textDelta: text.toString(),
             reasoningDelta: reasoning.toString(),
-            inputTokens: (usage?['prompt_tokens'] as num?)?.toInt(),
-            outputTokens: (usage?['completion_tokens'] as num?)?.toInt(),
+            inputTokens: _inputTokenCount(usage),
+            outputTokens: _outputTokenCount(usage),
             cacheHitTokens: _cacheHitTokens(usage),
             cacheMissTokens: _cacheMissTokens(usage),
             cacheCreationTokens: _cacheCreationTokens(usage),
