@@ -228,7 +228,7 @@ button {
 
   static Future<Map<String, dynamic>> readAppData(String id) async {
     final directory = await _projectDirectory(id);
-    final file = File('\${directory.path}/data.json');
+    final file = File('${directory.path}/data.json');
     if (!await file.exists()) return <String, dynamic>{};
     if (await file.length() > 256 * 1024) throw StateError('应用数据超过 256 KB');
     final decoded = jsonDecode(await file.readAsString());
@@ -269,7 +269,7 @@ button {
 
   static Future<List<Map<String, dynamic>>> readAppActions(String id) async {
     final directory = await _projectDirectory(id);
-    final file = File('\${directory.path}/actions.json');
+    final file = File('${directory.path}/actions.json');
     if (!await file.exists()) return const [];
     if (await file.length() > 64 * 1024) throw StateError('actions.json 不能超过 64 KB');
     final decoded = jsonDecode(await file.readAsString());
@@ -307,7 +307,7 @@ button {
     final rawActions = decoded is List ? decoded : decoded is Map ? decoded['actions'] : null;
     if (rawActions is! List) throw StateError('配置需要包含 actions 数组');
     final directory = await _projectDirectory(id);
-    final file = File('\${directory.path}/actions.json');
+    final file = File('${directory.path}/actions.json');
     final previous = await file.exists() ? await file.readAsString() : '';
     await writeFile(id, 'actions.json', content);
     try {
@@ -452,7 +452,7 @@ button {
     var remaining = 12000;
     for (final name in project.files.where((name) => const {'html', 'htm', 'css', 'js', 'json', 'md', 'txt'}.contains(name.split('.').last.toLowerCase()))) {
       if (remaining <= 0) break;
-      final file = File('\${(await _projectDirectory(id)).path}/$name');
+      final file = File('${(await _projectDirectory(id)).path}/$name');
       if (!await file.exists()) continue;
       final content = await file.readAsString();
       final excerpt = content.length > remaining ? content.substring(0, remaining) : content;
