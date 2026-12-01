@@ -684,8 +684,10 @@ button {
     final tombstone = File('${directory.path}/.delete-${DateTime.now().microsecondsSinceEpoch}');
     await file.rename(tombstone.path);
     try {
+      final remainingFiles = project.files.where((name) => name != safeName).toList();
       final updated = project.copyWith(
-        files: project.files.where((name) => name != safeName).toList(),
+        files: remainingFiles,
+        published: project.published && remainingFiles.contains('index.html'),
         updatedAt: DateTime.now(),
       );
       await _writeMetadata(directory, updated);
