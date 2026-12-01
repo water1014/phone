@@ -87,6 +87,7 @@ jobs:
           print("Configured Android media playback foreground service")
           PY
       - name: Configure app focus lock accessibility service
+        # Build-time native service: app picker, expiry-aware overlay and companion messages.
         run: |
           python3 - <<'PY'
           from pathlib import Path
