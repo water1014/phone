@@ -264,13 +264,21 @@ class _MusicPageState extends State<MusicPage> {
       final profile = data is Map ? data['profile'] : status['profile'];
       final nickname = profile is Map ? (profile['nickname'] ?? '').toString() : '';
       if (uid == null) throw Exception('网易云没有确认当前 Cookie 的登录身份，请重新扫码或检查 MUSIC_U');
-      final playlists = await _api.playlists('', _cookie, uid);
+      List<MusicPlaylist> playlists = [];
+      String playlistError = '';
+      try {
+        playlists = await _api.playlists('', _cookie, uid);
+      } catch (error) {
+        // A playlist endpoint failure must not invalidate a successfully
+        // verified account session.
+        playlistError = '账号已验证，但歌单暂时无法读取：${MusicApiClient.prettyError(error)}';
+      }
       if (!mounted) return false;
       setState(() {
         _loggedIn = true;
         _accountName = nickname;
         _playlists = playlists;
-        _message = '';
+        _message = playlistError;
       });
       return true;
     } catch (e) {
