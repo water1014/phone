@@ -61,7 +61,11 @@ class WorkshopStore {
   static final ValueNotifier<List<WorkshopProject>> publishedProjects = ValueNotifier(const []);
 
   static Future<void> refreshPublished() async {
-    publishedProjects.value = await listProjects(publishedOnly: true);
+    try {
+      publishedProjects.value = await listProjects(publishedOnly: true);
+    } catch (_) {
+      publishedProjects.value = const [];
+    }
   }
 
   static Future<Directory> _root() async {
