@@ -44,29 +44,39 @@ class _LedgerPageState extends State<LedgerPage> {
   String _monthLabel(DateTime d) => '${d.year}年${d.month}月';
 
   Future<void> _load() async {
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(_storageKey);
-    final list = <_LedgerEntry>[];
-    if (raw != null) {
-      try {
-        final decoded = jsonDecode(raw);
-        if (decoded is List) {
-          for (final item in decoded) {
-            if (item is Map) {
-              final entry = _LedgerEntry.fromJson(Map<String, dynamic>.from(item));
-              if (entry != null) list.add(entry);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_storageKey);
+      final list = <_LedgerEntry>[];
+      if (raw != null) {
+        try {
+          final decoded = jsonDecode(raw);
+          if (decoded is List) {
+            for (final item in decoded) {
+              if (item is Map) {
+                final entry = _LedgerEntry.fromJson(Map<String, dynamic>.from(item));
+                if (entry != null) list.add(entry);
+              }
             }
           }
+        } catch (_) {
+          // Ignore malformed legacy rows while keeping valid records readable.
         }
-      } catch (_) {}
+      }
+      list.sort((a, b) => b.date.compareTo(a.date));
+      if (!mounted) return;
+      setState(() {
+        _entries = list;
+        _openingBalance = prefs.getDouble(_openingKey) ?? 0;
+        _loading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _loading = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('记账数据暂时无法读取：$error')),
+      );
     }
-    list.sort((a, b) => b.date.compareTo(a.date));
-    if (!mounted) return;
-    setState(() {
-      _entries = list;
-      _openingBalance = prefs.getDouble(_openingKey) ?? 0;
-      _loading = false;
-    });
   }
 
   Future<void> _persist() async {
@@ -82,33 +92,24 @@ class _LedgerPageState extends State<LedgerPage> {
   double get _balance => _openingBalance + _entries.fold(0.0, (a, e) => a + (e.type == '收入' ? e.amount : -e.amount));
 
   Future<void> _changeOpeningBalance() async {
-    final controller = TextEditingController(text: _openingBalance.toStringAsFixed(2));
     final value = await showModalBottomSheet<double>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (context) => Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-        child: _SheetFrame(
-          title: '设置期初余额',
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('这是开始记账前已有的余额，之后会自动加上所有收入并减去支出。', style: TextStyle(color: _muted, fontSize: 12, height: 1.5)),
-            const SizedBox(height: 14),
-            TextField(controller: controller, autofocus: true, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(prefixText: '¥ ', hintText: '0.00')),
-            const SizedBox(height: 16),
-            _darkButton('保存余额', () {
-              final v = double.tryParse(controller.text.trim());
-              if (v == null || v < 0) return;
-              Navigator.pop(context, v);
-            }),
-          ]),
-        ),
-      ),
+      builder: (context) => _OpeningBalanceEditor(initialValue: _openingBalance),
     );
-    controller.dispose();
-    if (value == null) return;
+    if (value == null || !mounted) return;
+    final previous = _openingBalance;
     setState(() => _openingBalance = value);
-    await _persist();
+    try {
+      await _persist();
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _openingBalance = previous);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('期初余额保存失败：$error')),
+      );
+    }
   }
 
   Future<void> _editEntry([_LedgerEntry? old]) async {
@@ -430,6 +431,67 @@ class _LedgerPageState extends State<LedgerPage> {
     style: FilledButton.styleFrom(backgroundColor: _ink, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 13)),
     child: Text(text, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
   ));
+}
+
+class _OpeningBalanceEditor extends StatefulWidget {
+  const _OpeningBalanceEditor({required this.initialValue});
+
+  final double initialValue;
+
+  @override
+  State<_OpeningBalanceEditor> createState() => _OpeningBalanceEditorState();
+}
+
+class _OpeningBalanceEditorState extends State<_OpeningBalanceEditor> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.initialValue.toStringAsFixed(2));
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+    child: _SheetFrame(
+      title: '设置期初余额',
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('这是开始记账前已有的余额，之后会自动加上所有收入并减去支出。', style: TextStyle(color: _LedgerPageState._muted, fontSize: 12, height: 1.5)),
+        const SizedBox(height: 14),
+        TextField(
+          controller: _controller,
+          autofocus: true,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: const InputDecoration(prefixText: '¥ ', hintText: '0.00'),
+        ),
+        const SizedBox(height: 16),
+        SizedBox(
+          width: double.infinity,
+          child: FilledButton(
+            onPressed: () {
+              final value = double.tryParse(_controller.text.trim());
+              if (value == null || !value.isFinite || value < 0) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('请输入有效的非负余额')),
+                );
+                return;
+              }
+              Navigator.pop(context, value);
+            },
+            style: FilledButton.styleFrom(backgroundColor: _LedgerPageState._ink, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 13)),
+            child: const Text('保存余额', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+          ),
+        ),
+      ]),
+    ),
+  );
 }
 
 class _EntryEditor extends StatefulWidget {
