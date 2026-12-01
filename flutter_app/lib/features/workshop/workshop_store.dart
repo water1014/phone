@@ -272,12 +272,43 @@ button {
     if (project == null) throw StateError('项目不存在');
     if (!project.files.contains(oldSafe)) throw StateError('原文件不存在');
     if (project.files.contains(newSafe)) throw StateError('目标文件名已存在');
+
     final directory = await _projectDirectory(id);
     final oldFile = File('${directory.path}/$oldSafe');
     final newFile = File('${directory.path}/$newSafe');
     if (!await oldFile.exists()) throw StateError('原文件已丢失');
-    await oldFile.rename(newFile.path);
+
+    // Update references in project text files so HTML/CSS/JS resources keep working.
+    final textExtensions = {'.html', '.htm', '.css', '.js', '.mjs', '.json', '.svg', '.xml', '.txt'};
+    final originalContents = <String, String>{};
+    final changedContents = <String, String>{};
+    for (final name in project.files) {
+      if (name == oldSafe) continue;
+      final dot = name.lastIndexOf('.');
+      final extension = dot >= 0 ? name.substring(dot).toLowerCase() : '';
+      if (!textExtensions.contains(extension)) continue;
+      final file = File('${directory.path}/$name');
+      if (!await file.exists()) continue;
+      final original = await file.readAsString();
+      var updatedText = original;
+      updatedText = updatedText
+          .replaceAll('"$oldSafe"', '"$newSafe"')
+          .replaceAll("'$oldSafe'", "'$newSafe'")
+          .replaceAll('($oldSafe)', '($newSafe)')
+          .replaceAll('=$oldSafe', '=$newSafe');
+      if (updatedText != original) {
+        originalContents[name] = original;
+        changedContents[name] = updatedText;
+      }
+    }
+
+    var renamed = false;
     try {
+      await oldFile.rename(newFile.path);
+      renamed = true;
+      for (final entry in changedContents.entries) {
+        await File('${directory.path}/${entry.key}').writeAsString(entry.value, flush: true);
+      }
       final updated = project.copyWith(
         files: project.files.map((name) => name == oldSafe ? newSafe : name).toList(),
         updatedAt: DateTime.now(),
@@ -286,8 +317,15 @@ button {
       await refreshPublished();
       return updated;
     } catch (_) {
-      if (await newFile.exists() && !await oldFile.exists()) {
-        await newFile.rename(oldFile.path);
+      for (final entry in originalContents.entries) {
+        try {
+          await File('${directory.path}/${entry.key}').writeAsString(entry.value, flush: true);
+        } catch (_) {}
+      }
+      if (renamed && await newFile.exists() && !await oldFile.exists()) {
+        try {
+          await newFile.rename(oldFile.path);
+        } catch (_) {}
       }
       rethrow;
     }
