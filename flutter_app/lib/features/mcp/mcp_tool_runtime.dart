@@ -636,11 +636,11 @@ class McpToolRuntime {
           for (final name in project.files) {
             if (query.isNotEmpty && !name.toLowerCase().contains(query)) continue;
             try {
-              final content = await WorkshopStore.readFile(project.id, name);
+              final size = await WorkshopStore.fileSize(project.id, name);
               files.add({
                 'filename': name,
                 'extension': name.contains('.') ? name.split('.').last.toLowerCase() : '',
-                'sizeBytes': utf8.encode(content).length,
+                'sizeBytes': size,
                 'modified': project.updatedAt.toIso8601String(),
                 'storage': 'workshop',
                 'project_id': project.id,
