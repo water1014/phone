@@ -2331,7 +2331,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                 padding: const EdgeInsets.only(left: 1, bottom: 6),
                 child: _ToolActivityView(key: ValueKey(message.time), items: List<String>.unmodifiable(_toolActivity[message.time]!)),
               ),
-            if (!mine && (message.reasoning ?? '').trim().isNotEmpty)
+            if (!mine && prefs.showReasoning && (message.reasoning ?? '').trim().isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(left: 1, bottom: 5),
                 child: _ReasoningFold(
