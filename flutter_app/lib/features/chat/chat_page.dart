@@ -3720,7 +3720,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
 }
 
 class _ReasoningFold extends StatefulWidget {
-  const _ReasoningFold({required this.reasoning, required this.isTyping});
+  const _ReasoningFold({super.key, required this.reasoning, required this.isTyping});
 
   final String reasoning;
   final bool isTyping;
