@@ -415,8 +415,8 @@ class _SettingsPageState extends State<SettingsPage> {
           Text('较大', style: TextStyle(fontSize: 10, color: _muted)),
         ]),
       ]),
-      _group('应用图标', '内置黑白植物线稿图标，可在这里切换手机桌面上的小窝图标。', [
-        _rowAction(Icons.local_florist_outlined, '更换 App 图标', '选择后同步更新手机桌面图标', () => context.push('/settings/app-icon')),
+      _group('应用图标', '上传自己的图片，裁剪后添加为小窝桌面快捷图标。', [
+        _rowAction(Icons.add_photo_alternate_outlined, '自定义桌面图标', '上传、裁剪、替换或删除自定义图标', () => context.push('/settings/app-icon')),
       ]),
       _group('聊天外观', '聊天气泡、背景和输入框有独立的细节设置。', [
         _rowAction(Icons.chat_bubble_outline_rounded, '打开聊天外观', '气泡、背景、颜色、圆角与排版', () => context.push('/chat/settings/beautify')),
