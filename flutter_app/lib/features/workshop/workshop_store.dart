@@ -90,8 +90,15 @@ class WorkshopStore {
 
   static String validateFileName(String input) {
     final name = input.trim();
-    final safeCharacters = RegExp(r'^[a-zA-Z0-9_\-\u4e00-\u9fff][a-zA-Z0-9_\-\u4e00-\u9fff .()@+]*
-
+    final safeCharacters = RegExp(r'^[A-Za-z0-9_\-一-鿿][A-Za-z0-9_\-一-鿿 .()@+]*$');
+    if (name.isEmpty || name.length > 120 || name.contains('..') ||
+        name.startsWith('/') || name.startsWith('.') || name.endsWith('.') ||
+        name.contains('/') || name.contains(String.fromCharCode(92)) ||
+        !safeCharacters.hasMatch(name)) {
+      throw ArgumentError('文件名不能包含路径或特殊字符，请保留原文件名和扩展名');
+    }
+    return name;
+  }
   static Future<List<WorkshopProject>> listProjects({bool publishedOnly = false}) async {
     final root = await _root();
     final projects = <WorkshopProject>[];
