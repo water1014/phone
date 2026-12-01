@@ -155,7 +155,7 @@ class _WorkshopPageState extends State<WorkshopPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: const Color(0xFFFAFAFA),
+    backgroundColor: const Color(0xFFF7F7F5),
     drawer: const AppSideDrawer(active: 'workshop'),
     drawerEnableOpenDragGesture: false,
     body: SafeArea(
@@ -176,30 +176,43 @@ class _WorkshopPageState extends State<WorkshopPage> {
           ]),
         )),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 18),
           child: Container(
             width: double.infinity,
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(color: const Color(0xFF242424), borderRadius: BorderRadius.circular(20)),
-            child: Row(children: [
-              Container(width: 43, height: 43, decoration: BoxDecoration(color: Colors.white.withValues(alpha: .12), borderRadius: BorderRadius.circular(14)), child: const Icon(Icons.widgets_outlined, color: Colors.white, size: 22)),
-              const SizedBox(width: 13),
-              const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('你的掌上应用工作室', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Colors.white)),
-                SizedBox(height: 5),
-                Text('编辑 HTML、CSS、JS，实时预览，再发布成小窝里的独立功能。', style: TextStyle(fontSize: 10, height: 1.5, color: Color(0xFFCCCCCC))),
-              ])),
+            padding: const EdgeInsets.fromLTRB(19, 18, 17, 17),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF202020), Color(0xFF383838)]),
+              borderRadius: BorderRadius.circular(24),
+              boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .09), blurRadius: 22, offset: const Offset(0, 9))],
+            ),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Container(width: 36, height: 36, decoration: BoxDecoration(color: Colors.white.withValues(alpha: .10), borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.white.withValues(alpha: .12))), child: const Icon(Icons.widgets_rounded, color: Colors.white, size: 19)),
+                const SizedBox(width: 10),
+                const Text('XIAOWO  /  WORKSHOP', style: TextStyle(fontSize: 9, letterSpacing: 1.5, fontWeight: FontWeight.w600, color: Color(0xFFBDBDBD))),
+                const Spacer(),
+                const Icon(Icons.auto_awesome_rounded, size: 16, color: Color(0xFFBDBDBD)),
+              ]),
+              const SizedBox(height: 18),
+              const Text('把灵感，做成\n真正能用的小应用', style: TextStyle(fontSize: 21, height: 1.32, fontWeight: FontWeight.w600, letterSpacing: -.4, color: Colors.white)),
+              const SizedBox(height: 8),
+              const Text('自由编辑 · 即时预览 · 一键发布', style: TextStyle(fontSize: 10, letterSpacing: .3, color: Color(0xFFBEBEBE))),
+              const SizedBox(height: 17),
+              Row(children: [
+                _HeroMetric(value: '\${_projects.length}', label: '个项目'),
+                const SizedBox(width: 22),
+                _HeroMetric(value: '\${_projects.where((item) => item.published).length}', label: '已发布'),
+                const Spacer(),
+                Material(color: Colors.white, borderRadius: BorderRadius.circular(12), child: InkWell(onTap: _create, borderRadius: BorderRadius.circular(12), child: const Padding(padding: EdgeInsets.symmetric(horizontal: 11, vertical: 8), child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.add_rounded, size: 15, color: Color(0xFF222222)), SizedBox(width: 4), Text('新建应用', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Color(0xFF222222)))])))),
+              ]),
             ]),
           ),
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
           child: Container(
-            height: 45,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: const Color(0xFFE9E9E9)),
+            height: 49,
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFE8E8E6)), boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .025), blurRadius: 12, offset: const Offset(0, 3))]),
             ),
             child: Row(children: [
               const SizedBox(width: 13),
@@ -228,7 +241,7 @@ class _WorkshopPageState extends State<WorkshopPage> {
         Padding(
           padding: const EdgeInsets.fromLTRB(17, 0, 17, 10),
           child: Row(children: [
-            const Text('我的项目', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.ink)),
+            const Text('应用空间', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, letterSpacing: -.2, color: AppColors.ink)),
             const Spacer(),
             Text('${_visibleProjects.length} / ${_projects.length}', style: const TextStyle(fontSize: 10, color: AppColors.muted)),
           ]),
@@ -256,7 +269,7 @@ class _WorkshopPageState extends State<WorkshopPage> {
                     physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
                     itemCount: _visibleProjects.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 10),
+                    separatorBuilder: (_, __) => const SizedBox(height: 12),
                     itemBuilder: (context, index) => _projectCard(_visibleProjects[index]),
                   ),
                 ),
@@ -267,30 +280,26 @@ class _WorkshopPageState extends State<WorkshopPage> {
 
   Widget _projectCard(WorkshopProject project) => Material(
     color: Colors.white,
-    borderRadius: BorderRadius.circular(19),
+    borderRadius: BorderRadius.circular(22),
     child: InkWell(
-      borderRadius: BorderRadius.circular(19),
+      borderRadius: BorderRadius.circular(22),
       onTap: () => _openEditor(project.id),
       child: Container(
-        padding: const EdgeInsets.fromLTRB(14, 14, 10, 13),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(19),
-          border: Border.all(color: const Color(0xFFEAEAEA)),
+        padding: const EdgeInsets.fromLTRB(15, 15, 11, 14),
+        decoration: BoxDecoration(borderRadius: BorderRadius.circular(22), border: Border.all(color: const Color(0xFFE9E9E7)), boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .025), blurRadius: 15, offset: const Offset(0, 4))]),
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Container(
-              width: 46,
-              height: 46,
-              decoration: BoxDecoration(
-                color: const Color(0xFFF2F2F2),
-                borderRadius: BorderRadius.circular(15),
+              width: 49,
+              height: 49,
+              decoration: BoxDecoration(color: const Color(0xFFF3F3F1), borderRadius: BorderRadius.circular(16)),
               ),
               child: Icon(project.published ? Icons.widgets_rounded : Icons.web_asset_rounded, size: 22, color: AppColors.secondary),
             ),
             const SizedBox(width: 12),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(project.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.ink)),
+              Text(project.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: -.2, color: AppColors.ink)),
               const SizedBox(height: 5),
               Text(project.description.isEmpty ? '还没有添加应用说明' : project.description, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, color: AppColors.muted)),
             ])),
@@ -310,9 +319,9 @@ class _WorkshopPageState extends State<WorkshopPage> {
               ],
             ),
           ]),
-          const SizedBox(height: 13),
+          const SizedBox(height: 15),
           const Divider(height: 1, color: Color(0xFFF0F0F0)),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           Row(children: [
             _StatusTag(label: project.published ? '已发布' : '草稿', active: project.published),
             const SizedBox(width: 7),
@@ -551,29 +560,8 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> with WidgetsBin
         title: const Text('删除这个文件？'),
         content: Text('「$name」将从项目中删除，此操作无法撤销。'),
         actions: [
-          PopupMenuButton<String>(
-            tooltip: '项目工具',
-            onSelected: (value) {
-              switch (value) {
-                case 'details': _editProjectDetails(); break;
-                case 'permissions': _showAssistantPermissions(); break;
-                case 'bridge': _showBridgeHelp(); break;
-                case 'actions': _editAppActions(); break;
-                case 'ai': _askAiToBuild(); break;
-                case 'import': _importFile(); break;
-              }
-            },
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'details', child: Row(children: [Icon(Icons.edit_outlined, size: 18), SizedBox(width: 10), Text('项目资料')])),
-              PopupMenuItem(value: 'permissions', child: Row(children: [Icon(Icons.security_outlined, size: 18), SizedBox(width: 10), Text('宋祁应用权限')])),
-              PopupMenuItem(value: 'bridge', child: Row(children: [Icon(Icons.hub_outlined, size: 18), SizedBox(width: 10), Text('数据接口说明')])),
-              PopupMenuItem(value: 'actions', child: Row(children: [Icon(Icons.bolt_outlined, size: 18), SizedBox(width: 10), Text('应用动作配置')])),
-              PopupMenuItem(value: 'ai', child: Row(children: [Icon(Icons.auto_awesome_outlined, size: 18), SizedBox(width: 10), Text('让宋祁帮我制作')])),
-              PopupMenuItem(value: 'import', child: Row(children: [Icon(Icons.file_upload_outlined, size: 18), SizedBox(width: 10), Text('导入文件')])),
-            ],
-          ),
-          IconButton(tooltip: '预览应用', onPressed: _preview, icon: const Icon(Icons.play_arrow_rounded)),
-          IconButton(tooltip: '保存', onPressed: _saving ? null : () => _save(), icon: const Icon(Icons.save_outlined)),
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('取消')),
+          TextButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('删除', style: TextStyle(color: Color(0xFFB54747)))),
         ],
       ),
     );
@@ -951,20 +939,41 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> with WidgetsBin
         if (!didPop) unawaited(_handleBack());
       },
       child: Scaffold(
-      backgroundColor: const Color(0xFFFAFAFA),
+      backgroundColor: const Color(0xFFF7F7F5),
       appBar: AppBar(
-        backgroundColor: const Color(0xFFFAFAFA),
+        backgroundColor: const Color(0xFFF7F7F5),
         surfaceTintColor: Colors.transparent,
-        title: Text(project?.name ?? '项目编辑器', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+        leading: IconButton(tooltip: '返回', onPressed: _handleBack, icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 19)),
+        titleSpacing: 2,
+        title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(project?.name ?? '项目编辑器', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+          Text(_saving ? '正在保存…' : _saveStatus, style: TextStyle(fontSize: 9, color: _dirty ? const Color(0xFF9A6B32) : AppColors.muted)),
+        ]),
         actions: [
-          IconButton(tooltip: '编辑项目资料', onPressed: _saving ? null : _editProjectDetails, icon: const Icon(Icons.edit_outlined)),
-          IconButton(tooltip: '配置宋祁可调用的应用动作', onPressed: _editAppActions, icon: const Icon(Icons.bolt_outlined)),
-          IconButton(tooltip: '宋祁的应用权限', onPressed: _showAssistantPermissions, icon: const Icon(Icons.security_outlined)),
-          IconButton(tooltip: '小窝数据接口', onPressed: _showBridgeHelp, icon: const Icon(Icons.hub_outlined)),
-          IconButton(tooltip: '让宋祁帮我制作', onPressed: _askAiToBuild, icon: const Icon(Icons.auto_awesome_outlined)),
-          IconButton(tooltip: '导入文件', onPressed: _importFile, icon: const Icon(Icons.file_upload_outlined)),
-          IconButton(tooltip: '预览应用', onPressed: _preview, icon: const Icon(Icons.play_arrow_rounded)),
-          IconButton(tooltip: '保存', onPressed: _saving ? null : () => _save(), icon: const Icon(Icons.save_outlined)),
+          IconButton(tooltip: '预览应用', onPressed: _preview, icon: const Icon(Icons.play_circle_outline_rounded, size: 23)),
+          IconButton(tooltip: '保存', onPressed: _saving ? null : () => _save(), icon: const Icon(Icons.save_outlined, size: 21)),
+          PopupMenuButton<String>(
+            tooltip: '项目工具',
+            onSelected: (value) {
+              switch (value) {
+                case 'details': _editProjectDetails(); break;
+                case 'permissions': _showAssistantPermissions(); break;
+                case 'bridge': _showBridgeHelp(); break;
+                case 'actions': _editAppActions(); break;
+                case 'ai': _askAiToBuild(); break;
+                case 'import': _importFile(); break;
+              }
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'ai', child: ListTile(dense: true, leading: Icon(Icons.auto_awesome_outlined), title: Text('让宋祁帮我制作'))),
+              PopupMenuItem(value: 'actions', child: ListTile(dense: true, leading: Icon(Icons.bolt_outlined), title: Text('应用动作配置'))),
+              PopupMenuItem(value: 'permissions', child: ListTile(dense: true, leading: Icon(Icons.security_outlined), title: Text('宋祁应用权限'))),
+              PopupMenuItem(value: 'bridge', child: ListTile(dense: true, leading: Icon(Icons.hub_outlined), title: Text('小窝数据接口'))),
+              PopupMenuItem(value: 'details', child: ListTile(dense: true, leading: Icon(Icons.edit_outlined), title: Text('项目资料'))),
+              PopupMenuItem(value: 'import', child: ListTile(dense: true, leading: Icon(Icons.file_upload_outlined), title: Text('导入文件'))),
+            ],
+          ),
+          const SizedBox(width: 5),
         ],
       ),
       body: _loading
@@ -973,16 +982,16 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> with WidgetsBin
           ? const Center(child: Text('项目不存在'))
           : Column(children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(14, 2, 14, 10),
+                padding: const EdgeInsets.fromLTRB(16, 5, 16, 13),
                 child: Row(children: [
                   Expanded(child: Text(project.description.isEmpty ? '项目文件' : project.description, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, color: AppColors.muted))),
-                  Text(_saving ? '正在保存…' : _saveStatus, style: TextStyle(fontSize: 9, color: _dirty ? const Color(0xFF9A6B32) : AppColors.muted)),
+                  Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5), decoration: BoxDecoration(color: _dirty ? const Color(0xFFFFF3E2) : const Color(0xFFEDEDEB), borderRadius: BorderRadius.circular(20)), child: Text(_saving ? '正在保存…' : _saveStatus, style: TextStyle(fontSize: 9, fontWeight: FontWeight.w500, color: _dirty ? const Color(0xFF9A6B32) : AppColors.muted))),
                   const SizedBox(width: 8),
                   _StatusTag(label: project.published ? '已发布' : '未发布', active: project.published),
                 ]),
               ),
               SizedBox(
-                height: 42,
+                height: 48,
                 child: ListView(
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.symmetric(horizontal: 13),
@@ -996,9 +1005,10 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> with WidgetsBin
                             selected: _selectedFile == file,
                             onSelected: _saving ? null : (_) => _selectFile(file),
                             showCheckmark: false,
-                            selectedColor: const Color(0xFFE6E6E6),
+                            selectedColor: const Color(0xFFE7E7E4),
                             backgroundColor: Colors.white,
-                            side: const BorderSide(color: Color(0xFFE7E7E7)),
+                            side: BorderSide(color: _selectedFile == file ? const Color(0xFFD8D8D4) : const Color(0xFFEAEAE8)),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                           ),
                           if (file != 'index.html')
                             PopupMenuButton<String>(
@@ -1028,8 +1038,8 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> with WidgetsBin
               const Divider(height: 1),
               Expanded(
                 child: Container(
-                  margin: const EdgeInsets.fromLTRB(12, 12, 12, 12),
-                  decoration: BoxDecoration(color: Colors.white, border: Border.all(color: const Color(0xFFE7E7E7)), borderRadius: BorderRadius.circular(16)),
+                  margin: const EdgeInsets.fromLTRB(14, 10, 14, 14),
+                  decoration: BoxDecoration(color: Colors.white, border: Border.all(color: const Color(0xFFE8E8E6)), borderRadius: BorderRadius.circular(19), boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .025), blurRadius: 16, offset: const Offset(0, 4))]),
                   clipBehavior: Clip.antiAlias,
                   child: TextField(
                     controller: _editor,
@@ -1040,14 +1050,14 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> with WidgetsBin
                     textAlignVertical: TextAlignVertical.top,
                     autocorrect: false,
                     enableSuggestions: false,
-                    style: const TextStyle(fontFamily: 'monospace', fontSize: 12, height: 1.55, color: Color(0xFF303030)),
-                    decoration: const InputDecoration(contentPadding: EdgeInsets.all(14), border: InputBorder.none, hintText: '在这里编辑文件内容…'),
+                    style: const TextStyle(fontFamily: 'monospace', fontSize: 12, height: 1.65, color: Color(0xFF303030)),
+                    decoration: const InputDecoration(contentPadding: EdgeInsets.fromLTRB(17, 17, 17, 22), border: InputBorder.none, hintText: '在这里编辑文件内容…', hintStyle: TextStyle(color: Color(0xFFB0B0AC), fontSize: 12)),
                     onChanged: _markDirty,
                   ),
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(13, 0, 13, 13),
+                padding: const EdgeInsets.fromLTRB(14, 0, 14, 15),
                 child: Row(children: [
                   Expanded(child: OutlinedButton.icon(onPressed: _importFromWorkspace, icon: const Icon(Icons.inventory_2_outlined, size: 16), label: const Text('从仓库导入'))),
                   const SizedBox(width: 7),
@@ -1256,6 +1266,19 @@ class _WorkshopPreviewPageState extends State<WorkshopPreviewPage> {
         ? const Center(child: CircularProgressIndicator(strokeWidth: 2))
         : WebViewWidget(controller: _controller!),
   );
+}
+
+class _HeroMetric extends StatelessWidget {
+  const _HeroMetric({required this.value, required this.label});
+  final String value;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
+    Text(value, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Colors.white)),
+    const SizedBox(width: 5),
+    Text(label, style: const TextStyle(fontSize: 9, color: Color(0xFFBDBDBD))),
+  ]);
 }
 
 class _WorkshopIconButton extends StatelessWidget {
