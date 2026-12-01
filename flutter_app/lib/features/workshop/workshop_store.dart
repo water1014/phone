@@ -346,12 +346,17 @@ button {
   static Future<Uint8List> exportProjectZip(String id) async {
     final project = await getProject(id);
     if (project == null) throw StateError('项目不存在');
+    if (!project.files.contains('index.html')) {
+      throw StateError('项目入口 index.html 缺失，无法导出');
+    }
     final directory = await _projectDirectory(id);
     final archive = Archive();
     for (final name in project.files) {
       final safeName = validateFileName(name);
       final file = File('${directory.path}/$safeName');
-      if (!await file.exists()) continue;
+      if (!await file.exists()) {
+        throw StateError('项目文件缺失：$safeName。请先修复项目后再导出');
+      }
       final bytes = await file.readAsBytes();
       archive.addFile(ArchiveFile(safeName, bytes.length, bytes));
     }
@@ -370,25 +375,39 @@ button {
       throw ArgumentError('ZIP 文件为空或超过 25 MB');
     }
     final archive = ZipDecoder().decodeBytes(bytes);
+    final fileEntries = archive.where((entry) => entry.isFile).toList();
+    if (fileEntries.isEmpty) throw ArgumentError('ZIP 中没有可导入的文件');
+
+    final normalizedPaths = <List<String>>[];
+    for (final entry in fileEntries) {
+      final path = entry.name.replaceAll(String.fromCharCode(92), '/');
+      final segments = path.split('/');
+      if (path.startsWith('/') ||
+          segments.any((segment) => segment.isEmpty || segment == '..' || segment == '.') ||
+          segments.length > 2) {
+        throw ArgumentError('ZIP 中包含不安全或暂不支持的文件路径：$path');
+      }
+      normalizedPaths.add(segments);
+    }
+
+    // Accept either root-level files or one consistent wrapper folder.
+    // Reject mixed roots and multiple wrappers rather than flattening
+    // unrelated paths into colliding filenames.
+    final hasRootFiles = normalizedPaths.any((segments) => segments.length == 1);
+    final wrapperNames = normalizedPaths
+        .where((segments) => segments.length == 2)
+        .map((segments) => segments.first)
+        .toSet();
+    if ((hasRootFiles && wrapperNames.isNotEmpty) || wrapperNames.length > 1) {
+      throw ArgumentError('ZIP 目录结构不一致，请将项目文件放在根目录或统一的单层文件夹中');
+    }
+
     final entries = <String, List<int>>{};
     var totalBytes = 0;
-    for (final entry in archive) {
-      if (!entry.isFile) continue;
-      final archivePath = entry.name.replaceAll(String.fromCharCode(92), '/');
-      final segments = archivePath.split('/');
-      if (archivePath.startsWith('/') ||
-          segments.isEmpty ||
-          segments.any((segment) => segment == '..' || segment == '.')) {
-        throw ArgumentError('ZIP 中包含不安全的文件路径');
-      }
-      // This editor currently supports root files and one optional wrapper
-      // folder. Nested asset directories are intentionally rejected rather
-      // than silently flattening paths and overwriting unrelated files.
-      if (segments.length > 2) {
-        throw ArgumentError('暂不支持多层目录：$archivePath');
-      }
-      final archiveName = segments.last;
-      if (archiveName.isEmpty || archiveName == 'project.json') continue;
+    for (var index = 0; index < fileEntries.length; index++) {
+      final entry = fileEntries[index];
+      final archiveName = normalizedPaths[index].last;
+      if (archiveName == 'project.json') continue;
       String safeName;
       try {
         safeName = validateFileName(archiveName);
@@ -396,7 +415,9 @@ button {
         throw ArgumentError('ZIP 中包含不支持的文件名：$archiveName');
       }
       final declaredSize = entry.size;
-      if (declaredSize < 0 || totalBytes + declaredSize > 25 * 1024 * 1024) {
+      if (declaredSize < 0 ||
+          declaredSize > 25 * 1024 * 1024 ||
+          totalBytes + declaredSize > 25 * 1024 * 1024) {
         throw ArgumentError('解压后的项目超过 25 MB，已取消导入');
       }
       if (entries.length >= 100) throw ArgumentError('项目文件不能超过 100 个');
