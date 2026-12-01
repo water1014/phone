@@ -3849,7 +3849,7 @@ class _ToolActivityViewState extends State<_ToolActivityView> {
           onDoubleTap: () => setState(() => _expanded = false),
           child: const Padding(
             padding: EdgeInsets.symmetric(vertical: 3, horizontal: 2),
-            child: const Text('工具调用', style: TextStyle(fontSize: 10, color: Color(0xFF888888), fontWeight: FontWeight.w500)),
+            child: Text('工具调用', style: TextStyle(fontSize: 10, color: Color(0xFF888888), fontWeight: FontWeight.w500)),
           ),
         ),
         if (_expanded)
@@ -3900,9 +3900,9 @@ class _ReasoningFoldState extends State<_ReasoningFold> {
           behavior: HitTestBehavior.opaque,
           onTap: () => setState(() => _expanded = true),
           onDoubleTap: () => setState(() => _expanded = false),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 2),
-            child: const Text('Thinking', style: TextStyle(fontSize: 10, color: Color(0xFF888888), fontWeight: FontWeight.w400)),
+          child: const Padding(
+            padding: EdgeInsets.symmetric(vertical: 3, horizontal: 2),
+            child: Text('Thinking', style: TextStyle(fontSize: 10, color: Color(0xFF888888), fontWeight: FontWeight.w400)),
           ),
         ),
         if (_expanded)
