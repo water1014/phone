@@ -254,6 +254,45 @@ button {
     return updated;
   }
 
+  static Future<WorkshopProject> renameFile(
+    String id,
+    String oldName,
+    String newName,
+  ) async {
+    final oldSafe = validateFileName(oldName);
+    final newSafe = validateFileName(newName);
+    if (oldSafe == 'index.html') throw StateError('不能重命名应用入口 index.html');
+    if (newSafe == 'index.html') throw StateError('不能覆盖应用入口 index.html');
+    if (oldSafe == newSafe) {
+      final unchanged = await getProject(id);
+      if (unchanged == null) throw StateError('项目不存在');
+      return unchanged;
+    }
+    final project = await getProject(id);
+    if (project == null) throw StateError('项目不存在');
+    if (!project.files.contains(oldSafe)) throw StateError('原文件不存在');
+    if (project.files.contains(newSafe)) throw StateError('目标文件名已存在');
+    final directory = await _projectDirectory(id);
+    final oldFile = File('${directory.path}/$oldSafe');
+    final newFile = File('${directory.path}/$newSafe');
+    if (!await oldFile.exists()) throw StateError('原文件已丢失');
+    await oldFile.rename(newFile.path);
+    try {
+      final updated = project.copyWith(
+        files: project.files.map((name) => name == oldSafe ? newSafe : name).toList(),
+        updatedAt: DateTime.now(),
+      );
+      await _writeMetadata(directory, updated);
+      await refreshPublished();
+      return updated;
+    } catch (_) {
+      if (await newFile.exists() && !await oldFile.exists()) {
+        await newFile.rename(oldFile.path);
+      }
+      rethrow;
+    }
+  }
+
   static Future<WorkshopProject> addFile(String id, String fileName) async {
     final safeName = validateFileName(fileName);
     final project = await getProject(id);
