@@ -42,7 +42,7 @@ function markdownTableToCsv(source:string):string{
  return data.map(row=>row.map(cell=>'"'+cell.replace(/"/g,'""')+'"').join(',')).join('\n');
 }export function extractChatFileBlocks(text:string,fallbackExtension?:string):ChatFileBlock[]{
  const out:ChatFileBlock[]=[];let m:RegExpExecArray|null;const re=customFilePattern();
- while((m=re.exec(text))!==null){const filename=(m[1]||m[2]||m[3]||"").trim();if(filename)out.push({filename:safeFilename(filename),content:m[4]||""})}
+ while((m=re.exec(text))!==null){const filename=(m[1]||m[2]||m[3]||"").trim();if(filename&&(m[4]||'').trim())out.push({filename:safeFilename(filename),content:m[4]||""})}
  if(out.length||!fallbackExtension)return out;
  const extension=fallbackExtension.toLowerCase();
  if(extension==='html'||extension==='htm'){
