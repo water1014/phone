@@ -72,9 +72,11 @@ class _AppFocusLockPageState extends State<AppFocusLockPage> {
     try {
       await AppFocusLockBridge.openAccessibilitySettings();
     } catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('无法打开无障碍设置：$error')),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('无法打开无障碍设置：$error')),
+        );
+      }
     }
   }
 
@@ -122,9 +124,11 @@ class _AppFocusLockPageState extends State<AppFocusLockPage> {
         setState(() {});
       }
     } catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('读取已安装应用失败：$error')),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('读取已安装应用失败：$error')),
+        );
+      }
     }
   }
 
