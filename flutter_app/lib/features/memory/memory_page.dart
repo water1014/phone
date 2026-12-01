@@ -180,55 +180,86 @@ class _MemoryPageState extends State<MemoryPage> {
     final content = TextEditingController(text: record?.content ?? '');
     final categories = _categories.skip(1).toList();
     var category = record?.category ?? initialCategory;
-    final result = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: Text(record == null ? '添加一条记忆' : '编辑记忆'),
-          content: SizedBox(
-            width: 420,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                TextField(
-                  controller: content,
-                  autofocus: true,
-                  minLines: 3,
-                  maxLines: 6,
-                  decoration: const InputDecoration(
-                    hintText: '写下希望宋祁长期记住的内容…',
-                    border: OutlineInputBorder(),
+    try {
+      final result = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (context, setDialogState) => AlertDialog(
+            title: Text(record == null ? '添加一条记忆' : '编辑记忆'),
+            content: SizedBox(
+              width: 420,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TextField(
+                    controller: content,
+                    autofocus: true,
+                    minLines: 3,
+                    maxLines: 6,
+                    decoration: const InputDecoration(
+                      hintText: '写下希望宋祁长期记住的内容…',
+                      border: OutlineInputBorder(),
+                    ),
                   ),
-                ),
-                const SizedBox(height: 14),
-                DropdownButtonFormField<String>(
-                  value: categories.contains(category) ? category : '重要记忆',
-                  decoration: const InputDecoration(labelText: '记忆分类', border: OutlineInputBorder()),
-                  items: categories.map((item) => DropdownMenuItem(value: item, child: Text(item))).toList(),
-                  onChanged: (value) {
-                    if (value != null) setDialogState(() => category = value);
-                  },
-                ),
-              ],
+                  const SizedBox(height: 14),
+                  DropdownButtonFormField<String>(
+                    value: categories.contains(category) ? category : '重要记忆',
+                    decoration: const InputDecoration(labelText: '记忆分类', border: OutlineInputBorder()),
+                    items: categories.map((item) => DropdownMenuItem(value: item, child: Text(item))).toList(),
+                    onChanged: (value) {
+                      if (value != null) setDialogState(() => category = value);
+                    },
+                  ),
+                ],
+              ),
             ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('取消')),
+              FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('保存')),
+            ],
           ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('取消')),
-            FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('保存')),
-          ],
+        ),
+      );
+      if (result != true || !mounted) return;
+      final value = content.text.trim();
+      if (value.isEmpty) return;
+      try {
+        if (record == null) {
+          await ChatMemoryStore.addManual(content: value, category: category);
+        } else {
+          await ChatMemoryStore.update(record.copyWith(content: value, category: category));
+        }
+        if (mounted) await _load();
+      } catch (error) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('保存记忆失败：$error'), behavior: SnackBarBehavior.floating),
+          );
+        }
+      }
+    } finally {
+      content.dispose();
+    }
+  }
+
+  Future<void> _openMemoryCurtain() async {
+    final result = await Navigator.of(context).push<String>(
+      MaterialPageRoute<String>(
+        builder: (_) => MemoryCurtainPage(
+          records: _records,
+          onOpenMemory: (id) => Navigator.of(context).pop(id),
+          onAddPeople: () => Navigator.of(context).pop('__add_people__'),
         ),
       ),
     );
-    if (result == true && content.text.trim().isNotEmpty) {
-      if (record == null) {
-        await ChatMemoryStore.addManual(content: content.text, category: category);
-      } else {
-        await ChatMemoryStore.update(record.copyWith(content: content.text.trim(), category: category));
-      }
-      await _load();
+    if (!mounted || result == null) return;
+    if (result == '__add_people__') {
+      await _editCategory('个人信息');
+      return;
     }
-    content.dispose();
+    final matches = _records.where((record) => record.id == result);
+    if (matches.isNotEmpty) await _showDetail(matches.first);
   }
 
   void _openHistoryMatch(ChatHistoryMatch match) {
@@ -451,29 +482,7 @@ class _MemoryPageState extends State<MemoryPage> {
                   confirmed: confirmed,
                   pending: pending,
                   onRules: _editMemorySettings,
-                  onVisualize: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                    builder: (_) => MemoryCurtainPage(
-                      records: _records,
-                      onOpenMemory: (id) {
-                        final matches = _records.where((record) => record.id == id);
-                        if (matches.isEmpty) return;
-                        final selected = matches.first;
-                        Navigator.of(context).pop();
-                        WidgetsBinding.instance.addPostFrameCallback((_) {
-                          if (mounted) _showDetail(selected);
-                        });
-                      },
-                      onAddPeople: () {
-                        // Close the visualization route before opening the editor.
-                        // Presenting a dialog from the covered MemoryPage route caused
-                        // navigator/overlay errors on some Android builds.
-                        Navigator.of(context).pop();
-                        WidgetsBinding.instance.addPostFrameCallback((_) {
-                          if (mounted) _editCategory('个人信息');
-                        });
-                      },
-                    ),
-                  )),
+                  onVisualize: _openMemoryCurtain,
                 ),
                 const SizedBox(height: 10),
                 TextField(
