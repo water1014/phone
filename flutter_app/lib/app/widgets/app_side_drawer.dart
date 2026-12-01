@@ -46,6 +46,7 @@ class _AppSideDrawerState extends State<AppSideDrawer> {
       _DrawerEntry('MCP', Icons.extension_outlined, 'mcp'),
       _DrawerEntry('工作流', Icons.account_tree_outlined, 'workflow'),
       _DrawerEntry('应用专注锁', Icons.lock_outline_rounded, 'app-lock'),
+      _DrawerEntry('主动状态', Icons.bolt_outlined, 'wakeup'),
       _DrawerEntry('工坊', Icons.construction_outlined, 'workshop'),
       _DrawerEntry('美化', Icons.palette_outlined, 'beautify'),
       _DrawerEntry('设置', Icons.settings_outlined, 'settings'),
@@ -83,6 +84,8 @@ class _AppSideDrawerState extends State<AppSideDrawer> {
       context.push('/workflow');
     } else if (entry.id == 'app-lock') {
       context.push('/app-lock');
+    } else if (entry.id == 'wakeup') {
+      context.push('/wakeup');
     } else if (entry.id == 'settings') {
       context.push('/settings');
     } else if (entry.id == 'worldbook') {
