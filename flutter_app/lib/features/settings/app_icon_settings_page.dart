@@ -23,7 +23,27 @@ class _AppIconSettingsPageState extends State<AppIconSettingsPage> {
   bool _loading = true, _busy = false;
 
   @override
-  void initState() { super.initState(); _load(); }
+  void initState() {
+    super.initState();
+    _load();
+    _recoverLostPickerData();
+  }
+
+  Future<void> _recoverLostPickerData() async {
+    try {
+      final response = await _picker.retrieveLostData();
+      if (response.isEmpty || !mounted) return;
+      final files = response.files;
+      if (files == null || files.isEmpty) {
+        final error = response.exception;
+        if (error != null) _toast('相册选择中断：${error.message ?? error.code}');
+        return;
+      }
+      await _processPicked(files.first);
+    } catch (error) {
+      if (mounted) _toast('恢复图片失败：$error');
+    }
+  }
 
   Future<void> _load() async {
     final prefs = await SharedPreferences.getInstance();
@@ -34,41 +54,85 @@ class _AppIconSettingsPageState extends State<AppIconSettingsPage> {
 
   Future<void> _choose() async {
     if (_busy) return;
+    setState(() => _busy = true);
     try {
-      final picked = await _picker.pickImage(source: ImageSource.gallery, imageQuality: 100);
+      final picked = await _picker.pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 92,
+        maxWidth: 2048,
+        maxHeight: 2048,
+      );
       if (picked == null || !mounted) return;
+      await _processPicked(picked, alreadyBusy: true);
+    } catch (e) {
+      if (mounted) _toast('选择图片失败：$e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _processPicked(XFile picked, {bool alreadyBusy = false}) async {
+    if (!mounted) return;
+    if (!alreadyBusy) setState(() => _busy = true);
+    try {
+      final source = File(picked.path);
+      if (!await source.exists()) throw Exception('找不到所选图片文件');
+      final length = await source.length();
+      if (length <= 0 || length > 25 * 1024 * 1024) {
+        throw Exception('图片为空或超过 25 MB，请换一张较小的图片');
+      }
       final cropped = await ImageCropper().cropImage(
         sourcePath: picked.path,
         compressFormat: ImageCompressFormat.png,
-        compressQuality: 100,
+        compressQuality: 88,
+        maxWidth: 1024,
+        maxHeight: 1024,
         aspectRatio: const CropAspectRatio(ratioX: 1, ratioY: 1),
         uiSettings: [
-          AndroidUiSettings(toolbarTitle: '裁剪桌面图标', toolbarColor: Colors.white,
-            toolbarWidgetColor: _ink, activeControlsWidgetColor: _ink,
-            backgroundColor: Colors.white, lockAspectRatio: true),
+          AndroidUiSettings(
+            toolbarTitle: '裁剪桌面图标',
+            toolbarColor: Colors.white,
+            toolbarWidgetColor: _ink,
+            activeControlsWidgetColor: _ink,
+            backgroundColor: Colors.white,
+            lockAspectRatio: true,
+            hideBottomControls: false,
+          ),
           IOSUiSettings(title: '裁剪桌面图标', aspectRatioLockEnabled: true),
         ],
       );
       if (cropped == null || !mounted) return;
-      setState(() => _busy = true);
+      final croppedFile = File(cropped.path);
+      if (!await croppedFile.exists()) throw Exception('裁剪结果不存在');
       final root = await getApplicationDocumentsDirectory();
       final dir = Directory('${root.path}/app_icon');
       await dir.create(recursive: true);
       final target = File('${dir.path}/custom_launcher.png');
-      await File(cropped.path).copy(target.path);
+      await croppedFile.copy(target.path);
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_key, target.path);
       if (!mounted) return;
       setState(() => _path = target.path);
-      final pinned = await _channel.invokeMethod<bool>('pinCustomAppShortcut', {'imagePath': target.path});
-      if (mounted) {
-        _toast(pinned == true
-          ? '已请求更新桌面快捷图标，请按系统提示确认。'
-          : '图片已保存，但当前系统不支持固定自定义快捷图标。');
+      try {
+        final pinned = await _channel.invokeMethod<bool>(
+          'pinCustomAppShortcut',
+          {'imagePath': target.path},
+        );
+        if (mounted) {
+          _toast(pinned == true
+            ? '图片已保存，已请求系统更新桌面快捷图标。'
+            : '图片已保存，但系统暂不支持固定自定义快捷图标。');
+        }
+      } on PlatformException catch (error) {
+        if (mounted) _toast('图片已保存，但桌面快捷图标更新失败：${error.message ?? error.code}');
+      } on MissingPluginException {
+        if (mounted) _toast('图片已保存，但当前安装包未包含快捷图标功能，请更新小窝。');
       }
     } catch (e) {
-      if (mounted) { _toast('处理失败：$e'); }
-    } finally { if (mounted) setState(() => _busy = false); }
+      if (mounted) _toast('处理图片失败：$e');
+    } finally {
+      if (mounted && !alreadyBusy) setState(() => _busy = false);
+    }
   }
 
   Future<void> _delete() async {
