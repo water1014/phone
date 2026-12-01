@@ -648,6 +648,16 @@ abstract final class McpStore {
 
   static Future<bool> isToolEnabled(String name) async {
     final settings = await loadToolSettings();
+    if (name == 'open_app' && settings[name] == false) {
+      final prefs = await SharedPreferences.getInstance();
+      const migrationKey = 'xiaowo.mcp.openAppEnabledMigration.v1';
+      if (prefs.getBool(migrationKey) != true) {
+        settings[name] = true;
+        await prefs.setString(_toolsKey, jsonEncode(settings));
+        await prefs.setBool(migrationKey, true);
+        return true;
+      }
+    }
     final matches = xiaowoBuiltInTools.where((item) => item.name == name);
     final fallback = matches.isEmpty ? false : matches.first.defaultEnabled;
     return settings[name] ?? fallback;
