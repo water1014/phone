@@ -721,7 +721,22 @@ class _WorkshopPreviewPageState extends State<WorkshopPreviewPage> {
       if (!await index.exists()) throw StateError('index.html 文件不存在');
       final controller = WebViewController();
       await controller.setJavaScriptMode(JavaScriptMode.unrestricted);
+      await controller.setBackgroundColor(const Color(0xFFFAFAFA));
       await controller.setNavigationDelegate(NavigationDelegate(
+        onPageFinished: (_) {
+          if (!mounted) return;
+          setState(() {
+            _loading = false;
+            _error = null;
+          });
+        },
+        onWebResourceError: (error) {
+          if (!mounted || error.isForMainFrame != true) return;
+          setState(() {
+            _loading = false;
+            _error = '预览页面加载失败：${error.description}';
+          });
+        },
         onNavigationRequest: (request) {
           final uri = Uri.tryParse(request.url);
           if (uri == null) return NavigationDecision.prevent;
@@ -737,8 +752,12 @@ class _WorkshopPreviewPageState extends State<WorkshopPreviewPage> {
         _controller = controller;
       });
       await controller.loadFile(index.path);
+      // Page completion and main-frame failures are handled by the delegate.
+      // Keep this fallback in case the platform does not emit a callback.
       if (!mounted) return;
-      setState(() => _loading = false);
+      if (_loading && _error == null) {
+        setState(() => _loading = false);
+      }
     } catch (error) {
       if (!mounted) return;
       setState(() {
