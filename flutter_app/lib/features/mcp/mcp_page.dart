@@ -60,8 +60,12 @@ class _McpPageState extends State<McpPage> {
   bool _enabled(String name, {bool fallback = false}) => _toolSettings[name] ?? fallback;
 
   Future<void> _toggleTool(String name, bool enabled) async {
-    await McpStore.setToolEnabled(name, enabled);
-    if (mounted) setState(() => _toolSettings[name] = enabled);
+    try {
+      await McpStore.setToolEnabled(name, enabled);
+      if (mounted) setState(() => _toolSettings[name] = enabled);
+    } catch (error) {
+      if (mounted) _notice('更新工具设置失败：$error');
+    }
   }
 
   Future<void> _addServer() async {
@@ -114,8 +118,12 @@ class _McpPageState extends State<McpPage> {
 
   Future<void> _toggleServer(McpServerRecord server, bool enabled) async {
     final next = _servers.map((item) => item.id == server.id ? item.copyWith(enabled: enabled) : item).toList();
-    await McpStore.saveServers(next);
-    if (mounted) setState(() => _servers = next);
+    try {
+      await McpStore.saveServers(next);
+      if (mounted) setState(() => _servers = next);
+    } catch (error) {
+      if (mounted) _notice('更新 MCP 服务失败：$error');
+    }
   }
 
   Future<void> _removeServer(McpServerRecord server) async {
@@ -129,8 +137,13 @@ class _McpPageState extends State<McpPage> {
     ));
     if (confirmed != true) return;
     final next = _servers.where((item) => item.id != server.id).toList();
-    await McpStore.saveServers(next); await McpStore.deleteServerSecret(server.id);
-    if (mounted) setState(() => _servers = next);
+    try {
+      await McpStore.saveServers(next);
+      await McpStore.deleteServerSecret(server.id);
+      if (mounted) setState(() => _servers = next);
+    } catch (error) {
+      if (mounted) _notice('移除 MCP 服务失败：$error');
+    }
   }
 
   Future<void> _clearCalls() async {
@@ -147,13 +160,21 @@ class _McpPageState extends State<McpPage> {
       ),
     );
     if (confirmed != true) return;
-    await McpStore.clearCalls();
-    if (mounted) setState(() => _calls = []);
+    try {
+      await McpStore.clearCalls();
+      if (mounted) setState(() => _calls = []);
+    } catch (error) {
+      if (mounted) _notice('清空调用记录失败：$error');
+    }
   }
 
   Future<void> _setConfirmWrites(bool value) async {
-    await McpStore.setConfirmWrites(value);
-    if (mounted) setState(() => _confirmWrites = value);
+    try {
+      await McpStore.setConfirmWrites(value);
+      if (mounted) setState(() => _confirmWrites = value);
+    } catch (error) {
+      if (mounted) _notice('保存安全设置失败：$error');
+    }
   }
 
   void _notice(String message) {
