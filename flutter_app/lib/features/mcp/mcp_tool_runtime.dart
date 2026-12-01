@@ -91,6 +91,95 @@ class McpToolRuntime {
     }
 
     switch (name) {
+      case 'list_schedules': {
+        final prefs = await SharedPreferences.getInstance();
+        final raw = prefs.getString('xiaowo.assistant.schedules.v1') ?? '[]';
+        final decoded = jsonDecode(raw);
+        if (decoded is! List) throw Exception('日程数据格式无法读取');
+        final from = (arguments['from'] as num?)?.toInt();
+        final to = (arguments['to'] as num?)?.toInt();
+        final items = decoded.whereType<Map>().map((item) => Map<String, dynamic>.from(item)).where((item) {
+          final timestamp = (item['timestamp'] as num?)?.toInt() ?? 0;
+          return (from == null || timestamp >= from) && (to == null || timestamp <= to);
+        }).toList()..sort((a, b) => ((a['timestamp'] as num?)?.toInt() ?? 0).compareTo((b['timestamp'] as num?)?.toInt() ?? 0));
+        return jsonEncode(items);
+      }
+      case 'add_schedule': {
+        final title = (arguments['title'] ?? '').toString().trim();
+        final timestamp = (arguments['timestamp'] as num?)?.toInt();
+        if (title.isEmpty) throw Exception('日程标题不能为空');
+        if (timestamp == null || timestamp.toString().length != 13) throw Exception('请提供 13 位 Unix 毫秒时间戳');
+        final date = DateTime.fromMillisecondsSinceEpoch(timestamp);
+        if (date.isBefore(DateTime.now().subtract(const Duration(minutes: 1)))) throw Exception('不能添加已经过去的日程');
+        final prefs = await SharedPreferences.getInstance();
+        final raw = prefs.getString('xiaowo.assistant.schedules.v1') ?? '[]';
+        final decoded = jsonDecode(raw);
+        if (decoded is! List) throw Exception('日程数据格式无法读取');
+        final id = 'sch_${DateTime.now().microsecondsSinceEpoch}';
+        final item = <String, dynamic>{
+          'id': id,
+          'title': title,
+          'timestamp': timestamp,
+          'note': (arguments['note'] ?? '').toString(),
+          'remind': false,
+          'done': false,
+          'createdAt': DateTime.now().millisecondsSinceEpoch,
+          'source': 'assistant',
+        };
+        final items = decoded.whereType<Map>().map((value) => Map<String, dynamic>.from(value)).toList()..add(item);
+        await prefs.setString('xiaowo.assistant.schedules.v1', jsonEncode(items));
+        return jsonEncode({'success': true, ...item, 'message': '已保存到小窝日程。当前版本先保存日程记录，尚未启用系统弹窗提醒。'});
+      }
+      case 'change_schedule': {
+        final id = (arguments['id'] ?? '').toString().trim();
+        if (id.isEmpty) throw Exception('请提供日程 ID');
+        final prefs = await SharedPreferences.getInstance();
+        final raw = prefs.getString('xiaowo.assistant.schedules.v1') ?? '[]';
+        final decoded = jsonDecode(raw);
+        if (decoded is! List) throw Exception('日程数据格式无法读取');
+        final items = decoded.whereType<Map>().map((value) => Map<String, dynamic>.from(value)).toList();
+        final index = items.indexWhere((item) => item['id'] == id);
+        if (index < 0) return jsonEncode({'success': false, 'message': '没有找到这个日程'});
+        if (arguments['delete'] == true) {
+          items.removeAt(index);
+          await prefs.setString('xiaowo.assistant.schedules.v1', jsonEncode(items));
+          return jsonEncode({'success': true, 'deleted': id});
+        }
+        final item = items[index];
+        if (arguments.containsKey('title')) item['title'] = (arguments['title'] ?? '').toString().trim();
+        if (arguments.containsKey('timestamp')) {
+          final timestamp = (arguments['timestamp'] as num?)?.toInt();
+          if (timestamp == null || timestamp.toString().length != 13) throw Exception('请提供 13 位 Unix 毫秒时间戳');
+          item['timestamp'] = timestamp;
+        }
+        if (arguments.containsKey('note')) item['note'] = (arguments['note'] ?? '').toString();
+        if (arguments.containsKey('done')) item['done'] = arguments['done'] == true;
+        await prefs.setString('xiaowo.assistant.schedules.v1', jsonEncode(items));
+        return jsonEncode({'success': true, ...item});
+      }
+      case 'add_alarm': {
+        final hour = (arguments['hour'] as num?)?.toInt();
+        final minute = (arguments['minute'] as num?)?.toInt();
+        if (hour == null || hour < 0 || hour > 23 || minute == null || minute < 0 || minute > 59) {
+          throw Exception('闹钟时间无效，小时需为 0 到 23，分钟需为 0 到 59');
+        }
+        final message = (arguments['message'] ?? '小窝闹钟').toString().trim();
+        final days = (arguments['days'] as List?)?.whereType<num>().map((value) => value.toInt()).toList();
+        if (days != null && days.any((day) => day < 1 || day > 7)) throw Exception('重复星期需为 1 到 7');
+        await XiaowoDeviceControlBridge.setSystemAlarm(
+          hour: hour,
+          minute: minute,
+          message: message.isEmpty ? '小窝闹钟' : message,
+          days: days,
+        );
+        return jsonEncode({
+          'success': true,
+          'hour': hour,
+          'minute': minute,
+          'days': days ?? <int>[],
+          'message': '已打开 Android 系统时钟的闹钟设置页面，请在系统时钟中确认并保存。',
+        });
+      }
       case 'read_device_info': {
         final info = await XiaowoDeviceControlBridge.deviceInfo();
         if (info.isEmpty) throw Exception('暂时无法读取手机设备信息');
