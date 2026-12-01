@@ -49,7 +49,6 @@ class ChatBeautifyPage extends StatefulWidget {
 }
 
 class _ChatBeautifyPageState extends State<ChatBeautifyPage> {
-  bool _busy = false;
   String _notice = '';
 
   Future<void> _update(ChatPreferences next) => ChatPreferenceStore.update(next);
@@ -321,7 +320,7 @@ class _ChatBeautifyPageState extends State<ChatBeautifyPage> {
       const SizedBox(width: 10),
       Expanded(child: Text(label, style: const TextStyle(fontSize: 11, color: _ink))),
       TextButton(
-        onPressed: _busy ? null : () => _pickBubbleImage(mine),
+        onPressed: () => _pickBubbleImage(mine),
         child: Text(exists ? '更换' : '上传'),
       ),
       if (exists)
