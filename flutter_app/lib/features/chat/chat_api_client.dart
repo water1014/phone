@@ -195,7 +195,7 @@ _DsmlPayload _parseDsmlPayload(String raw) {
 
   var visible = raw.replaceAll(
     RegExp(
-      r'<(?:\||｜)DSML(?:\||｜)\s*function_calls\s*>[\s\S]*?</(?:\||｜)DSML(?:\||｜)\s*function_calls\s*>',
+      r'<(?:\||｜)DSML(?:\||｜)\s*(?:function_calls|calls)\s*>[\s\S]*?</(?:\||｜)DSML(?:\||｜)\s*(?:function_calls|calls)\s*>',
       caseSensitive: false,
     ),
     '',
@@ -211,8 +211,8 @@ _DsmlPayload _parseDsmlPayload(String raw) {
 /// Holds only a possible split DSML marker between network chunks. Once a
 /// function_calls block begins, its entire payload is withheld from the UI.
 class _DsmlStreamFilter {
-  static const _openMarkers = ['<｜DSML｜function_calls>', '<|DSML|function_calls>'];
-  static const _closeMarkers = ['</｜DSML｜function_calls>', '</|DSML|function_calls>'];
+  static const _openMarkers = ['<｜DSML｜function_calls>', '<｜DSML｜ function_calls>', '<|DSML|function_calls>', '<|DSML| function_calls>', '<｜DSML｜calls>', '<｜DSML｜ calls>', '<|DSML|calls>', '<|DSML| calls>'];
+  static const _closeMarkers = ['</｜DSML｜function_calls>', '</｜DSML｜ function_calls>', '</|DSML|function_calls>', '</|DSML| function_calls>', '</｜DSML｜calls>', '</｜DSML｜ calls>', '</|DSML|calls>', '</|DSML| calls>'];
   String _pending = '';
   bool _insideCalls = false;
 
