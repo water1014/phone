@@ -330,8 +330,9 @@ class McpToolRuntime {
         final id = (arguments['contact_id'] ?? '').toString().trim();
         if (id.isEmpty) throw Exception('请提供联系人 ID');
         final contacts = await ContactStore.load();
-        final item = contacts.where((value) => value.id == id).firstOrNull;
-        if (item == null) throw Exception('没有找到这个联系人');
+        final matches = contacts.where((value) => value.id == id).toList();
+        if (matches.isEmpty) throw Exception('没有找到这个联系人');
+        final item = matches.first;
         return jsonEncode({
           'id': item.id, 'name': item.name, 'bio': item.bio,
           'persona_prompt': item.prompt, 'appearance_prompt': item.appearancePrompt,
