@@ -294,8 +294,12 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> with WidgetsBin
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.inactive || state == AppLifecycleState.paused || state == AppLifecycleState.detached) {
-      if (_dirty) unawaited(_save(quiet: true));
+      if (_dirty) unawaited(_saveQuietly());
     }
+  }
+
+  Future<void> _saveQuietly() async {
+    await _save(quiet: true);
   }
 
   void _markDirty(String value) {
@@ -303,7 +307,7 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> with WidgetsBin
     setState(() => _saveStatus = '有未保存的修改');
     _autoSaveTimer?.cancel();
     _autoSaveTimer = Timer(const Duration(milliseconds: 850), () {
-      if (mounted) unawaited(_save(quiet: true));
+      if (mounted) unawaited(_saveQuietly());
     });
   }
 
@@ -380,7 +384,7 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> with WidgetsBin
       if (changedAgain) {
         _autoSaveTimer?.cancel();
         _autoSaveTimer = Timer(const Duration(milliseconds: 500), () {
-          if (mounted) unawaited(_save(quiet: true));
+          if (mounted) unawaited(_saveQuietly());
         });
       }
       return !changedAgain;
