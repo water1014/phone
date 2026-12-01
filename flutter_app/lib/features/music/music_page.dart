@@ -255,30 +255,33 @@ class _MusicPageState extends State<MusicPage> {
     if (cookie.isNotEmpty) await _loadAccount(showError: false);
   }
 
-  Future<void> _loadAccount({bool showError = true}) async {
-    if (_cookie.isEmpty) return;
+  Future<bool> _loadAccount({bool showError = true}) async {
+    if (_cookie.isEmpty) return false;
     try {
       final status = await _api.loginStatus('', _cookie);
       final uid = MusicApiClient.userId(status);
       final data = status['data'];
-      final profile = data is Map ? data['profile'] : null;
+      final profile = data is Map ? data['profile'] : status['profile'];
       final nickname = profile is Map ? (profile['nickname'] ?? '').toString() : '';
-      if (uid == null) throw Exception('登录状态未通过验证，请重新扫码');
+      if (uid == null) throw Exception('网易云没有确认当前 Cookie 的登录身份，请重新扫码或检查 MUSIC_U');
       final playlists = await _api.playlists('', _cookie, uid);
-      if (!mounted) return;
+      if (!mounted) return false;
       setState(() {
         _loggedIn = true;
         _accountName = nickname;
         _playlists = playlists;
         _message = '';
       });
+      return true;
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted) return false;
       setState(() {
         _loggedIn = false;
+        _accountName = '';
         _playlists = [];
         _message = showError ? MusicApiClient.prettyError(e) : '';
       });
+      return false;
     }
   }
 
@@ -293,8 +296,17 @@ class _MusicPageState extends State<MusicPage> {
       await _secure.write(key: _cookieKey, value: cookie);
       if (!mounted) return;
       setState(() => _cookie = cookie);
-      await _loadAccount();
-      if (mounted) _toast('网易云已登录');
+      _backgroundCookie = cookie;
+      final verified = await _loadAccount();
+      if (!mounted) return;
+      if (verified) {
+        _toast('网易云账号验证成功');
+      } else {
+        await _secure.delete(key: _cookieKey);
+        _backgroundCookie = '';
+        setState(() => _cookie = '');
+        _toast(_message.isEmpty ? '登录凭据未通过验证，请重新扫码' : '登录失败：$_message');
+      }
     } catch (error) {
       if (mounted) _toast('保存网易云登录状态失败：${MusicApiClient.prettyError(error)}');
     }
