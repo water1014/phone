@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
 class WorkshopProject {
@@ -56,6 +57,12 @@ class WorkshopProject {
 
 class WorkshopStore {
   WorkshopStore._();
+
+  static final ValueNotifier<List<WorkshopProject>> publishedProjects = ValueNotifier(const []);
+
+  static Future<void> refreshPublished() async {
+    publishedProjects.value = await listProjects(publishedOnly: true);
+  }
 
   static Future<Directory> _root() async {
     final docs = await getApplicationDocumentsDirectory();
@@ -228,12 +235,14 @@ button {
     final directory = await _projectDirectory(id);
     final updated = project.copyWith(published: published, updatedAt: DateTime.now());
     await _writeMetadata(directory, updated);
+    await refreshPublished();
     return updated;
   }
 
   static Future<void> deleteProject(String id) async {
     final directory = await _projectDirectory(id);
     if (await directory.exists()) await directory.delete(recursive: true);
+    await refreshPublished();
   }
 
   static Future<void> _writeMetadata(Directory directory, WorkshopProject project) async {
