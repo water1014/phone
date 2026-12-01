@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -96,8 +97,9 @@ class _WorkshopPageState extends State<WorkshopPage> {
   Future<void> _exportProjectZip(WorkshopProject project) async {
     try {
       final bytes = await WorkshopStore.exportProjectZip(project.id);
+      final safeName = project.name.replaceAll(RegExp(r'[^a-zA-Z0-9_\-\u4e00-\u9fff]'), '_');
       final path = await FilePicker.platform.saveFile(
-        fileName: 'xiaowo-project.zip',
+        fileName: '${safeName.isEmpty ? 'xiaowo-project' : safeName}.zip',
         bytes: bytes,
         type: FileType.custom,
         allowedExtensions: const ['zip'],
@@ -112,6 +114,19 @@ class _WorkshopPageState extends State<WorkshopPage> {
   Future<void> _openEditor(String id) async {
     await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => WorkshopEditorPage(projectId: id)));
     if (mounted) await _load();
+  }
+
+  Future<void> _duplicate(WorkshopProject project) async {
+    try {
+      final copy = await WorkshopStore.duplicateProject(project.id);
+      if (!mounted) return;
+      await _load();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('已复制「${copy.name}」')));
+      await _openEditor(copy.id);
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('复制项目失败：$error')));
+    }
   }
 
   Future<void> _delete(WorkshopProject project) async {
@@ -234,11 +249,13 @@ class _WorkshopPageState extends State<WorkshopPage> {
           PopupMenuButton<String>(
             onSelected: (value) {
               if (value == 'edit') _openEditor(project.id);
+              if (value == 'duplicate') _duplicate(project);
               if (value == 'export') _exportProjectZip(project);
               if (value == 'delete') _delete(project);
             },
             itemBuilder: (_) => const [
               PopupMenuItem(value: 'edit', child: Text('编辑项目')),
+              PopupMenuItem(value: 'duplicate', child: Text('复制为新应用')),
               PopupMenuItem(value: 'export', child: Text('导出 ZIP 项目')),
               PopupMenuItem(value: 'delete', child: Text('删除项目')),
             ],
@@ -257,23 +274,61 @@ class WorkshopEditorPage extends StatefulWidget {
   State<WorkshopEditorPage> createState() => _WorkshopEditorPageState();
 }
 
-class _WorkshopEditorPageState extends State<WorkshopEditorPage> {
+class _WorkshopEditorPageState extends State<WorkshopEditorPage> with WidgetsBindingObserver {
   WorkshopProject? _project;
   String? _selectedFile;
   final TextEditingController _editor = TextEditingController();
   bool _loading = true;
   bool _saving = false;
+  bool _dirty = false;
+  Timer? _autoSaveTimer;
+  String _saveStatus = '已保存';
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _load();
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.inactive || state == AppLifecycleState.paused || state == AppLifecycleState.detached) {
+      if (_dirty) unawaited(_save(quiet: true));
+    }
+  }
+
+  void _markDirty(String value) {
+    if (!_dirty) setState(() => _dirty = true);
+    setState(() => _saveStatus = '有未保存的修改');
+    _autoSaveTimer?.cancel();
+    _autoSaveTimer = Timer(const Duration(milliseconds: 850), () {
+      if (mounted) unawaited(_save(quiet: true));
+    });
+  }
+
+  Future<void> _saveSnapshot(String projectId, String fileName, String content) async {
+    try {
+      await WorkshopStore.writeFile(projectId, fileName, content);
+    } catch (_) {}
+  }
+
+  @override
   void dispose() {
+    _autoSaveTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    final project = _project;
+    final fileName = _selectedFile;
+    if (_dirty && project != null && fileName != null) {
+      unawaited(_saveSnapshot(project.id, fileName, _editor.text));
+    }
     _editor.dispose();
     super.dispose();
+  }
+
+  Future<void> _handleBack() async {
+    final saved = await _save(quiet: true);
+    if (saved && mounted) Navigator.of(context).pop();
   }
 
   Future<void> _load() async {
@@ -288,6 +343,8 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> {
         _project = project;
         _selectedFile = selected;
         _editor.text = content;
+        _dirty = false;
+        _saveStatus = '已保存';
         _loading = false;
       });
     } catch (error) {
@@ -301,19 +358,35 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> {
     final project = _project;
     final fileName = _selectedFile;
     if (project == null || fileName == null || _saving) return false;
-    setState(() => _saving = true);
+    if (!_dirty) return true;
+    _autoSaveTimer?.cancel();
+    final snapshot = _editor.text;
+    setState(() {
+      _saving = true;
+      _saveStatus = '正在保存…';
+    });
     try {
-      final updated = await WorkshopStore.writeFile(project.id, fileName, _editor.text);
+      final updated = await WorkshopStore.writeFile(project.id, fileName, snapshot);
       if (!mounted) return false;
-      setState(() => _project = updated);
-      if (!quiet) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('文件已保存')),
-        );
+      final changedAgain = _editor.text != snapshot;
+      setState(() {
+        _project = updated;
+        _dirty = changedAgain;
+        _saveStatus = changedAgain ? '有新的修改待保存' : '已自动保存';
+      });
+      if (!quiet && !changedAgain) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('文件已保存')));
       }
-      return true;
+      if (changedAgain) {
+        _autoSaveTimer?.cancel();
+        _autoSaveTimer = Timer(const Duration(milliseconds: 500), () {
+          if (mounted) unawaited(_save(quiet: true));
+        });
+      }
+      return !changedAgain;
     } catch (error) {
       if (mounted) {
+        setState(() => _saveStatus = '保存失败');
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('保存失败，内容仍保留在编辑器中：$error')),
         );
@@ -334,6 +407,8 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> {
       setState(() {
         _selectedFile = name;
         _editor.text = content;
+        _dirty = false;
+        _saveStatus = '已保存';
       });
     } catch (error) {
       if (mounted) {
@@ -393,6 +468,8 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> {
       setState(() {
         _project = updated;
         if (_selectedFile == oldName) _selectedFile = newName.trim();
+        _dirty = false;
+        _saveStatus = '已保存';
       });
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('已重命名为 ${newName.trim()}')));
     } catch (error) {
@@ -427,6 +504,8 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> {
         if (_selectedFile == name) {
           _selectedFile = next;
           _editor.text = content;
+          _dirty = false;
+          _saveStatus = '已保存';
         }
       });
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('已删除 $name')));
@@ -451,6 +530,8 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> {
         _project = project;
         _selectedFile = name;
         _editor.text = content;
+        _dirty = false;
+        _saveStatus = '已保存';
       });
     } catch (error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('添加文件失败：$error')));
@@ -504,6 +585,8 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> {
         _project = project;
         _selectedFile = name;
         _editor.text = content;
+        _dirty = false;
+        _saveStatus = '已保存';
       });
     } catch (error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('导入文件失败：$error')));
@@ -573,6 +656,8 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> {
         _project = project;
         _selectedFile = name;
         _editor.text = content;
+        _dirty = false;
+        _saveStatus = '已保存';
       });
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('已导入 $name')));
     } catch (error) {
@@ -614,7 +699,12 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> {
   @override
   Widget build(BuildContext context) {
     final project = _project;
-    return Scaffold(
+    return PopScope<Object?>(
+      canPop: !_dirty && !_saving,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) unawaited(_handleBack());
+      },
+      child: Scaffold(
       backgroundColor: const Color(0xFFFAFAFA),
       appBar: AppBar(
         backgroundColor: const Color(0xFFFAFAFA),
@@ -637,6 +727,8 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> {
                 padding: const EdgeInsets.fromLTRB(14, 2, 14, 10),
                 child: Row(children: [
                   Expanded(child: Text(project.description.isEmpty ? '项目文件' : project.description, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, color: AppColors.muted))),
+                  Text(_saving ? '正在保存…' : _saveStatus, style: TextStyle(fontSize: 9, color: _dirty ? const Color(0xFF9A6B32) : AppColors.muted)),
+                  const SizedBox(width: 8),
                   _StatusTag(label: project.published ? '已发布' : '未发布', active: project.published),
                 ]),
               ),
@@ -701,6 +793,7 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> {
                     enableSuggestions: false,
                     style: const TextStyle(fontFamily: 'monospace', fontSize: 12, height: 1.55, color: Color(0xFF303030)),
                     decoration: const InputDecoration(contentPadding: EdgeInsets.all(14), border: InputBorder.none, hintText: '在这里编辑文件内容…'),
+                    onChanged: _markDirty,
                   ),
                 ),
               ),
@@ -715,6 +808,7 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> {
                 ]),
               ),
             ]),
+      ),
     );
   }
 }
