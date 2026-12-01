@@ -784,7 +784,7 @@ class McpToolRuntime {
         if (inLocal && await target.exists()) throw Exception('目标文件名已经存在：$newFilename');
         var renamedLocal = false;
         try {
-          if (inProject) await WorkshopStore.renameFile(project!.id, filename, newFilename);
+          if (inProject) await WorkshopStore.renameFile(project.id, filename, newFilename);
           if (inLocal) {
             await source.rename(target.path);
             renamedLocal = true;
