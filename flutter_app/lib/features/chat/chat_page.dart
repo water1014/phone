@@ -1776,12 +1776,17 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     }
     final selectedConversation = selected;
     if (selectedConversation == null) return;
-    if (selectedConversation.contactId.isNotEmpty) {
-      try { await ContactStore.setActive(selectedConversation.contactId); } catch (_) {}
-    }
     final saved = await ChatConversationStore.loadMessages(id);
     if (!mounted) return;
-    // Commit the active-window pointer only after its messages have loaded.
+    // Do not change the active contact or conversation pointer until the
+    // target history is available and the page can commit the switch.
+    if (selectedConversation.contactId.isNotEmpty) {
+      try {
+        await ContactStore.setActive(selectedConversation.contactId);
+      } catch (error) {
+        debugPrint('Active contact restore failed during chat switch: $error');
+      }
+    }
     await ChatConversationStore.switchTo(id);
     if (!mounted) return;
     setState(() {
