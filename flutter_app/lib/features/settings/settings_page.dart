@@ -28,6 +28,7 @@ class _SettingsPageState extends State<SettingsPage> {
   final _partnerName = TextEditingController();
   DateTime _relationshipDate = DateTime(2026, 10, 28);
   bool _loading = true;
+  String? _loadError;
   bool _savingProfile = false;
   bool _loadingStorage = false;
   int _selectedTab = -1;
@@ -52,42 +53,59 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Future<void> _load() async {
-    await ChatPreferenceStore.load();
-    final prefs = await SharedPreferences.getInstance();
-    final chat = ChatPreferenceStore.value.value;
-    final date = DateTime.tryParse(prefs.getString('xw_loveDate') ?? '');
-    final api = await ChatApiConfigStore.load();
-    if (!mounted) return;
-    setState(() {
-      _myName.text = chat.myName;
-      _partnerName.text = chat.partnerName;
-      _relationshipDate = date ?? DateTime(2026, 10, 28);
-      _apiProvider = switch (api.provider) {
-        'opencode' => 'OpenCode Go',
-        'openai' => 'OpenAI 兼容接口',
-        _ => 'DeepSeek 官方',
-      };
-      _apiModel = api.model;
-      _apiUrl = api.baseUrl;
-      _apiConfigured = api.apiKey.trim().isNotEmpty && api.baseUrl.trim().isNotEmpty && api.model.trim().isNotEmpty;
-      _loading = false;
+    if (mounted) setState(() {
+      _loading = true;
+      _loadError = null;
     });
-    _refreshStorage();
+    try {
+      await ChatPreferenceStore.load();
+      final prefs = await SharedPreferences.getInstance();
+      final chat = ChatPreferenceStore.value.value;
+      final date = DateTime.tryParse(prefs.getString('xw_loveDate') ?? '');
+      final api = await ChatApiConfigStore.load();
+      if (!mounted) return;
+      setState(() {
+        _myName.text = chat.myName;
+        _partnerName.text = chat.partnerName;
+        _relationshipDate = date ?? DateTime(2026, 10, 28);
+        _apiProvider = switch (api.provider) {
+          'opencode' => 'OpenCode Go',
+          'openai' => 'OpenAI 兼容接口',
+          _ => 'DeepSeek 官方',
+        };
+        _apiModel = api.model;
+        _apiUrl = api.baseUrl;
+        _apiConfigured = api.apiKey.trim().isNotEmpty && api.baseUrl.trim().isNotEmpty && api.model.trim().isNotEmpty;
+        _loading = false;
+      });
+      _refreshStorage();
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _loadError = error.toString();
+      });
+    }
   }
 
   Future<void> _saveProfile() async {
     if (_savingProfile) return;
     setState(() => _savingProfile = true);
-    final chat = ChatPreferenceStore.value.value;
-    await ChatPreferenceStore.update(chat.copyWith(
-      myName: _myName.text.trim().isEmpty ? '我' : _myName.text.trim(),
-      partnerName: _partnerName.text.trim().isEmpty ? '宋祁' : _partnerName.text.trim(),
-    ));
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('xw_loveDate', _relationshipDate.toIso8601String().substring(0, 10));
-    if (!mounted) return;
-    setState(() => _savingProfile = false);
-    _notice('档案已保存');
+    try {
+      final chat = ChatPreferenceStore.value.value;
+      await ChatPreferenceStore.update(chat.copyWith(
+        myName: _myName.text.trim().isEmpty ? '我' : _myName.text.trim(),
+        partnerName: _partnerName.text.trim().isEmpty ? '宋祁' : _partnerName.text.trim(),
+      ));
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('xw_loveDate', _relationshipDate.toIso8601String().substring(0, 10));
+      if (!mounted) return;
+      _notice('档案已保存');
+    } catch (error) {
+      if (mounted) _notice('保存失败：$error');
+    } finally {
+      if (mounted) setState(() => _savingProfile = false);
+    }
   }
 
   Future<void> _pickRelationshipDate() async {
@@ -176,10 +194,28 @@ class _SettingsPageState extends State<SettingsPage> {
     ),
     body: _loading
         ? const Center(child: CircularProgressIndicator(strokeWidth: 2))
-        : AnimatedSwitcher(
-            duration: const Duration(milliseconds: 180),
-            child: _selectedTab < 0 ? _settingsHome() : _selectedTabContent(),
-          ),
+        : _loadError != null
+            ? Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(28),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.cloud_off_outlined, size: 32, color: _muted),
+                      const SizedBox(height: 12),
+                      const Text('设置暂时无法读取', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: _ink)),
+                      const SizedBox(height: 6),
+                      Text(_loadError!, textAlign: TextAlign.center, style: const TextStyle(fontSize: 11, color: _muted)),
+                      const SizedBox(height: 14),
+                      OutlinedButton(onPressed: _load, child: const Text('重试')),
+                    ],
+                  ),
+                ),
+              )
+            : AnimatedSwitcher(
+                duration: const Duration(milliseconds: 180),
+                child: _selectedTab < 0 ? _settingsHome() : _selectedTabContent(),
+              ),
   );
 
   String _detailTitle(int index) => switch (index) {
