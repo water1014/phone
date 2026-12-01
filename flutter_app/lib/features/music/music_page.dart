@@ -832,7 +832,7 @@ class _MusicPageState extends State<MusicPage> {
 
   void _joinTogetherRoom() {
     final code = _joinRoomController.text.trim();
-    if (!RegExp(r'^\\d{6}
+    if (!RegExp(r'^\d{6}$').hasMatch(code)) {
     if (!_loggedIn) {
       return Center(child: Padding(
         padding: const EdgeInsets.all(28),
