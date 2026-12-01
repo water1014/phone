@@ -1283,9 +1283,16 @@ class _MusicPageState extends State<MusicPage> {
                         if (!_audioInitializing) ...[
                           const SizedBox(height: 16),
                           OutlinedButton.icon(
-                            onPressed: _initializePage,
-                            icon: const Icon(Icons.refresh_rounded, size: 17),
-                            label: const Text('重新连接'),
+                            onPressed: () {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('系统音乐服务初始化失败后不能在当前进程重复初始化。请从最近任务中完全关闭小窝，再重新打开。'),
+                                  duration: Duration(seconds: 5),
+                                ),
+                              );
+                            },
+                            icon: const Icon(Icons.restart_alt_rounded, size: 17),
+                            label: const Text('查看重启方法'),
                           ),
                         ],
                       ]),
