@@ -99,7 +99,7 @@ class _ContactsPageState extends State<ContactsPage> {
     if (!mounted) return;
     setState(() => _activeId = record.id);
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('已将「${record.name}」设为当前聊天对象')));
-    context.go('/chat');
+    context.push('/chat');
   }
 
   Future<void> _delete(ContactRecord record) async {
