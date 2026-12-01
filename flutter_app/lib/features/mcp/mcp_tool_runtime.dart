@@ -8,6 +8,8 @@ import '../app_lock/app_focus_lock_messages.dart';
 import '../device/device_control_bridge.dart';
 import '../music/music_page.dart';
 import '../workshop/workshop_store.dart';
+import '../contacts/contact_store.dart';
+import '../worldbook/worldbook_store.dart';
 
 typedef ToolApproval = Future<bool> Function(String title, String detail);
 
@@ -311,6 +313,98 @@ class McpToolRuntime {
           'days': days ?? <int>[],
           'message': '已打开 Android 系统时钟的闹钟设置页面，请在系统时钟中确认并保存。',
         });
+      }
+      case 'list_contacts': {
+        final contacts = await ContactStore.load();
+        final activeId = await ContactStore.activeId();
+        return jsonEncode({
+          'active_contact_id': activeId,
+          'contacts': contacts.map((item) => {
+            'id': item.id, 'name': item.name, 'bio': item.bio,
+            'handle': item.handle, 'group': item.group, 'kind': item.kind,
+            'is_active': item.id == activeId,
+          }).toList(),
+        });
+      }
+      case 'read_contact_profile': {
+        final id = (arguments['contact_id'] ?? '').toString().trim();
+        if (id.isEmpty) throw Exception('请提供联系人 ID');
+        final contacts = await ContactStore.load();
+        final item = contacts.where((value) => value.id == id).firstOrNull;
+        if (item == null) throw Exception('没有找到这个联系人');
+        return jsonEncode({
+          'id': item.id, 'name': item.name, 'bio': item.bio,
+          'persona_prompt': item.prompt, 'appearance_prompt': item.appearancePrompt,
+          'image_prompt': item.imagePrompt, 'negative_image_prompt': item.negativeImagePrompt,
+          'greeting': item.greeting, 'group': item.group, 'kind': item.kind,
+        });
+      }
+      case 'search_worldbook': {
+        final query = (arguments['query'] ?? '').toString().trim().toLowerCase();
+        if (query.isEmpty) throw Exception('请提供世界书搜索关键词');
+        final limit = ((arguments['limit'] as num?)?.toInt() ?? 10).clamp(1, 30);
+        final entries = await WorldbookStore.loadEntries();
+        final matches = entries.where((item) =>
+          [item.title, item.content, item.keys, item.secondaryKeys, item.category, item.bookName]
+            .any((value) => value.toLowerCase().contains(query))
+        ).take(limit).map((item) => {
+          'id': item.id, 'title': item.title, 'content': item.content,
+          'keys': item.keys, 'secondary_keys': item.secondaryKeys,
+          'scope': item.scope, 'category': item.category,
+          'book_name': item.bookName, 'enabled': item.enabled,
+        }).toList();
+        return jsonEncode({'count': matches.length, 'entries': matches});
+      }
+      case 'list_ledger_entries': {
+        final prefs = await SharedPreferences.getInstance();
+        final raw = prefs.getString('xiaowo.ledger.entries.v1') ?? '[]';
+        final decoded = jsonDecode(raw);
+        if (decoded is! List) throw Exception('账本数据格式无法读取');
+        final month = (arguments['month'] ?? '').toString().trim();
+        final limit = ((arguments['limit'] as num?)?.toInt() ?? 30).clamp(1, 100);
+        final items = decoded.whereType<Map>().map((item) => Map<String, dynamic>.from(item)).where((item) {
+          if (month.isEmpty) return true;
+          final date = (item['date'] ?? item['day'] ?? '').toString();
+          return date.startsWith(month);
+        }).toList()..sort((a, b) => (b['date'] ?? '').toString().compareTo((a['date'] ?? '').toString()));
+        return jsonEncode({'count': items.length, 'entries': items.take(limit).toList()});
+      }
+      case 'read_mood_history': {
+        final prefs = await SharedPreferences.getInstance();
+        final raw = prefs.getString('xiaowo.mood.entries.v1') ?? '[]';
+        final decoded = jsonDecode(raw);
+        if (decoded is! List) throw Exception('心情记录格式无法读取');
+        final limit = ((arguments['limit'] as num?)?.toInt() ?? 30).clamp(1, 100);
+        final items = decoded.whereType<Map>().toList()
+          ..sort((a, b) => (b['created'] ?? '').toString().compareTo((a['created'] ?? '').toString()));
+        return jsonEncode({'count': items.length, 'entries': items.take(limit).toList()});
+      }
+      case 'list_moments': {
+        final prefs = await SharedPreferences.getInstance();
+        final raw = prefs.getString('xiaowo.moments.posts.v1') ?? '[]';
+        final decoded = jsonDecode(raw);
+        if (decoded is! List) throw Exception('动态数据格式无法读取');
+        final limit = ((arguments['limit'] as num?)?.toInt() ?? 20).clamp(1, 100);
+        final items = decoded.whereType<Map>().toList()
+          ..sort((a, b) => (b['createdAt'] ?? '').toString().compareTo((a['createdAt'] ?? '').toString()));
+        return jsonEncode({'count': items.length, 'posts': items.take(limit).toList()});
+      }
+      case 'read_wakeup_state': {
+        final prefs = await SharedPreferences.getInstance();
+        final state = jsonDecode(prefs.getString('xiaowo.wakeup.state.v1') ?? '{}');
+        final events = jsonDecode(prefs.getString('xiaowo.wakeup.events.v1') ?? '[]');
+        return jsonEncode({
+          'state': state is Map ? state : {},
+          'recent_events': events is List ? events.take(20).toList() : [],
+          'background_scheduler_enabled': false,
+          'note': '当前读取的是本地状态配置；真正的 Android 后台唤醒调度尚未接入。',
+        });
+      }
+      case 'list_workflows': {
+        final prefs = await SharedPreferences.getInstance();
+        final decoded = jsonDecode(prefs.getString('xiaowo.workflows.v1') ?? '[]');
+        if (decoded is! List) throw Exception('工作流数据格式无法读取');
+        return jsonEncode(decoded);
       }
       case 'read_current_app': {
         final app = await XiaowoDeviceControlBridge.currentApp();
