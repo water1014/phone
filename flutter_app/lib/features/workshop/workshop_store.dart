@@ -1,5 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:archive/archive.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
@@ -253,6 +256,70 @@ button {
     final directory = await _projectDirectory(id);
     if (await directory.exists()) await directory.delete(recursive: true);
     await refreshPublished();
+  }
+
+  static Future<Uint8List> exportProjectZip(String id) async {
+    final project = await getProject(id);
+    if (project == null) throw StateError('项目不存在');
+    final directory = await _projectDirectory(id);
+    final archive = Archive();
+    for (final name in project.files) {
+      final safeName = validateFileName(name);
+      final file = File('${directory.path}/$safeName');
+      if (!await file.exists()) continue;
+      final bytes = await file.readAsBytes();
+      archive.addFile(ArchiveFile(safeName, bytes.length, bytes));
+    }
+    final metadata = utf8.encode(const JsonEncoder.withIndent('  ').convert(project.toJson()));
+    archive.addFile(ArchiveFile('project.json', metadata.length, metadata));
+    final encoded = ZipEncoder().encode(archive);
+    if (encoded == null) throw StateError('压缩项目失败');
+    return Uint8List.fromList(encoded);
+  }
+
+  static Future<WorkshopProject> importProjectZip({
+    required Uint8List bytes,
+    required String name,
+  }) async {
+    if (bytes.isEmpty || bytes.length > 25 * 1024 * 1024) {
+      throw ArgumentError('ZIP 文件为空或超过 25 MB');
+    }
+    final archive = ZipDecoder().decodeBytes(bytes);
+    final entries = <String, List<int>>{};
+    var totalBytes = 0;
+    for (final entry in archive) {
+      if (!entry.isFile || entry.name == 'project.json' || entry.name.contains('/')) continue;
+      String safeName;
+      try {
+        safeName = validateFileName(entry.name);
+      } catch (_) {
+        continue;
+      }
+      final data = entry.content;
+      if (data is! List<int>) continue;
+      totalBytes += data.length;
+      if (totalBytes > 25 * 1024 * 1024) {
+        throw ArgumentError('解压后的项目超过 25 MB，已取消导入');
+      }
+      if (entries.length >= 100) throw ArgumentError('项目文件不能超过 100 个');
+      entries[safeName] = List<int>.from(data);
+    }
+    if (entries.isEmpty || !entries.containsKey('index.html')) {
+      throw ArgumentError('ZIP 中没有找到有效的 index.html 项目入口');
+    }
+    final project = await createProject(name: name);
+    try {
+      final directory = await _projectDirectory(project.id);
+      for (final entry in entries.entries) {
+        await File('${directory.path}/${entry.key}').writeAsBytes(entry.value, flush: true);
+      }
+      final updated = project.copyWith(files: entries.keys.toList(), updatedAt: DateTime.now());
+      await _writeMetadata(directory, updated);
+      return updated;
+    } catch (_) {
+      await deleteProject(project.id);
+      rethrow;
+    }
   }
 
   static Future<void> _writeMetadata(Directory directory, WorkshopProject project) async {
