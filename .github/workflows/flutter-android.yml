@@ -86,6 +86,298 @@ jobs:
           manifest.write_text(source)
           print("Configured Android media playback foreground service")
           PY
+      - name: Configure app focus lock accessibility service
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          source = manifest.read_text()
+          permission = '    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"/>'
+          if "android.permission.QUERY_ALL_PACKAGES" not in source:
+              source = source.replace("<application", permission + "\\n    <application", 1)
+
+          package_line = re.search(r"(?m)^package\\s+([A-Za-z0-9_.]+)", source)
+          main_activity = next(Path("android/app/src/main/kotlin").rglob("MainActivity.kt"), None)
+          if main_activity is None:
+              raise SystemExit("Generated Flutter MainActivity.kt was not found")
+          kotlin = main_activity.read_text()
+          package_match = re.search(r"(?m)^package\\s+([A-Za-z0-9_.]+)", kotlin)
+          if package_match is None:
+              raise SystemExit("Could not determine generated Android package")
+          package_name = package_match.group(1)
+          service_class = package_name + ".AppFocusLockAccessibilityService"
+
+          if "AppFocusLockAccessibilityService" not in source:
+              source = source.replace("</application>", """
+                  <service
+                      android:name=".AppFocusLockAccessibilityService"
+                      android:label="小窝应用专注锁"
+                      android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
+                      android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.accessibilityservice.AccessibilityService" />
+                      </intent-filter>
+                      <meta-data
+                          android:name="android.accessibilityservice"
+                          android:resource="@xml/app_focus_lock_service" />
+                  </service>
+              </application>""", 1)
+          manifest.write_text(source)
+
+          xml_dir = Path("android/app/src/main/res/xml")
+          xml_dir.mkdir(parents=True, exist_ok=True)
+          (xml_dir / "app_focus_lock_service.xml").write_text("""<?xml version="1.0" encoding="utf-8"?>
+          <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+              android:accessibilityEventTypes="typeWindowStateChanged"
+              android:accessibilityFeedbackType="feedbackGeneric"
+              android:notificationTimeout="100"
+              android:canRetrieveWindowContent="false"
+              android:description="@string/app_focus_lock_service_description" />
+          """)
+          values = Path("android/app/src/main/res/values")
+          values.mkdir(parents=True, exist_ok=True)
+          strings = values / "strings.xml"
+          current = strings.read_text() if strings.exists() else '<?xml version="1.0" encoding="utf-8"?>\\n<resources>\\n</resources>\\n'
+          if "app_focus_lock_service_description" not in current:
+              current = current.replace("</resources>", '    <string name="app_focus_lock_service_description">在打开被锁定的应用时显示专注提醒。</string>\\n</resources>')
+          strings.write_text(current)
+
+          activity_body = r'''
+          class MainActivity : FlutterActivity() {
+              override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+                  super.configureFlutterEngine(flutterEngine)
+                  MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.water1014.xiaowo/device_control")
+                      .setMethodCallHandler { call, result ->
+                          when (call.method) {
+                              "listLaunchableApps" -> {
+                                  try {
+                                      val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                                      val apps = packageManager.queryIntentActivities(intent, PackageManager.MATCH_ALL)
+                                          .map { info ->
+                                              mapOf(
+                                                  "name" to info.loadLabel(packageManager).toString(),
+                                                  "packageName" to info.activityInfo.packageName
+                                              )
+                                          }
+                                          .filter { it["packageName"] != packageName }
+                                          .distinctBy { it["packageName"] }
+                                          .sortedBy { it["name"]?.lowercase() }
+                                      result.success(apps)
+                                  } catch (error: Exception) {
+                                      result.error("APP_LIST_FAILED", error.message, null)
+                                  }
+                              }
+                              "openAccessibilitySettings" -> {
+                                  startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                                  result.success(null)
+                              }
+                              "isFocusLockServiceEnabled" -> {
+                                  val enabled = Settings.Secure.getString(
+                                      contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+                                  )?.contains(ComponentName(this, AppFocusLockAccessibilityService::class.java).flattenToString(), true) == true
+                                  result.success(enabled)
+                              }
+                              else -> result.notImplemented()
+                          }
+                      }
+              }
+          }
+          '''
+          imports = """
+          import android.content.ComponentName
+          import android.content.Intent
+          import android.provider.Settings
+          import android.content.pm.PackageManager
+          import io.flutter.embedding.engine.FlutterEngine
+          import io.flutter.plugin.common.MethodChannel
+          """
+          if "configureFlutterEngine" not in kotlin:
+              kotlin = kotlin.replace("import io.flutter.embedding.android.FlutterActivity", "import io.flutter.embedding.android.FlutterActivity\\n" + imports.strip())
+              kotlin = re.sub(r"class MainActivity\\s*:\\s*FlutterActivity\\(\\)", activity_body, kotlin)
+              main_activity.write_text(kotlin)
+
+          service_source = r'''
+          package __PACKAGE__
+
+          import android.accessibilityservice.AccessibilityService
+          import android.graphics.Color
+          import android.graphics.PixelFormat
+          import android.graphics.Typeface
+          import android.graphics.drawable.GradientDrawable
+          import android.content.Intent
+          import android.view.Gravity
+          import android.view.WindowManager
+          import android.view.accessibility.AccessibilityEvent
+          import android.widget.Button
+          import android.widget.FrameLayout
+          import android.widget.LinearLayout
+          import android.widget.TextView
+          import android.content.Context
+          import android.os.Build
+          import android.view.View
+          import org.json.JSONArray
+          import org.json.JSONObject
+          import java.time.Instant
+          import kotlin.random.Random
+
+          class AppFocusLockAccessibilityService : AccessibilityService() {
+              private var windowManager: WindowManager? = null
+              private var overlay: View? = null
+              private var activePackage: String? = null
+
+              override fun onServiceConnected() {
+                  super.onServiceConnected()
+                  windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
+              }
+
+              override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+                  if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
+                  val current = event.packageName?.toString() ?: return
+                  if (current == packageName) return
+                  val lock = findActiveLock(current)
+                  if (lock != null) {
+                      if (activePackage != current) showLockCard(lock)
+                  } else {
+                      hideLockCard()
+                  }
+              }
+
+              private fun findActiveLock(target: String): JSONObject? {
+                  val prefs = getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+                  val raw = prefs.getString("flutter.xiaowo.app_focus_locks.v1", "[]") ?: "[]"
+                  return try {
+                      val list = JSONArray(raw)
+                      val now = System.currentTimeMillis()
+                      for (i in 0 until list.length()) {
+                          val item = list.optJSONObject(i) ?: continue
+                          if (item.optString("packageName") != target) continue
+                          val expiry = runCatching { Instant.parse(item.optString("until")).toEpochMilli() }.getOrDefault(0L)
+                          if (expiry > now) return item
+                      }
+                      null
+                  } catch (_: Exception) { null }
+              }
+
+              private fun showLockCard(lock: JSONObject) {
+                  hideLockCard()
+                  val appName = lock.optString("appName", "这个应用")
+                  val until = runCatching { Instant.parse(lock.optString("until")).toEpochMilli() }.getOrDefault(System.currentTimeMillis())
+                  val remaining = ((until - System.currentTimeMillis()).coerceAtLeast(0L) / 60000L)
+                  val messages = listOf(
+                      "先别急着点进去。留一点时间给自己，等会儿再决定也不迟。",
+                      "我替你把这里按了暂停。喝口水，伸个懒腰，我们待会儿再回来。",
+                      "你刚刚不是说想少刷一会儿吗？我帮你记着这件事。",
+                      "今天已经看了不少啦。把注意力还给眼前的生活一小会儿，好不好？",
+                      "我没有要没收你的手机，只是想帮你守住刚刚定下的小约定。",
+                      "先陪我离开这里几分钟。等心里那股想点开的劲儿过去，再做选择。"
+                  )
+                  val message = messages[Random.nextInt(messages.size)]
+                  val root = FrameLayout(this).apply {
+                      setBackgroundColor(Color.argb(218, 16, 18, 22))
+                      isClickable = true
+                  }
+                  val card = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      setPadding(dp(24), dp(24), dp(24), dp(20))
+                      background = GradientDrawable().apply {
+                          setColor(Color.WHITE)
+                          cornerRadius = dp(24).toFloat()
+                      }
+                      elevation = dp(12).toFloat()
+                  }
+                  val eyebrow = TextView(this).apply {
+                      text = "SONG QI  ·  专注时间"
+                      textSize = 10f
+                      letterSpacing = .12f
+                      setTextColor(Color.rgb(130, 134, 142))
+                  }
+                  val title = TextView(this).apply {
+                      text = appName
+                      textSize = 21f
+                      typeface = Typeface.DEFAULT_BOLD
+                      setTextColor(Color.rgb(30, 32, 36))
+                      setPadding(0, dp(12), 0, dp(10))
+                  }
+                  val body = TextView(this).apply {
+                      text = message
+                      textSize = 15f
+                      setLineSpacing(dp(5).toFloat(), 1f)
+                      setTextColor(Color.rgb(76, 80, 88))
+                  }
+                  val time = TextView(this).apply {
+                      text = "专注锁还剩约 $remaining 分钟"
+                      textSize = 11f
+                      setTextColor(Color.rgb(139, 143, 150))
+                      setPadding(0, dp(18), 0, dp(14))
+                  }
+                  val button = Button(this).apply {
+                      text = "先回到桌面"
+                      isAllCaps = false
+                      setTextColor(Color.WHITE)
+                      background = GradientDrawable().apply {
+                          setColor(Color.rgb(35, 38, 44))
+                          cornerRadius = dp(14).toFloat()
+                      }
+                      setOnClickListener {
+                          hideLockCard()
+                          val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+                              .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                          startActivity(home)
+                      }
+                  }
+                  card.addView(eyebrow)
+                  card.addView(title)
+                  card.addView(body)
+                  card.addView(time)
+                  card.addView(button, LinearLayout.LayoutParams(
+                      LinearLayout.LayoutParams.MATCH_PARENT, dp(48)
+                  ))
+                  val cardParams = FrameLayout.LayoutParams(
+                      (resources.displayMetrics.widthPixels - dp(40)).coerceAtMost(dp(420)),
+                      FrameLayout.LayoutParams.WRAP_CONTENT,
+                      Gravity.CENTER
+                  )
+                  root.addView(card, cardParams)
+                  val params = WindowManager.LayoutParams(
+                      WindowManager.LayoutParams.MATCH_PARENT,
+                      WindowManager.LayoutParams.MATCH_PARENT,
+                      WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                      WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                      PixelFormat.TRANSLUCENT
+                  ).apply { gravity = Gravity.CENTER }
+                  try {
+                      windowManager?.addView(root, params)
+                      overlay = root
+                      activePackage = lock.optString("packageName")
+                  } catch (_: Exception) {
+                      overlay = null
+                      activePackage = null
+                  }
+              }
+
+              private fun hideLockCard() {
+                  val view = overlay ?: return
+                  runCatching { windowManager?.removeView(view) }
+                  overlay = null
+                  activePackage = null
+              }
+
+              private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+              override fun onInterrupt() { hideLockCard() }
+
+              override fun onDestroy() {
+                  hideLockCard()
+                  super.onDestroy()
+              }
+          }
+          '''
+          service_file = main_activity.parent / "AppFocusLockAccessibilityService.kt"
+          service_file.write_text(service_source.replace("__PACKAGE__", package_name))
+          print("Configured installed-app picker and Android accessibility app-focus overlay")
+          PY
       - name: Set Android compile SDK for all modules
         run: |
           python3 - <<'PY'
