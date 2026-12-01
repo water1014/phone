@@ -60,7 +60,7 @@ class WorkshopProject {
 class WorkshopStore {
   WorkshopStore._();
 
-  static final ValueNotifier<List<WorkshopProject>> publishedProjects = ValueNotifier(const []);
+  static final ValueNotifier<List<WorkshopProject>> publishedProjects = ValueNotifier(const []);\n  static final ValueNotifier<String?> appDataChanged = ValueNotifier(null);
 
   static Future<void> refreshPublished() async {
     try {
@@ -236,7 +236,7 @@ button {
     if (utf8.encode(encoded).length > 256 * 1024) {
       throw StateError('应用数据不能超过 256 KB');
     }
-    return writeFile(id, 'data.json', encoded);
+    final updated = await writeFile(id, 'data.json', encoded);\n    appDataChanged.value = id;\n    return updated;
   }
 
   static Future<String> readAppContext(String id) async {
