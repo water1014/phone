@@ -262,7 +262,7 @@ jobs:
               }
 
               private fun parseExpiry(value: String): Long = runCatching {
-                  SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS", Locale.US).parse(value)?.time ?: 0L
+                  SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSXXX", Locale.US).parse(value)?.time ?: 0L
               }.getOrDefault(0L)
 
               private fun showLockCard(lock: JSONObject) {
@@ -278,7 +278,8 @@ jobs:
                       "我没有要没收你的手机，只是想帮你守住刚刚定下的小约定。",
                       "先陪我离开这里几分钟。等心里那股想点开的劲儿过去，再做选择。"
                   )
-                  val message = messages[Random.nextInt(messages.size)]
+                  val savedMessages = lock.optJSONArray("messages")
+                  val message = if (savedMessages != null && savedMessages.length() > 0) savedMessages.optString(Random.nextInt(savedMessages.length())) else messages[Random.nextInt(messages.size)]
                   val root = FrameLayout(this).apply {
                       setBackgroundColor(Color.argb(218, 16, 18, 22))
                       isClickable = true
