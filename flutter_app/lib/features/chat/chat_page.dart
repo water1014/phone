@@ -1351,8 +1351,14 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
           committedOutput = true;
           await stagedSource.rename(sourceFile.path);
           committedSource = true;
-          if (backedUpOutput && await backupOutput.exists()) await backupOutput.delete();
-          if (backedUpSource && await backupSource.exists()) await backupSource.delete();
+          // Backup cleanup is best-effort and must not roll back a
+          // successfully committed artifact if deleting a backup fails.
+          if (backedUpOutput && await backupOutput.exists()) {
+            try { await backupOutput.delete(); } catch (_) {}
+          }
+          if (backedUpSource && await backupSource.exists()) {
+            try { await backupSource.delete(); } catch (_) {}
+          }
         } catch (_) {
           if (committedOutput && await outputFile.exists()) await outputFile.delete();
           if (committedSource && await sourceFile.exists()) await sourceFile.delete();
