@@ -172,6 +172,26 @@ jobs:
             fi
           done
           exit 1
+      - name: Verify APK identity and signing certificate
+        working-directory: flutter_app
+        run: |
+          APK="build/app/outputs/flutter-apk/app-debug.apk"
+          BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          echo "=== APK package/version ==="
+          "$BUILD_TOOLS/aapt" dump badging "$APK" | grep -E "^package:|^sdkVersion:|^targetSdkVersion:"
+          "$BUILD_TOOLS/aapt" dump badging "$APK" | grep -q "name='com.water1014.xiaowo'.*versionCode='101'"
+          echo "=== APK signing certificate SHA-256 ==="
+          CERT_OUTPUT="$("$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK")"
+          echo "$CERT_OUTPUT"
+          ACTUAL_CERT_SHA256="$(printf '%s\n' "$CERT_OUTPUT" | sed -n 's/.*SHA-256 digest: //p' | head -n 1 | tr '[:lower:]' '[:upper:]')"
+          EXPECTED_CERT_SHA256="8EBE1F02F03C674C4AE1EF2FD40BBD09B6E18F1D2B1C3EE411E825C344C2A988"
+          if [ "$ACTUAL_CERT_SHA256" != "$EXPECTED_CERT_SHA256" ]; then
+            echo "::error::APK signing certificate does not match the existing Xiaowo installation. Refusing to publish an incompatible upgrade APK."
+            echo "Expected: $EXPECTED_CERT_SHA256"
+            echo "Actual:   $ACTUAL_CERT_SHA256"
+            exit 1
+          fi
+          echo "APK signature matches the existing Xiaowo installation."
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
