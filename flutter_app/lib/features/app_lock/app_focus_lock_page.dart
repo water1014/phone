@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'app_focus_lock_bridge.dart';
 
 const _key = 'xiaowo.app_focus_locks.v1';
 
@@ -33,9 +34,11 @@ class _AppFocusLockPageState extends State<AppFocusLockPage> {
   List<_FocusLock> _locks = [];
   int _minutes = 60;
   bool _loading = true;
+  bool _serviceEnabled = false;
+  bool _checkingService = false;
 
   @override
-  void initState() { super.initState(); _load(); }
+  void initState() { super.initState(); _load(); _refreshService(); }
   @override
   void dispose() { _app.dispose(); _package.dispose(); _note.dispose(); super.dispose(); }
 
@@ -51,6 +54,78 @@ class _AppFocusLockPageState extends State<AppFocusLockPage> {
   Future<void> _save() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_key, jsonEncode(_locks.map((e) => e.toJson()).toList()));
+  }
+
+  Future<void> _refreshService() async {
+    setState(() => _checkingService = true);
+    try {
+      final enabled = await AppFocusLockBridge.isFocusLockServiceEnabled();
+      if (mounted) setState(() => _serviceEnabled = enabled);
+    } catch (_) {
+      if (mounted) setState(() => _serviceEnabled = false);
+    } finally {
+      if (mounted) setState(() => _checkingService = false);
+    }
+  }
+
+  Future<void> _openAccessibilitySettings() async {
+    try {
+      await AppFocusLockBridge.openAccessibilitySettings();
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('无法打开无障碍设置：$error')),
+      );
+    }
+  }
+
+  Future<void> _chooseInstalledApp() async {
+    try {
+      final apps = await AppFocusLockBridge.listLaunchableApps();
+      if (!mounted) return;
+      final selected = await showModalBottomSheet<FocusLockInstalledApp>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: Colors.white,
+        builder: (sheetContext) => SafeArea(
+          child: SizedBox(
+            height: MediaQuery.of(sheetContext).size.height * .72,
+            child: Column(children: [
+              const Padding(
+                padding: EdgeInsets.all(16),
+                child: Text('选择手机应用', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+              ),
+              Expanded(child: apps.isEmpty
+                ? const Center(child: Text('没有读取到可启动的应用'))
+                : ListView.separated(
+                    itemCount: apps.length,
+                    separatorBuilder: (_, __) => const Divider(height: 1, indent: 58),
+                    itemBuilder: (_, index) {
+                      final app = apps[index];
+                      return ListTile(
+                        leading: const CircleAvatar(
+                          backgroundColor: Color(0xFFF0F1F3),
+                          child: Icon(Icons.apps_rounded, color: Color(0xFF555B65)),
+                        ),
+                        title: Text(app.name, style: const TextStyle(fontSize: 13)),
+                        subtitle: Text(app.packageName, style: const TextStyle(fontSize: 10)),
+                        onTap: () => Navigator.pop(sheetContext, app),
+                      );
+                    },
+                  )),
+            ]),
+          ),
+        ),
+      );
+      if (selected != null && mounted) {
+        _app.text = selected.name;
+        _package.text = selected.packageName;
+        setState(() {});
+      }
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('读取已安装应用失败：$error')),
+      );
+    }
   }
 
   Future<void> _add() async {
@@ -85,6 +160,7 @@ class _AppFocusLockPageState extends State<AppFocusLockPage> {
       child: SingleChildScrollView(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
         const Text('添加专注锁', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
         const SizedBox(height: 16),
+        SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: _chooseInstalledApp, icon: const Icon(Icons.apps_rounded), label: const Text('从手机已安装应用中选择'))),
         TextField(controller: _app, decoration: const InputDecoration(labelText: '应用名称', hintText: '例如：抖音')),
         TextField(controller: _package, decoration: const InputDecoration(labelText: '应用包名', hintText: '例如：com.ss.android.ugc.aweme')),
         const SizedBox(height: 12),
@@ -116,6 +192,28 @@ class _AppFocusLockPageState extends State<AppFocusLockPage> {
         SizedBox(height: 6),
         Text('锁定时间内打开应用时，将由宋祁出现提醒。拦截卡片的文字会结合当时情境变化，不使用一条固定文案。', style: TextStyle(fontSize: 12, height: 1.6, color: Color(0xFF777B83))),
       ])),
+      const SizedBox(height: 12),
+      Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFE7E7EA))),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            const Icon(Icons.shield_outlined, size: 19),
+            const SizedBox(width: 8),
+            const Expanded(child: Text('系统拦截服务', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600))),
+            Text(_checkingService ? '检查中' : _serviceEnabled ? '已开启' : '未开启',
+              style: TextStyle(fontSize: 11, color: _serviceEnabled ? const Color(0xFF39734A) : const Color(0xFF858A92))),
+          ]),
+          const SizedBox(height: 6),
+          const Text('开启无障碍服务后，才能在你打开被锁定的应用时显示宋祁的拦截卡片。', style: TextStyle(fontSize: 11, height: 1.55, color: Color(0xFF777B83))),
+          const SizedBox(height: 8),
+          Row(children: [
+            Expanded(child: OutlinedButton(onPressed: _openAccessibilitySettings, child: const Text('前往开启'))),
+            const SizedBox(width: 8),
+            IconButton(onPressed: _refreshService, tooltip: '刷新状态', icon: const Icon(Icons.refresh_rounded)),
+          ]),
+        ]),
+      ),
       const SizedBox(height: 18),
       Row(children: [const Text('正在锁定', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)), const Spacer(), Text('${_locks.length} 个应用', style: const TextStyle(fontSize: 12, color: Color(0xFF858A92)))]),
       const SizedBox(height: 9),
