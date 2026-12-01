@@ -17,6 +17,7 @@ import '../features/mcp/mcp_page.dart';
 import '../features/contacts/contacts_page.dart';
 import '../features/moments/moments_page.dart';
 import '../features/workflow/workflow_page.dart';
+import '../features/app_lock/app_focus_lock_page.dart';
 
 import '../features/worldbook/worldbook_page.dart';
 import '../features/calendar/calendar_schedule_page.dart';
@@ -43,6 +44,7 @@ class XiaowoApp extends StatelessWidget {
       GoRoute(path: '/contacts', builder: (context, state) => const ContactsPage()),
       GoRoute(path: '/moments', builder: (context, state) => const MomentsPage()),
       GoRoute(path: '/workflow', builder: (context, state) => const WorkflowPage()),
+      GoRoute(path: '/app-lock', builder: (context, state) => const AppFocusLockPage()),
       GoRoute(path: '/calendar', builder: (context, state) => const CalendarSchedulePage()),
       GoRoute(path: '/mood', builder: (context, state) => const CalendarSchedulePage(initialMood: true)),
       GoRoute(path: '/ledger', builder: (context, state) => const LedgerPage()),
