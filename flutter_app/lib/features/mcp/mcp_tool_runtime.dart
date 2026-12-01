@@ -333,12 +333,12 @@ class McpToolRuntime {
         if (packageName.isEmpty) {
           if (appName.isEmpty) throw Exception('请提供应用名称或包名');
           final apps = await XiaowoDeviceControlBridge.installedApps();
-          final normalized = appName.toLowerCase().replaceAll(RegExp(r'\\s+'), '');
+          final normalized = appName.toLowerCase().replaceAll(RegExp(r'\s+'), '');
           final exact = apps.where((app) =>
-            (app['name'] ?? '').toString().toLowerCase().replaceAll(RegExp(r'\\s+'), '') == normalized
+            (app['name'] ?? '').toString().toLowerCase().replaceAll(RegExp(r'\s+'), '') == normalized
           ).toList();
           final matches = exact.isNotEmpty ? exact : apps.where((app) {
-            final name = (app['name'] ?? '').toString().toLowerCase().replaceAll(RegExp(r'\\s+'), '');
+            final name = (app['name'] ?? '').toString().toLowerCase().replaceAll(RegExp(r'\s+'), '');
             return name.contains(normalized) || normalized.contains(name);
           }).toList();
           if (matches.isEmpty) throw Exception('手机应用列表中没有找到「$appName」。请先查看已安装应用列表确认名称。');
