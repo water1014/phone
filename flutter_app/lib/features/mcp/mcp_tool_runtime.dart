@@ -627,6 +627,8 @@ class McpToolRuntime {
           'source': item['source'] ?? '',
         }).toList());
 
+      case 'read_music_account_status':
+        return MusicPage.readMusicAccountStatusForTool();
       case 'search_music':
         return MusicPage.searchSongsForTool(
           (arguments['query'] ?? '').toString(),
