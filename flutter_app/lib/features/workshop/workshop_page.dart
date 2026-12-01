@@ -416,6 +416,14 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> with WidgetsBin
   Timer? _autoSaveTimer;
   String _saveStatus = '已保存';
 
+  bool _isBinaryFile(String? name) {
+    if (name == null || !name.contains('.')) return false;
+    return const {'pdf', 'docx', 'pptx', 'xlsx'}.contains(name.split('.').last.toLowerCase());
+  }
+
+  String _binaryFileNotice(String name) => '这是一个二进制文件：$name\\n文件已保存在工坊，可通过导出 ZIP 或聊天附件打开。';
+
+
   @override
   void initState() {
     super.initState();
@@ -476,7 +484,11 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> with WidgetsBin
           : project.files.contains(_selectedFile)
               ? _selectedFile!
               : project.files.contains('index.html') ? 'index.html' : project.files.first;
-      final content = selected == null ? '' : await WorkshopStore.readFile(project.id, selected);
+      final content = selected == null
+          ? ''
+          : _isBinaryFile(selected)
+              ? _binaryFileNotice(selected)
+              : await WorkshopStore.readFile(project.id, selected);
       if (!mounted) return;
       setState(() {
         _project = project;
@@ -542,7 +554,9 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> with WidgetsBin
     final saved = await _save(quiet: true);
     if (!saved || !mounted) return;
     try {
-      final content = await WorkshopStore.readFile(widget.projectId, name);
+      final content = _isBinaryFile(name)
+          ? _binaryFileNotice(name)
+          : await WorkshopStore.readFile(widget.projectId, name);
       if (!mounted) return;
       setState(() {
         _selectedFile = name;
@@ -740,7 +754,7 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> with WidgetsBin
     try {
       final result = await FilePicker.platform.pickFiles(
         type: FileType.custom,
-        allowedExtensions: const ['html', 'htm', 'css', 'js', 'json', 'txt', 'md', 'svg'],
+        allowedExtensions: const ['html', 'htm', 'css', 'js', 'json', 'txt', 'md', 'svg', 'pdf', 'docx', 'pptx', 'xlsx'],
         withData: true,
       );
       if (result == null || result.files.isEmpty || !mounted) return;
@@ -753,10 +767,13 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> with WidgetsBin
           (picked.path == null ? null : await File(picked.path!).readAsBytes());
       if (bytes == null) throw StateError('无法读取所选文件');
       if (bytes.length > 25 * 1024 * 1024) throw StateError('单个文件不能超过 25 MB');
-      final content = utf8.decode(bytes);
-      final saved = await _save(quiet: true);
+      final saved = _selectedFile == null ? true : await _save(quiet: true);
       if (!saved || !mounted) return;
-      final project = await WorkshopStore.writeFile(widget.projectId, name, content);
+      final isBinary = _isBinaryFile(name);
+      final project = isBinary
+          ? await WorkshopStore.writeBytesFile(widget.projectId, name, bytes)
+          : await WorkshopStore.writeFile(widget.projectId, name, utf8.decode(bytes));
+      final content = isBinary ? _binaryFileNotice(name) : utf8.decode(bytes);
       if (!mounted) return;
       setState(() {
         _project = project;
@@ -997,10 +1014,14 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> with WidgetsBin
       if (!await _confirmReplaceImportedFile(name, sourceName: sourceName) || !mounted) return;
       final length = await selected.length();
       if (length > 25 * 1024 * 1024) throw StateError('单个文件不能超过 25 MB');
-      final content = await selected.readAsString();
-      final saved = await _save(quiet: true);
+      final bytes = await selected.readAsBytes();
+      final saved = _selectedFile == null ? true : await _save(quiet: true);
       if (!saved || !mounted) return;
-      final project = await WorkshopStore.writeFile(widget.projectId, name, content);
+      final isBinary = _isBinaryFile(name);
+      final project = isBinary
+          ? await WorkshopStore.writeBytesFile(widget.projectId, name, bytes)
+          : await WorkshopStore.writeFile(widget.projectId, name, utf8.decode(bytes));
+      final content = isBinary ? _binaryFileNotice(name) : utf8.decode(bytes);
       if (!mounted) return;
       setState(() {
         _project = project;
@@ -1168,6 +1189,7 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> with WidgetsBin
                     textAlignVertical: TextAlignVertical.top,
                     autocorrect: false,
                     enableSuggestions: false,
+                    readOnly: _isBinaryFile(_selectedFile),
                     style: const TextStyle(fontFamily: 'monospace', fontSize: 12, height: 1.65, color: Color(0xFF303030)),
                     readOnly: _selectedFile == null,
                     decoration: InputDecoration(contentPadding: const EdgeInsets.fromLTRB(17, 17, 17, 22), border: InputBorder.none, hintText: _selectedFile == null ? '项目中还没有文件，点击上方「文件」新建' : '在这里编辑文件内容…', hintStyle: const TextStyle(color: Color(0xFFB0B0AC), fontSize: 12)),
