@@ -57,6 +57,7 @@ class _MusicPageState extends State<MusicPage> {
   bool _loggedIn = false;
   bool _audioReady = false;
   bool _audioInitializing = true;
+  bool _audioAttemptInProgress = false;
   int _tab = 0;
   List<MusicSong> _results = [];
   List<MusicSong> _queue = [];
@@ -74,7 +75,8 @@ class _MusicPageState extends State<MusicPage> {
   }
 
   Future<void> _initializePage() async {
-    if (_audioInitializing && _audioReady) return;
+    if (_audioAttemptInProgress) return;
+    _audioAttemptInProgress = true;
     if (mounted) {
       setState(() {
         _audioInitializing = true;
@@ -87,6 +89,7 @@ class _MusicPageState extends State<MusicPage> {
       setState(() {
         _audioReady = false;
         _audioInitializing = false;
+        _audioAttemptInProgress = false;
         _message = '后台播放服务暂时无法启动，可以点击下方按钮重试';
       });
       return;
@@ -106,6 +109,7 @@ class _MusicPageState extends State<MusicPage> {
     setState(() {
       _audioReady = true;
       _audioInitializing = false;
+      _audioAttemptInProgress = false;
     });
     try {
       await _restore();
