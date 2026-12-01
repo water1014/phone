@@ -426,11 +426,7 @@ class _LedgerPageState extends State<LedgerPage> {
     ]),
   );
 
-  Widget _darkButton(String text, VoidCallback onTap) => SizedBox(width: double.infinity, child: FilledButton(
-    onPressed: onTap,
-    style: FilledButton.styleFrom(backgroundColor: _ink, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 13)),
-    child: Text(text, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-  ));
+
 }
 
 class _OpeningBalanceEditor extends StatefulWidget {
