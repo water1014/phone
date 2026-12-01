@@ -2209,42 +2209,9 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
             if (!mine && prefs.showReasoning && (message.reasoning ?? '').trim().isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(left: 1, bottom: 5),
-                child: Theme(
-                  data: Theme.of(context).copyWith(
-                    dividerColor: Colors.transparent,
-                    splashColor: Colors.transparent,
-                    highlightColor: Colors.transparent,
-                  ),
-                  child: ExpansionTile(
-                    dense: true,
-                    visualDensity: const VisualDensity(horizontal: -4, vertical: -4),
-                    tilePadding: EdgeInsets.zero,
-                    childrenPadding: const EdgeInsets.only(left: 2, right: 4, bottom: 7),
-                    shape: const Border(),
-                    collapsedShape: const Border(),
-                    iconColor: const Color(0xFF888888),
-                    collapsedIconColor: const Color(0xFFAAAAAA),
-                    trailing: const Icon(Icons.keyboard_arrow_down_rounded, size: 15),
-                    initiallyExpanded: message.isTyping,
-                    title: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.psychology_outlined, size: 13, color: Color(0xFF888888)),
-                        const SizedBox(width: 5),
-                        Text(message.isTyping ? 'Thinking…' : 'Thinking · 查看过程', style: const TextStyle(fontSize: 10, color: Color(0xFF888888), fontWeight: FontWeight.w400)),
-                      ],
-                    ),
-                    children: [
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.only(left: 9, top: 2, bottom: 3),
-                        decoration: const BoxDecoration(
-                          border: Border(left: BorderSide(color: Color(0xFFCCCCCC), width: 1)),
-                        ),
-                        child: Text(message.reasoning!, style: const TextStyle(fontSize: 11, height: 1.6, color: Color(0xFF777777))),
-                      ),
-                    ],
-                  ),
+                child: _ReasoningFold(
+                  reasoning: message.reasoning!,
+                  isTyping: message.isTyping,
                 ),
               ),
             if (message.imagePath != null && File(message.imagePath!).existsSync())
@@ -3747,3 +3714,57 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     );
   }
 }
+
+class _ReasoningFold extends StatefulWidget {
+  const _ReasoningFold({required this.reasoning, required this.isTyping});
+
+  final String reasoning;
+  final bool isTyping;
+
+  @override
+  State<_ReasoningFold> createState() => _ReasoningFoldState();
+}
+
+class _ReasoningFoldState extends State<_ReasoningFold> {
+  late bool _expanded = widget.isTyping;
+
+  void _toggle() => setState(() => _expanded = !_expanded);
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      InkWell(
+        onTap: _toggle,
+        onDoubleTap: _toggle,
+        borderRadius: BorderRadius.circular(5),
+        splashColor: Colors.transparent,
+        highlightColor: Colors.transparent,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 2),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.psychology_outlined, size: 13, color: Color(0xFF888888)),
+            const SizedBox(width: 5),
+            Text(
+              widget.isTyping ? 'Thinking…' : 'Thinking · 双击折叠/展开',
+              style: const TextStyle(fontSize: 10, color: Color(0xFF888888), fontWeight: FontWeight.w400),
+            ),
+            const SizedBox(width: 4),
+            Icon(_expanded ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded, size: 15, color: const Color(0xFFAAAAAA)),
+          ]),
+        ),
+      ),
+      if (_expanded)
+        Container(
+          width: double.infinity,
+          margin: const EdgeInsets.only(left: 2, top: 2, bottom: 5),
+          padding: const EdgeInsets.only(left: 9, top: 2, bottom: 3),
+          decoration: const BoxDecoration(
+            border: Border(left: BorderSide(color: Color(0xFFCCCCCC), width: 1)),
+          ),
+          child: Text(widget.reasoning, style: const TextStyle(fontSize: 11, height: 1.6, color: Color(0xFF777777))),
+        ),
+    ],
+  );
+}
+
