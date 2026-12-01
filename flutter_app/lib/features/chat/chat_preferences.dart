@@ -44,8 +44,6 @@ class ChatPreferences {
     this.chatSpacing = 9,
     this.chatWallpaperShade = .38,
     this.chatThemeName = '雾白',
-    this.customChatCss = '',
-    this.quickReplies = const ['在吗', '抱抱', '晚安'],
   });
 
   final bool showAvatar;
@@ -88,8 +86,6 @@ class ChatPreferences {
   final double chatSpacing;
   final double chatWallpaperShade;
   final String chatThemeName;
-  final String customChatCss;
-  final List<String> quickReplies;
 
   ChatPreferences copyWith({
     bool? showAvatar,
@@ -132,8 +128,6 @@ class ChatPreferences {
     double? chatSpacing,
     double? chatWallpaperShade,
     String? chatThemeName,
-    String? customChatCss,
-    List<String>? quickReplies,
   }) => ChatPreferences(
     showAvatar: showAvatar ?? this.showAvatar,
     showName: showName ?? this.showName,
@@ -175,8 +169,6 @@ class ChatPreferences {
     chatSpacing: chatSpacing ?? this.chatSpacing,
     chatWallpaperShade: chatWallpaperShade ?? this.chatWallpaperShade,
     chatThemeName: chatThemeName ?? this.chatThemeName,
-    customChatCss: customChatCss ?? this.customChatCss,
-    quickReplies: quickReplies ?? this.quickReplies,
   );
 }
 
@@ -233,8 +225,6 @@ abstract final class ChatPreferenceStore {
       chatSpacing: prefs.getDouble('chat.beauty.spacing') ?? 9,
       chatWallpaperShade: prefs.getDouble('chat.beauty.wallpaperShade') ?? .38,
       chatThemeName: prefs.getString('chat.beauty.themeName') ?? '雾白',
-      customChatCss: prefs.getString('chat.beauty.customCss') ?? '',
-      quickReplies: prefs.getStringList('chat.quickReplies') ?? const ['在吗', '抱抱', '晚安'],
     );
   }
 
@@ -282,8 +272,6 @@ abstract final class ChatPreferenceStore {
       prefs.setDouble('chat.beauty.spacing', next.chatSpacing),
       prefs.setDouble('chat.beauty.wallpaperShade', next.chatWallpaperShade),
       prefs.setString('chat.beauty.themeName', next.chatThemeName),
-      prefs.setString('chat.beauty.customCss', next.customChatCss),
-      prefs.setStringList('chat.quickReplies', next.quickReplies),
     ]);
   }
 }
