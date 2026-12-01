@@ -650,7 +650,9 @@ class McpToolRuntime {
           }
         }
         files.sort((a, b) => (b['modified'] as String).compareTo(a['modified'] as String));
-        return jsonEncode(files.take(limit).toList());
+        final seenNames = <String>{};
+        final uniqueFiles = files.where((item) => seenNames.add((item['filename'] ?? '').toString())).toList();
+        return jsonEncode(uniqueFiles.take(limit).toList());
       }
       case 'read_workspace_text_file': {
         final filename = (arguments['filename'] ?? '').toString().trim();
