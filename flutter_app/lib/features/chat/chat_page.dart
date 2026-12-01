@@ -1469,6 +1469,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
             await WorkshopStore.saveGeneratedFile(
               fileName: outputName,
               content: artifact.content,
+              overwriteExisting: isFileRevision,
             );
             workshopSaved = true;
           } catch (error) {
