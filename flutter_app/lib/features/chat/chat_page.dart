@@ -959,9 +959,20 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       ];
 
       final replyIndex = _messages.length;
-      bool hasReplySlot() => mounted && replyIndex < _messages.length;
+      final replySlotTime = DateTime.now();
+      bool hasReplySlot() =>
+          mounted &&
+          replyIndex < _messages.length &&
+          !_messages[replyIndex].mine &&
+          !_messages[replyIndex].isSystem &&
+          _messages[replyIndex].time == replySlotTime;
       setState(() {
-        _messages.add(_ChatMessage(text: '', mine: false, time: DateTime.now(), isTyping: true));
+        _messages.add(_ChatMessage(
+          text: '',
+          mine: false,
+          time: replySlotTime,
+          isTyping: true,
+        ));
       });
 
       var pendingText = '';
