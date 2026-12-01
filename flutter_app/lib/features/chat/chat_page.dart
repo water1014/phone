@@ -596,6 +596,12 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       _cacheMissTokensTotal = cacheUsage['misses'] ?? 0;
       _cacheCreationTokensTotal = cacheUsage['creations'] ?? 0;
       _hasCacheMetrics = (cacheUsage['reported'] ?? 0) > 0;
+      _toolActivity.clear();
+      for (final record in saved) {
+        if (record.toolActivity.isNotEmpty) {
+          _toolActivity[record.createdAt] = List<String>.from(record.toolActivity);
+        }
+      }
       _messages
         ..clear()
         ..addAll(saved.map((message) => _ChatMessage(
@@ -621,6 +627,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
           replyToText: message.replyToText,
           replyToMine: message.replyToMine,
           replyLayoutOverride: message.replyLayoutOverride,
+          toolActivity: List<String>.from(_toolActivity[message.time] ?? const <String>[]),
         )));
       _loadingHistory = false;
       final sourceText = widget.initialMessageText?.trim() ?? '';
