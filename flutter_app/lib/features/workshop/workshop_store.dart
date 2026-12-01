@@ -485,7 +485,7 @@ button {
           final decoded = jsonDecode(utf8.decode(data));
           if (decoded is Map) importedMetadata = Map<String, dynamic>.from(decoded);
         } catch (_) {
-          throw FormatException('ZIP 中的项目资料文件无法读取');
+          throw const FormatException('ZIP 中的项目资料文件无法读取');
         }
         continue;
       }
