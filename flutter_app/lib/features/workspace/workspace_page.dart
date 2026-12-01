@@ -295,10 +295,12 @@ class _WorkspacePageState extends State<WorkspacePage> {
               if (value == '__category__') _chooseCategory(file);
               if (value == '__reset__') _setManualCategory(file, null);
               if (value == '__delete__') _deleteFile(file);
-              if (value == '__select__') setState(() {
-                _selectionMode = true;
-                _selectedPaths.add(file.path);
-              });
+              if (value == '__select__') {
+                setState(() {
+                  _selectionMode = true;
+                  _selectedPaths.add(file.path);
+                });
+              }
             },
             itemBuilder: (_) => [
               const PopupMenuItem(value: '__category__', child: Text('移动到分类')),
