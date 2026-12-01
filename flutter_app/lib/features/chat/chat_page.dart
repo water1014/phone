@@ -1373,14 +1373,14 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     } catch (error) {
       if (!mounted) return;
       final cancelled = (error is DioException && CancelToken.isCancel(error)) || cancelToken.isCancelled;
+      final replySlotStillPresent = hasReplySlot();
       setState(() {
-        final typingIndex = _messages.lastIndexWhere((message) => message.isTyping);
-        if (typingIndex >= 0) {
-          final current = _messages[typingIndex];
+        if (replySlotStillPresent) {
+          final current = _messages[replyIndex];
           if (current.text.trim().isEmpty && (current.reasoning ?? '').trim().isEmpty) {
-            _messages.removeAt(typingIndex);
+            _messages.removeAt(replyIndex);
           } else {
-            _messages[typingIndex] = _ChatMessage(
+            _messages[replyIndex] = _ChatMessage(
               text: current.text,
               mine: current.mine,
               time: current.time,
@@ -1395,7 +1395,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
             );
           }
         }
-        if (!cancelled) {
+        if (!cancelled && replySlotStillPresent) {
           final rawError = error.toString().replaceFirst('Exception: ', '');
           final lowerError = rawError.toLowerCase();
           final isContextLimit = lowerError.contains('context_length') ||
