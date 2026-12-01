@@ -3831,23 +3831,26 @@ class _ToolActivityViewState extends State<_ToolActivityView> {
   bool _expanded = false;
 
   @override
-  Widget build(BuildContext context) {
-        return Padding(
-      padding: const EdgeInsets.only(left: 2, bottom: 5),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Padding(
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(left: 2, bottom: 3),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => setState(() => _expanded = !_expanded),
+          onDoubleTap: () => setState(() => _expanded = false),
+          child: const Padding(
             padding: EdgeInsets.symmetric(vertical: 3, horizontal: 2),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Icon(Icons.build_outlined, size: 13, color: Color(0xFF888888)),
+              Icon(Icons.build_outlined, size: 12, color: Color(0xFF888888)),
               SizedBox(width: 5),
-              Text('工具调用', style: TextStyle(fontSize: 10, color: Color(0xFF888888), fontWeight: FontWeight.w500)),
+              Text('工具调用', style: TextStyle(fontSize: 10, color: Color(0xFF888888))),
             ]),
           ),
+        ),
+        if (_expanded)
           GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () => setState(() => _expanded = true),
             onDoubleTap: () => setState(() => _expanded = false),
             child: Container(
               width: double.infinity,
@@ -3856,30 +3859,18 @@ class _ToolActivityViewState extends State<_ToolActivityView> {
               decoration: const BoxDecoration(
                 border: Border(left: BorderSide(color: Color(0xFFCCCCCC), width: 1)),
               ),
-              child: AnimatedSize(
-                duration: const Duration(milliseconds: 160),
-                alignment: Alignment.topLeft,
-                child: _expanded
-                    ? Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: widget.items.map((item) => Padding(
-                          padding: const EdgeInsets.only(bottom: 3),
-                          child: Text(item, style: const TextStyle(fontSize: 10, height: 1.5, color: Color(0xFF777777))),
-                        )).toList(),
-                      )
-                    : Text(
-                        '${widget.items.length} 项工具记录 · 单击查看',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 10, height: 1.6, color: Color(0xFF999999)),
-                      ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: widget.items.map((item) => Padding(
+                  padding: const EdgeInsets.only(bottom: 3),
+                  child: Text(item, style: const TextStyle(fontSize: 10, height: 1.5, color: Color(0xFF777777))),
+                )).toList(),
               ),
             ),
           ),
-        ],
-      ),
-    );
-  }
+      ],
+    ),
+  );
 }
 
 class _ReasoningFold extends StatefulWidget {
@@ -3896,49 +3887,44 @@ class _ReasoningFoldState extends State<_ReasoningFold> {
   bool _expanded = false;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      // The title is deliberately informational only. Folding is controlled
-      // by tapping the reasoning text itself, not the "Thinking" label.
-      Padding(
-        padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 2),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          const Icon(Icons.psychology_outlined, size: 13, color: Color(0xFF888888)),
-          const SizedBox(width: 5),
-          Text(
-            widget.isTyping ? 'Thinking…' : 'Thinking',
-            style: const TextStyle(fontSize: 10, color: Color(0xFF888888), fontWeight: FontWeight.w400),
-          ),
-        ]),
-      ),
-      GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => setState(() => _expanded = true),
-        onDoubleTap: () => setState(() => _expanded = false),
-        child: Container(
-          width: double.infinity,
-          margin: const EdgeInsets.only(left: 2, top: 2, bottom: 5),
-          padding: const EdgeInsets.only(left: 9, top: 2, bottom: 3),
-          decoration: const BoxDecoration(
-            border: Border(left: BorderSide(color: Color(0xFFCCCCCC), width: 1)),
-          ),
-          child: AnimatedSize(
-            duration: const Duration(milliseconds: 160),
-            alignment: Alignment.topLeft,
-            child: Text(
-              _expanded ? widget.reasoning : '思考内容已收起 · 单击查看',
-              maxLines: _expanded ? null : 1,
-              overflow: _expanded ? TextOverflow.visible : TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 10, height: 1.5, color: Color(0xFF777777)),
-            ),
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(left: 1, bottom: 3),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => setState(() => _expanded = !_expanded),
+          onDoubleTap: () => setState(() => _expanded = false),
+          child: const Padding(
+            padding: EdgeInsets.symmetric(vertical: 3, horizontal: 2),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(Icons.psychology_outlined, size: 12, color: Color(0xFF888888)),
+              SizedBox(width: 5),
+              Text('Thinking', style: TextStyle(fontSize: 10, color: Color(0xFF888888))),
+            ]),
           ),
         ),
-      ),
-    ],
+        if (_expanded)
+          GestureDetector(
+            onDoubleTap: () => setState(() => _expanded = false),
+            child: Container(
+              width: double.infinity,
+              margin: const EdgeInsets.only(left: 2, top: 2, bottom: 3),
+              padding: const EdgeInsets.only(left: 9, top: 2, bottom: 3),
+              decoration: const BoxDecoration(
+                border: Border(left: BorderSide(color: Color(0xFFCCCCCC), width: 1)),
+              ),
+              child: Text(
+                widget.reasoning,
+                style: const TextStyle(fontSize: 10, height: 1.5, color: Color(0xFF777777)),
+              ),
+            ),
+          ),
+      ],
+    ),
   );
 }
-
 
 class _ChatEditDialog extends StatefulWidget {
   const _ChatEditDialog({required this.initialText});
