@@ -255,145 +255,21 @@ class _MusicPageState extends State<MusicPage> {
   }
 
   Future<void> _showLogin() async {
-    final manualController = TextEditingController();
-    String? qrKey;
-    String status = '正在生成二维码…';
-    bool checking = false;
-    Timer? timer;
-    var finished = false;
-    var dialogActive = true;
-
-    try {
-      final keyResponse = await _api.qrKey('');
-      qrKey = MusicApiClient.qrKeyValue(keyResponse);
-      if (qrKey == null || qrKey.isEmpty) throw Exception('无法获取登录二维码');
-    } catch (e) {
-      status = MusicApiClient.prettyError(e);
-    }
-
-    if (!mounted) {
-      manualController.dispose();
-      return;
-    }
-
-    await showDialog<void>(
+    final cookie = await showDialog<String>(
       context: context,
       barrierDismissible: true,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, refresh) {
-          Future<void> poll() async {
-            if (!dialogActive || checking || finished || qrKey == null) return;
-            checking = true;
-            try {
-              final response = await _api.qrCheck('', qrKey);
-              if (!dialogActive || !dialogContext.mounted) return;
-              final code = MusicApiClient.qrCode(response);
-              if (code == 800) {
-                status = '二维码已过期，请关闭后重新打开';
-              } else if (code == 801) {
-                status = '请使用网易云音乐 App 扫描二维码';
-              } else if (code == 802) {
-                status = '已扫描，请在网易云音乐 App 中确认登录';
-              } else if (code == 803) {
-                final cookie = MusicApiClient.extractMusicCookie((response['cookie'] ?? '').toString());
-                if (cookie == null) {
-                  status = '登录完成，但没有取得登录凭据，请改用 Cookie 登录';
-                } else {
-                  finished = true;
-                  dialogActive = false;
-                  timer?.cancel();
-                  await _secure.write(key: _cookieKey, value: cookie);
-                  if (mounted) setState(() => _cookie = cookie);
-                  if (dialogContext.mounted) Navigator.of(dialogContext).pop();
-                  await _loadAccount();
-                  _toast('网易云已登录');
-                }
-              }
-              if (dialogActive && dialogContext.mounted) refresh(() {});
-            } catch (e) {
-              if (!dialogActive || !dialogContext.mounted) return;
-              status = MusicApiClient.prettyError(e);
-              refresh(() {});
-            } finally {
-              checking = false;
-            }
-          }
-
-          timer ??= Timer.periodic(const Duration(milliseconds: 2500), (_) => poll());
-          return AlertDialog(
-            backgroundColor: _paper,
-            surfaceTintColor: Colors.transparent,
-            title: const Text('连接网易云音乐', style: TextStyle(color: _ink, fontSize: 17, fontWeight: FontWeight.w600)),
-            content: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (qrKey != null)
-                    Container(
-                      width: 190,
-                      height: 190,
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(color: Colors.white, border: Border.all(color: _line), borderRadius: BorderRadius.circular(16)),
-                      child: QrImageView(
-                        data: 'https://music.163.com/login?codekey=$qrKey',
-                        version: QrVersions.auto,
-                        size: 174,
-                        backgroundColor: Colors.white,
-                      ),
-                    )
-                  else
-                    const Icon(Icons.qr_code_2_rounded, size: 90, color: _muted),
-                  const SizedBox(height: 10),
-                  Text(status, textAlign: TextAlign.center, style: const TextStyle(fontSize: 11, height: 1.5, color: _muted)),
-                  const SizedBox(height: 18),
-                  const Divider(color: _line),
-                  const Align(alignment: Alignment.centerLeft, child: Text('也可以粘贴 MUSIC_U Cookie', style: TextStyle(fontSize: 12, color: _ink, fontWeight: FontWeight.w600))),
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: manualController,
-                    minLines: 1,
-                    maxLines: 3,
-                    autocorrect: false,
-                    decoration: InputDecoration(
-                      hintText: 'MUSIC_U=…',
-                      hintStyle: const TextStyle(fontSize: 11, color: Color(0xFFAAAAAA)),
-                      filled: true,
-                      fillColor: Colors.white,
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: _line)),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            actions: [
-              TextButton(onPressed: () { dialogActive = false; timer?.cancel(); Navigator.of(dialogContext).pop(); }, child: const Text('取消', style: TextStyle(color: _muted))),
-              FilledButton(
-                style: FilledButton.styleFrom(backgroundColor: _ink, foregroundColor: Colors.white),
-                onPressed: () async {
-                  final cookie = MusicApiClient.extractMusicCookie(manualController.text);
-                  if (cookie == null) {
-                    refresh(() => status = '没有识别到 MUSIC_U，请粘贴完整 Cookie');
-                    return;
-                  }
-                  finished = true;
-                  dialogActive = false;
-                  timer?.cancel();
-                  await _secure.write(key: _cookieKey, value: cookie);
-                  if (mounted) setState(() => _cookie = cookie);
-                  if (dialogContext.mounted) Navigator.of(dialogContext).pop();
-                  await _loadAccount();
-                  _toast('网易云登录凭据已安全保存');
-                },
-                child: const Text('保存并验证'),
-              ),
-            ],
-          );
-        },
-      ),
+      builder: (_) => _NetEaseLoginDialog(api: _api),
     );
-    dialogActive = false;
-    timer?.cancel();
-    manualController.dispose();
+    if (cookie == null || cookie.isEmpty || !mounted) return;
+    try {
+      await _secure.write(key: _cookieKey, value: cookie);
+      if (!mounted) return;
+      setState(() => _cookie = cookie);
+      await _loadAccount();
+      if (mounted) _toast('网易云已登录');
+    } catch (error) {
+      if (mounted) _toast('保存网易云登录状态失败：${MusicApiClient.prettyError(error)}');
+    }
   }
 
   Future<void> _search() async {
@@ -1408,4 +1284,194 @@ class _MusicPageState extends State<MusicPage> {
     ),
   );
 
+}
+
+
+/// Owns its timer and text controller so dismissing the QR dialog cannot leave
+/// asynchronous polling callbacks attached to a disposed StatefulBuilder.
+class _NetEaseLoginDialog extends StatefulWidget {
+  const _NetEaseLoginDialog({required this.api});
+
+  final MusicApiClient api;
+
+  @override
+  State<_NetEaseLoginDialog> createState() => _NetEaseLoginDialogState();
+}
+
+class _NetEaseLoginDialogState extends State<_NetEaseLoginDialog> {
+  final TextEditingController _manualController = TextEditingController();
+  Timer? _timer;
+  String? _qrKey;
+  String _status = '正在生成二维码…';
+  bool _checking = false;
+  bool _finished = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_prepare());
+  }
+
+  Future<void> _prepare() async {
+    try {
+      final response = await widget.api.qrKey('');
+      final key = MusicApiClient.qrKeyValue(response);
+      if (key == null || key.isEmpty) throw Exception('无法获取登录二维码');
+      if (!mounted) return;
+      setState(() {
+        _qrKey = key;
+        _status = '请使用网易云音乐 App 扫描二维码';
+      });
+      _timer?.cancel();
+      _timer = Timer.periodic(const Duration(milliseconds: 2500), (_) {
+        unawaited(_poll());
+      });
+      unawaited(_poll());
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _status = MusicApiClient.prettyError(error));
+    }
+  }
+
+  Future<void> _poll() async {
+    final key = _qrKey;
+    if (!mounted || _finished || _checking || key == null) return;
+    _checking = true;
+    try {
+      final response = await widget.api.qrCheck('', key);
+      if (!mounted || _finished) return;
+      final code = MusicApiClient.qrCode(response);
+      String nextStatus;
+      if (code == 800) {
+        nextStatus = '二维码已过期，请关闭后重新打开';
+        _timer?.cancel();
+      } else if (code == 801) {
+        nextStatus = '请使用网易云音乐 App 扫描二维码';
+      } else if (code == 802) {
+        nextStatus = '已扫描，请在网易云音乐 App 中确认登录';
+      } else if (code == 803) {
+        final cookie = MusicApiClient.extractMusicCookie((response['cookie'] ?? '').toString());
+        if (cookie == null) {
+          nextStatus = '登录完成，但没有取得登录凭据，请改用 Cookie 登录';
+        } else {
+          _finish(cookie);
+          return;
+        }
+      } else {
+        nextStatus = _status;
+      }
+      if (mounted && !_finished) setState(() => _status = nextStatus);
+    } catch (error) {
+      if (mounted && !_finished) {
+        setState(() => _status = MusicApiClient.prettyError(error));
+      }
+    } finally {
+      _checking = false;
+    }
+  }
+
+  void _finish(String cookie) {
+    if (_finished || !mounted) return;
+    _finished = true;
+    _timer?.cancel();
+    Navigator.of(context).pop(cookie);
+  }
+
+  @override
+  void dispose() {
+    _finished = true;
+    _timer?.cancel();
+    _manualController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    backgroundColor: _paper,
+    surfaceTintColor: Colors.transparent,
+    title: const Text(
+      '连接网易云音乐',
+      style: TextStyle(color: _ink, fontSize: 17, fontWeight: FontWeight.w600),
+    ),
+    content: SingleChildScrollView(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (_qrKey != null)
+            Container(
+              width: 190,
+              height: 190,
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                border: Border.all(color: _line),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: QrImageView(
+                data: 'https://music.163.com/login?codekey=$_qrKey',
+                version: QrVersions.auto,
+                size: 174,
+                backgroundColor: Colors.white,
+              ),
+            )
+          else
+            const SizedBox(
+              width: 190,
+              height: 110,
+              child: Center(child: Icon(Icons.qr_code_2_rounded, size: 70, color: _muted)),
+            ),
+          const SizedBox(height: 10),
+          Text(
+            _status,
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 11, height: 1.5, color: _muted),
+          ),
+          const SizedBox(height: 18),
+          const Divider(color: _line),
+          const Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              '也可以粘贴 MUSIC_U Cookie',
+              style: TextStyle(fontSize: 12, color: _ink, fontWeight: FontWeight.w600),
+            ),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _manualController,
+            minLines: 1,
+            maxLines: 3,
+            autocorrect: false,
+            decoration: InputDecoration(
+              hintText: 'MUSIC_U=…',
+              hintStyle: const TextStyle(fontSize: 11, color: Color(0xFFAAAAAA)),
+              filled: true,
+              fillColor: Colors.white,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: const BorderSide(color: _line),
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.of(context).pop(),
+        child: const Text('取消', style: TextStyle(color: _muted)),
+      ),
+      FilledButton(
+        style: FilledButton.styleFrom(backgroundColor: _ink, foregroundColor: Colors.white),
+        onPressed: () {
+          final cookie = MusicApiClient.extractMusicCookie(_manualController.text);
+          if (cookie == null) {
+            setState(() => _status = '没有识别到 MUSIC_U，请粘贴完整 Cookie');
+            return;
+          }
+          _finish(cookie);
+        },
+        child: const Text('保存并验证'),
+      ),
+    ],
+  );
 }
