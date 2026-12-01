@@ -68,9 +68,18 @@ class MusicApiClient {
       },
       cookie: cookie,
     );
-    final result = r['result'] ?? r['data'] ?? {};
-    final rows = result is Map ? result['songs'] : null;
-    if (rows is! List) return [];
+    final result = r['result'] ?? r['data'] ?? r;
+    final rows = result is Map
+        ? (result['songs'] ?? (result['result'] is Map ? result['result']['songs'] : null))
+        : (r['songs'] is List ? r['songs'] : null);
+    if (rows is! List) {
+      final code = r['code'] ?? r['status'];
+      final message = r['message'] ?? r['msg'] ?? r['error'];
+      if (message != null || (code != null && code.toString() != '200')) {
+        throw Exception('网易云搜索失败：${message ?? '接口状态码 $code'}');
+      }
+      throw Exception('网易云搜索响应格式异常：没有找到 songs 列表，返回字段为 ${r.keys.join(', ')}');
+    }
     return rows
         .whereType<Map>()
         .map((e) => MusicSong.fromJson(Map<String, dynamic>.from(e)))
@@ -127,7 +136,16 @@ class MusicApiClient {
         validateStatus: (status) => status != null && status < 500,
       ),
     );
-    final raw = response.data;
+    dynamic raw = response.data;
+    if (raw is String) {
+      final body = raw.trim();
+      try {
+        raw = jsonDecode(body);
+      } catch (_) {
+        final preview = body.length > 180 ? body.substring(0, 180) : body;
+        throw Exception('网易云接口返回的不是 JSON（HTTP ${response.statusCode ?? '未知'}）：$preview');
+      }
+    }
     if ((response.statusCode ?? 0) < 200 || (response.statusCode ?? 0) >= 300) {
       final message = raw is Map ? raw['message'] ?? raw['msg'] : null;
       throw Exception(message ?? '网易云接口 HTTP ${response.statusCode}');
