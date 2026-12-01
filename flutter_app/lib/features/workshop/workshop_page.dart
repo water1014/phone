@@ -344,18 +344,10 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> {
   }
 
   Future<void> _addFile() async {
-    final controller = TextEditingController();
     try {
       final name = await showDialog<String>(
         context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: const Text('添加项目文件'),
-          content: TextField(controller: controller, autofocus: true, decoration: const InputDecoration(hintText: '例如：data.json')),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('取消')),
-            FilledButton(onPressed: () => Navigator.pop(dialogContext, controller.text.trim()), child: const Text('添加')),
-          ],
-        ),
+        builder: (dialogContext) => const _WorkshopFileNameDialog(),
       );
       if (name == null || name.trim().isEmpty || !mounted) return;
       final saved = await _save(quiet: true);
@@ -370,8 +362,6 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> {
       });
     } catch (error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('添加文件失败：$error')));
-    } finally {
-      controller.dispose();
     }
   }
 
@@ -771,3 +761,41 @@ class _WorkshopCreateDialogState extends State<_WorkshopCreateDialog> {
     );
   }
 }
+
+class _WorkshopFileNameDialog extends StatefulWidget {
+  const _WorkshopFileNameDialog();
+
+  @override
+  State<_WorkshopFileNameDialog> createState() => _WorkshopFileNameDialogState();
+}
+
+class _WorkshopFileNameDialogState extends State<_WorkshopFileNameDialog> {
+  late final TextEditingController _name;
+
+  @override
+  void initState() {
+    super.initState();
+    _name = TextEditingController();
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('添加项目文件'),
+    content: TextField(
+      controller: _name,
+      autofocus: true,
+      decoration: const InputDecoration(hintText: '例如：data.json'),
+    ),
+    actions: [
+      TextButton(onPressed: () => Navigator.pop(context), child: const Text('取消')),
+      FilledButton(onPressed: () => Navigator.pop(context, _name.text.trim()), child: const Text('添加')),
+    ],
+  );
+}
+
