@@ -195,6 +195,7 @@ class McpServerRecord {
     this.tools = const [],
     this.lastConnectedAt,
     this.lastError = '',
+    this.protocolVersion = '2025-03-26',
   });
 
   final String id;
@@ -204,6 +205,7 @@ class McpServerRecord {
   final List<Map<String, dynamic>> tools;
   final DateTime? lastConnectedAt;
   final String lastError;
+  final String protocolVersion;
 
   McpServerRecord copyWith({
     String? name,
@@ -212,6 +214,7 @@ class McpServerRecord {
     List<Map<String, dynamic>>? tools,
     DateTime? lastConnectedAt,
     String? lastError,
+    String? protocolVersion,
   }) => McpServerRecord(
     id: id,
     name: name ?? this.name,
@@ -220,6 +223,7 @@ class McpServerRecord {
     tools: tools ?? this.tools,
     lastConnectedAt: lastConnectedAt ?? this.lastConnectedAt,
     lastError: lastError ?? this.lastError,
+    protocolVersion: protocolVersion ?? this.protocolVersion,
   );
 
   Map<String, dynamic> toJson() => {
@@ -230,6 +234,7 @@ class McpServerRecord {
     'tools': tools,
     'lastConnectedAt': lastConnectedAt?.toIso8601String(),
     'lastError': lastError,
+    'protocolVersion': protocolVersion,
   };
 
   factory McpServerRecord.fromJson(Map<String, dynamic> json) => McpServerRecord(
@@ -243,6 +248,7 @@ class McpServerRecord {
         .toList(),
     lastConnectedAt: DateTime.tryParse(json['lastConnectedAt']?.toString() ?? ''),
     lastError: json['lastError']?.toString() ?? '',
+    protocolVersion: json['protocolVersion']?.toString() ?? '2025-03-26',
   );
 }
 
@@ -397,7 +403,7 @@ abstract final class McpStore {
     final headers = <String, dynamic>{
       'Content-Type': 'application/json',
       'Accept': 'application/json, text/event-stream',
-      'MCP-Protocol-Version': '2025-03-26',
+      'MCP-Protocol-Version': server.protocolVersion,
     };
     final secret = await loadServerSecret(server.id);
     if (secret.isNotEmpty) headers['Authorization'] = 'Bearer $secret';
@@ -484,14 +490,21 @@ abstract final class McpStore {
   }
 
   static Future<McpServerRecord> connect(McpServerRecord server) async {
+    // A previous app session may have expired on the remote host. Start a
+    // fresh MCP session instead of repeatedly sending a stale session ID.
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('xiaowo.mcp.server.${server.id}.session');
     final init = await _rpc(server, 'initialize', id: 1, params: {
       'protocolVersion': '2025-03-26',
       'capabilities': <String, dynamic>{},
-      'clientInfo': {'name': 'Xiaowo', 'version': '1.0.0'},
+      'clientInfo': {'name': 'Xiaowo', 'version': '1.1.1'},
     });
     final initResult = init['result'];
     if (initResult is! Map) throw Exception('MCP 初始化响应缺少 result');
-    await _rpc(server, 'notifications/initialized', id: -1, params: {});
+    final negotiatedVersion = (initResult['protocolVersion'] ?? '2025-03-26').toString();
+    if (negotiatedVersion.isEmpty) throw Exception('MCP 服务没有协商出有效的协议版本');
+    final negotiatedServer = server.copyWith(protocolVersion: negotiatedVersion);
+    await _rpc(negotiatedServer, 'notifications/initialized', id: -1, params: {});
 
     final allTools = <Map<String, dynamic>>[];
     final seenCursors = <String>{};
@@ -499,7 +512,7 @@ abstract final class McpStore {
     for (var page = 0; page < 100; page++) {
       final params = <String, dynamic>{};
       if (cursor != null) params['cursor'] = cursor;
-      final listed = await _rpc(server, 'tools/list', id: 3 + page, params: params);
+      final listed = await _rpc(negotiatedServer, 'tools/list', id: 3 + page, params: params);
       final result = listed['result'];
       if (result is! Map || result['tools'] is! List) {
         throw const FormatException('MCP 服务未返回有效工具列表');
@@ -513,7 +526,7 @@ abstract final class McpStore {
       if (next == null || next.isEmpty || !seenCursors.add(next)) break;
       cursor = next;
     }
-    return server.copyWith(
+    return negotiatedServer.copyWith(
       tools: allTools,
       lastConnectedAt: DateTime.now(),
       lastError: '',
