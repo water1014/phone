@@ -245,60 +245,71 @@ class _WorkshopPageState extends State<WorkshopPage> {
   );
 
   Widget _projectCard(WorkshopProject project) => Material(
-    color: Colors.white,
-    borderRadius: BorderRadius.circular(22),
+    color: Colors.transparent,
     child: InkWell(
-      borderRadius: BorderRadius.circular(22),
+      borderRadius: BorderRadius.circular(12),
       onTap: () => _openEditor(project.id),
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(15, 15, 11, 14),
-        decoration: BoxDecoration(borderRadius: BorderRadius.circular(22), border: Border.all(color: const Color(0xFFE9E9E7)), boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .025), blurRadius: 15, offset: const Offset(0, 4))]),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Container(
-              width: 49,
-              height: 49,
-              decoration: BoxDecoration(color: const Color(0xFFF3F3F1), borderRadius: BorderRadius.circular(16)),
-              child: Icon(project.published ? Icons.widgets_rounded : Icons.web_asset_rounded, size: 22, color: AppColors.secondary),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 12),
+        child: Row(children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: const Color(0xFFEFEFED),
+              borderRadius: BorderRadius.circular(12),
             ),
-            const SizedBox(width: 12),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(project.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: -.2, color: AppColors.ink)),
+            child: Icon(
+              project.published ? Icons.widgets_outlined : Icons.web_asset_outlined,
+              size: 20,
+              color: AppColors.secondary,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(project.name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.ink)),
+              const SizedBox(height: 4),
+              Text(
+                project.description.isEmpty ? '还没有添加应用说明' : project.description,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 10, color: AppColors.muted),
+              ),
               const SizedBox(height: 5),
-              Text(project.description.isEmpty ? '还没有添加应用说明' : project.description, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, color: AppColors.muted)),
-            ])),
-            PopupMenuButton<String>(
-              tooltip: '应用管理',
-              onSelected: (value) {
-                if (value == 'edit') _openEditor(project.id);
-                if (value == 'duplicate') _duplicate(project);
-                if (value == 'export') _exportProjectZip(project);
-                if (value == 'delete') _delete(project);
-              },
-              itemBuilder: (_) => const [
-                PopupMenuItem(value: 'edit', child: Text('编辑应用')),
-                PopupMenuItem(value: 'duplicate', child: Text('复制为新应用')),
-                PopupMenuItem(value: 'export', child: Text('导出 ZIP')),
-                PopupMenuItem(value: 'delete', child: Text('删除应用')),
-              ],
-            ),
-          ]),
-          const SizedBox(height: 15),
-          const Divider(height: 1, color: Color(0xFFF0F0F0)),
-          const SizedBox(height: 12),
-          Row(children: [
-            _StatusTag(label: project.published ? '已发布' : '草稿', active: project.published),
-            const SizedBox(width: 7),
-            _StatusTag(label: '${project.files.length} 个文件', active: false),
-            const Spacer(),
-            Text('${project.updatedAt.month.toString().padLeft(2, '0')}/${project.updatedAt.day.toString().padLeft(2, '0')} 更新', style: const TextStyle(fontSize: 9, color: AppColors.muted)),
-            const SizedBox(width: 6),
-            const Icon(Icons.arrow_forward_ios_rounded, size: 11, color: AppColors.muted),
-          ]),
+              Row(children: [
+                _StatusTag(label: project.published ? '已发布' : '草稿', active: project.published),
+                const SizedBox(width: 6),
+                Text('${project.files.length} 个文件',
+                  style: const TextStyle(fontSize: 9, color: AppColors.muted)),
+                const SizedBox(width: 8),
+                Text('${project.updatedAt.month.toString().padLeft(2, '0')}/${project.updatedAt.day.toString().padLeft(2, '0')}',
+                  style: const TextStyle(fontSize: 9, color: AppColors.muted)),
+              ]),
+            ],
+          )),
+          PopupMenuButton<String>(
+            tooltip: '应用管理',
+            onSelected: (value) {
+              if (value == 'edit') _openEditor(project.id);
+              if (value == 'duplicate') _duplicate(project);
+              if (value == 'export') _exportProjectZip(project);
+              if (value == 'delete') _delete(project);
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'edit', child: Text('编辑应用')),
+              PopupMenuItem(value: 'duplicate', child: Text('复制为新应用')),
+              PopupMenuItem(value: 'export', child: Text('导出 ZIP')),
+              PopupMenuItem(value: 'delete', child: Text('删除应用')),
+            ],
+          ),
         ]),
       ),
     ),
   );
+}
 }
 
 class WorkshopEditorPage extends StatefulWidget {
