@@ -65,6 +65,22 @@ const xiaowoBuiltInTools = <XiaowoToolDefinition>[
   ),
 
   XiaowoToolDefinition(
+    name: 'call_workshop_app_action',
+    title: '执行工坊应用动作',
+    description: '执行已发布工坊应用在 actions.json 中定义的具体操作，例如新增待办、更新记录、删除项目。先读取应用定义的动作和参数，再调用。需要用户确认，并且应用必须开启宋祁写入权限。',
+    write: true,
+    defaultEnabled: false,
+    inputSchema: {
+      'type': 'object',
+      'properties': {
+        'app_id': {'type': 'string', 'description': '工坊应用编号'},
+        'action_id': {'type': 'string', 'description': 'actions.json 中定义的动作编号'},
+        'payload': {'type': 'object', 'description': '动作参数对象'},
+      },
+      'required': ['app_id', 'action_id', 'payload'],
+    },
+  ),
+  XiaowoToolDefinition(
     name: 'search_memories',
     title: '搜索长期记忆',
     description: '在小窝独立长期记忆库中搜索已确认的记忆。不会修改记忆。',
