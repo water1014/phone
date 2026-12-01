@@ -858,6 +858,14 @@ jobs:
           permission = '    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>'
           if "android.permission.FOREGROUND_SERVICE_DATA_SYNC" not in source:
               source = source.replace("<application", permission + "\n    <application", 1)
+          launcher_queries = """    <queries>
+              <intent>
+                  <action android:name="android.intent.action.MAIN" />
+                  <category android:name="android.intent.category.LAUNCHER" />
+              </intent>
+          </queries>"""
+          if "<queries>" not in source:
+              source = source.replace("<application", launcher_queries + "\n    <application", 1)
           service_tag = """
               <service
                   android:name=".XiaowoChatForegroundService"
