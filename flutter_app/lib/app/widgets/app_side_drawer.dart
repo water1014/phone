@@ -52,9 +52,10 @@ class _AppSideDrawerState extends State<AppSideDrawer> {
   ];
 
   void _open(BuildContext context, _DrawerEntry entry) {
+    final currentPath = GoRouterState.of(context).uri.path;
     Navigator.of(context).pop();
     if (entry.id == 'chat') {
-      context.go('/chat');
+      if (currentPath != '/chat') context.push('/chat');
     } else if (entry.id == 'diary') {
       context.push('/diary');
     } else if (entry.id == 'music') {
@@ -86,7 +87,7 @@ class _AppSideDrawerState extends State<AppSideDrawer> {
     } else if (entry.id == 'ledger') {
       context.push('/ledger');
     } else if (entry.id == 'home') {
-      context.go('/');
+      if (currentPath != '/') context.push('/');
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
