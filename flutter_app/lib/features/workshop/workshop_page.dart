@@ -295,26 +295,37 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> {
     }
   }
 
-  Future<void> _save({bool quiet = false}) async {
+  Future<bool> _save({bool quiet = false}) async {
     final project = _project;
     final fileName = _selectedFile;
-    if (project == null || fileName == null || _saving) return;
+    if (project == null || fileName == null || _saving) return false;
     setState(() => _saving = true);
     try {
       final updated = await WorkshopStore.writeFile(project.id, fileName, _editor.text);
-      if (!mounted) return;
+      if (!mounted) return false;
       setState(() => _project = updated);
-      if (!quiet) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('文件已保存')));
+      if (!quiet) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('文件已保存')),
+        );
+      }
+      return true;
     } catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('保存失败：$error')));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('保存失败，内容仍保留在编辑器中：$error')),
+        );
+      }
+      return false;
     } finally {
       if (mounted) setState(() => _saving = false);
     }
   }
 
   Future<void> _selectFile(String name) async {
-    if (name == _selectedFile) return;
-    await _save(quiet: true);
+    if (name == _selectedFile || _saving) return;
+    final saved = await _save(quiet: true);
+    if (!saved || !mounted) return;
     try {
       final content = await WorkshopStore.readFile(widget.projectId, name);
       if (!mounted) return;
@@ -323,7 +334,11 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> {
         _editor.text = content;
       });
     } catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('读取文件失败：$error')));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('读取文件失败，当前编辑内容已保留：$error')),
+        );
+      }
     }
   }
 
@@ -463,9 +478,14 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> {
   }
 
   Future<void> _preview() async {
-    await _save(quiet: true);
-    if (!mounted) return;
-    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => WorkshopPreviewPage(projectId: widget.projectId)));
+    if (_saving) return;
+    final saved = await _save(quiet: true);
+    if (!saved || !mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => WorkshopPreviewPage(projectId: widget.projectId),
+      ),
+    );
   }
 
   @override
