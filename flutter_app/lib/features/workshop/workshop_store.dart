@@ -288,23 +288,40 @@ button {
     var totalBytes = 0;
     for (final entry in archive) {
       if (!entry.isFile) continue;
-      final segments = entry.name.split('/');
-      if (segments.length > 2 || segments.isEmpty) continue;
+      final archivePath = entry.name.replaceAll(r'\\', '/');
+      final segments = archivePath.split('/');
+      if (archivePath.startsWith('/') ||
+          segments.isEmpty ||
+          segments.any((segment) => segment == '..' || segment == '.')) {
+        throw ArgumentError('ZIP 中包含不安全的文件路径');
+      }
+      // This editor currently supports root files and one optional wrapper
+      // folder. Nested asset directories are intentionally rejected rather
+      // than silently flattening paths and overwriting unrelated files.
+      if (segments.length > 2) {
+        throw ArgumentError('暂不支持多层目录：$archivePath');
+      }
       final archiveName = segments.last;
       if (archiveName.isEmpty || archiveName == 'project.json') continue;
       String safeName;
       try {
         safeName = validateFileName(archiveName);
       } catch (_) {
-        continue;
+        throw ArgumentError('ZIP 中包含不支持的文件名：$archiveName');
       }
-      final data = entry.content;
-      if (data is! List<int>) continue;
-      totalBytes += data.length;
-      if (totalBytes > 25 * 1024 * 1024) {
+      final declaredSize = entry.size;
+      if (declaredSize < 0 || totalBytes + declaredSize > 25 * 1024 * 1024) {
         throw ArgumentError('解压后的项目超过 25 MB，已取消导入');
       }
       if (entries.length >= 100) throw ArgumentError('项目文件不能超过 100 个');
+      if (entries.containsKey(safeName)) {
+        throw ArgumentError('ZIP 中存在重复文件名：$safeName');
+      }
+      final data = entry.content;
+      if (data is! List<int> || data.length != declaredSize) {
+        throw FormatException('ZIP 文件内容不完整：$archiveName');
+      }
+      totalBytes += data.length;
       entries[safeName] = List<int>.from(data);
     }
     if (entries.isEmpty || !entries.containsKey('index.html')) {
