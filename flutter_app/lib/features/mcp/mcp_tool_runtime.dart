@@ -91,6 +91,24 @@ class McpToolRuntime {
     }
 
     switch (name) {
+      case 'create_workshop_app': {
+        final appName = (arguments['name'] ?? '').toString().trim();
+        final description = (arguments['description'] ?? '').toString().trim();
+        if (appName.isEmpty) throw Exception('请提供 App 名称');
+        final project = await WorkshopStore.createProject(
+          name: appName,
+          description: description,
+        );
+        return jsonEncode({
+          'success': true,
+          'project_id': project.id,
+          'project_name': project.name,
+          'description': project.description,
+          'files': project.files,
+          'published': project.published,
+          'message': '已创建独立工坊项目。请继续写入完整页面、样式和脚本文件，不要把代码留在聊天气泡中。',
+        });
+      }
       case 'list_workshop_projects': {
         final projects = await WorkshopStore.listProjects();
         return jsonEncode(projects.map((project) => {
@@ -722,7 +740,7 @@ class McpToolRuntime {
         // Mirror only the dedicated AI-generated-files project. An explicit
         // write into another workshop project must not overwrite a chat file
         // that happens to have the same filename.
-        if (projectId.isEmpty || project?.name == 'AI生成文件') {
+        if (projectId.isEmpty || project.name == 'AI生成文件') {
           final root = await getApplicationDocumentsDirectory();
           final directory = Directory('${root.path}/chat_generated');
           if (!await directory.exists()) await directory.create(recursive: true);
