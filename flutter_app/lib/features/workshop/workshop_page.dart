@@ -1125,8 +1125,7 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> with WidgetsBin
                               itemBuilder: (_) => [
                                 if (file != 'index.html' && (file.toLowerCase().endsWith('.html') || file.toLowerCase().endsWith('.htm')))
                                   const PopupMenuItem(value: 'entry', child: Row(children: [Icon(Icons.home_outlined, size: 18), SizedBox(width: 9), Text('设为应用入口')])),
-                                if (file != 'index.html')
-                                  const PopupMenuItem(value: 'rename', child: Text('重命名')),
+                                const PopupMenuItem(value: 'rename', child: Text('重命名')),
                                 const PopupMenuItem(value: 'delete', child: Text('删除文件')),
                               ],
                             ),
