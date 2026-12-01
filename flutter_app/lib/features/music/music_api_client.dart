@@ -164,8 +164,8 @@ class MusicApiClient {
     for (final level in levels) {
       try {
         final params = _encryptEapi(_songUrlPath, {
-          // EAPI expects ids as a JSON array, not a JSON-encoded string.
-          'ids': [id],
+          // NetEase EAPI encodes ids as a JSON string inside its signed payload.
+          'ids': jsonEncode([id]),
           'level': level,
           'encodeType': 'flac',
           'immerseType': 'c51',
