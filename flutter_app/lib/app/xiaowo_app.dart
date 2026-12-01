@@ -20,6 +20,7 @@ import '../features/worldbook/worldbook_page.dart';
 import '../features/calendar/calendar_schedule_page.dart';
 import '../features/mood/mood_page.dart';
 import '../features/ledger/ledger_page.dart';
+import '../features/workshop/workshop_page.dart';
 import 'theme/app_theme.dart';
 
 class XiaowoApp extends StatelessWidget {
@@ -33,6 +34,8 @@ class XiaowoApp extends StatelessWidget {
       GoRoute(path: '/music', builder: (context, state) => const MusicPage()),
       GoRoute(path: '/diary', builder: (context, state) => const DiaryPage()),
       GoRoute(path: '/workspace', builder: (context, state) => const WorkspacePage()),
+      GoRoute(path: '/workshop', builder: (context, state) => const WorkshopPage()),
+      GoRoute(path: '/workshop/app/:projectId', builder: (context, state) => WorkshopPreviewPage(projectId: state.pathParameters['projectId']!)),
       GoRoute(path: '/memory', builder: (context, state) => const MemoryPage()),
       GoRoute(path: '/stickers', builder: (context, state) => const StickerPage()),
       GoRoute(path: '/mcp', builder: (context, state) => const McpPage()),
