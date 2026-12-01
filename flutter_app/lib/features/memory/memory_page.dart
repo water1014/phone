@@ -177,69 +177,37 @@ class _MemoryPageState extends State<MemoryPage> {
   Future<void> _editCategory(String category) => _edit(null, initialCategory: category);
 
   Future<void> _edit(ChatMemoryRecord? record, {String initialCategory = '重要记忆'}) async {
-    final content = TextEditingController(text: record?.content ?? '');
-    final categories = _categories.skip(1).toList();
-    var category = record?.category ?? initialCategory;
+    final result = await showDialog<_MemoryEditResult>(
+      context: context,
+      useRootNavigator: true,
+      builder: (_) => _MemoryEditorDialog(
+        initialContent: record?.content ?? '',
+        initialCategory: record?.category ?? initialCategory,
+        title: record == null ? '添加一条记忆' : '编辑记忆',
+      ),
+    );
+    if (result == null || !mounted) return;
     try {
-      final result = await showDialog<bool>(
-        context: context,
-        builder: (dialogContext) => StatefulBuilder(
-          builder: (context, setDialogState) => AlertDialog(
-            title: Text(record == null ? '添加一条记忆' : '编辑记忆'),
-            content: SizedBox(
-              width: 420,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  TextField(
-                    controller: content,
-                    autofocus: true,
-                    minLines: 3,
-                    maxLines: 6,
-                    decoration: const InputDecoration(
-                      hintText: '写下希望宋祁长期记住的内容…',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  DropdownButtonFormField<String>(
-                    value: categories.contains(category) ? category : '重要记忆',
-                    decoration: const InputDecoration(labelText: '记忆分类', border: OutlineInputBorder()),
-                    items: categories.map((item) => DropdownMenuItem(value: item, child: Text(item))).toList(),
-                    onChanged: (value) {
-                      if (value != null) setDialogState(() => category = value);
-                    },
-                  ),
-                ],
-              ),
-            ),
-            actions: [
-              TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('取消')),
-              FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('保存')),
-            ],
-          ),
-        ),
-      );
-      if (result != true || !mounted) return;
-      final value = content.text.trim();
-      if (value.isEmpty) return;
-      try {
-        if (record == null) {
-          await ChatMemoryStore.addManual(content: value, category: category);
-        } else {
-          await ChatMemoryStore.update(record.copyWith(content: value, category: category));
-        }
-        if (mounted) await _load();
-      } catch (error) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('保存记忆失败：$error'), behavior: SnackBarBehavior.floating),
-          );
-        }
+      if (record == null) {
+        await ChatMemoryStore.addManual(
+          content: result.content,
+          category: result.category,
+        );
+      } else {
+        await ChatMemoryStore.update(
+          record.copyWith(content: result.content, category: result.category),
+        );
       }
-    } finally {
-      content.dispose();
+      if (mounted) await _load();
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('保存记忆失败：$error'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
     }
   }
 
@@ -1070,5 +1038,120 @@ class _EmptyMemory extends StatelessWidget {
         ],
       ]),
     ),
+  );
+}
+
+
+class _MemoryEditResult {
+  const _MemoryEditResult({required this.content, required this.category});
+  final String content;
+  final String category;
+}
+
+class _MemoryEditorDialog extends StatefulWidget {
+  const _MemoryEditorDialog({
+    required this.initialContent,
+    required this.initialCategory,
+    required this.title,
+  });
+
+  final String initialContent;
+  final String initialCategory;
+  final String title;
+
+  @override
+  State<_MemoryEditorDialog> createState() => _MemoryEditorDialogState();
+}
+
+class _MemoryEditorDialogState extends State<_MemoryEditorDialog> {
+  static const _categories = [
+    '个人信息',
+    '偏好习惯',
+    '重要约定',
+    '共同回忆',
+    '重要记忆',
+  ];
+
+  late final TextEditingController _contentController;
+  late String _category;
+
+  @override
+  void initState() {
+    super.initState();
+    _contentController = TextEditingController(text: widget.initialContent);
+    _category = _categories.contains(widget.initialCategory)
+        ? widget.initialCategory
+        : '重要记忆';
+  }
+
+  @override
+  void dispose() {
+    _contentController.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    final content = _contentController.text.trim();
+    if (content.isEmpty) return;
+    Navigator.of(context, rootNavigator: true).pop(
+      _MemoryEditResult(content: content, category: _category),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(widget.title),
+    content: SizedBox(
+      width: 420,
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            TextField(
+              controller: _contentController,
+              autofocus: true,
+              minLines: 3,
+              maxLines: 6,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: const InputDecoration(
+                hintText: '写下希望宋祁长期记住的内容…',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 14),
+            DropdownButtonFormField<String>(
+              value: _category,
+              isExpanded: true,
+              decoration: const InputDecoration(
+                labelText: '记忆分类',
+                border: OutlineInputBorder(),
+              ),
+              items: _categories
+                  .map((item) => DropdownMenuItem(
+                        value: item,
+                        child: Text(item),
+                      ))
+                  .toList(),
+              onChanged: (value) {
+                if (value != null && mounted) {
+                  setState(() => _category = value);
+                }
+              },
+            ),
+          ],
+        ),
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.of(context, rootNavigator: true).pop(),
+        child: const Text('取消'),
+      ),
+      FilledButton(
+        onPressed: _contentController.text.trim().isEmpty ? null : _save,
+        child: const Text('保存'),
+      ),
+    ],
   );
 }
