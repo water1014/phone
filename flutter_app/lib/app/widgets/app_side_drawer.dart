@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../theme/app_theme.dart';
@@ -15,7 +16,7 @@ class _AppSideDrawerState extends State<AppSideDrawer> {
   @override
   void initState() {
     super.initState();
-    WorkshopStore.refreshPublished();
+    unawaited(WorkshopStore.refreshPublished());
   }
 
   static const _groups = <_DrawerGroup>[
