@@ -343,6 +343,33 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> {
     }
   }
 
+  Future<void> _renameFile(String oldName) async {
+    if (oldName == 'index.html' || _saving || _project == null) return;
+    final newName = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => _WorkshopFileNameDialog(
+        title: '重命名项目文件',
+        actionLabel: '保存名称',
+        initialName: oldName,
+      ),
+    );
+    if (newName == null || newName.trim().isEmpty || !mounted) return;
+    if (newName.trim() == oldName) return;
+    final saved = await _save(quiet: true);
+    if (!saved || !mounted) return;
+    try {
+      final updated = await WorkshopStore.renameFile(widget.projectId, oldName, newName);
+      if (!mounted) return;
+      setState(() {
+        _project = updated;
+        if (_selectedFile == oldName) _selectedFile = newName.trim();
+      });
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('已重命名为 ${newName.trim()}')));
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('重命名失败：$error')));
+    }
+  }
+
   Future<void> _deleteFile(String name) async {
     if (name == 'index.html' || _saving || _project == null) return;
     final confirm = await showDialog<bool>(
@@ -575,9 +602,11 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> {
                               padding: EdgeInsets.zero,
                               iconSize: 17,
                               onSelected: (value) {
+                                if (value == 'rename') _renameFile(file);
                                 if (value == 'delete') _deleteFile(file);
                               },
                               itemBuilder: (_) => const [
+                                PopupMenuItem(value: 'rename', child: Text('重命名')),
                                 PopupMenuItem(value: 'delete', child: Text('删除文件')),
                               ],
                             ),
@@ -782,7 +811,7 @@ class _WorkshopCreateDialogState extends State<_WorkshopCreateDialog> {
   @override
   void initState() {
     super.initState();
-    _name = TextEditingController();
+    _name = TextEditingController(text: widget.initialName);
     _description = TextEditingController();
   }
 
@@ -844,7 +873,15 @@ class _WorkshopCreateDialogState extends State<_WorkshopCreateDialog> {
 }
 
 class _WorkshopFileNameDialog extends StatefulWidget {
-  const _WorkshopFileNameDialog();
+  const _WorkshopFileNameDialog({
+    this.title = '添加项目文件',
+    this.actionLabel = '添加',
+    this.initialName = '',
+  });
+
+  final String title;
+  final String actionLabel;
+  final String initialName;
 
   @override
   State<_WorkshopFileNameDialog> createState() => _WorkshopFileNameDialogState();
@@ -867,7 +904,7 @@ class _WorkshopFileNameDialogState extends State<_WorkshopFileNameDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text('添加项目文件'),
+    title: Text(widget.title),
     content: TextField(
       controller: _name,
       autofocus: true,
@@ -875,7 +912,7 @@ class _WorkshopFileNameDialogState extends State<_WorkshopFileNameDialog> {
     ),
     actions: [
       TextButton(onPressed: () => Navigator.pop(context), child: const Text('取消')),
-      FilledButton(onPressed: () => Navigator.pop(context, _name.text.trim()), child: const Text('添加')),
+      FilledButton(onPressed: () => Navigator.pop(context, _name.text.trim()), child: Text(widget.actionLabel)),
     ],
   );
 }
