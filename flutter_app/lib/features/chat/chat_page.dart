@@ -2601,35 +2601,24 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       }
     } else if (action == 'edit' && message.mine) {
       if (_sending) return;
-      final controller = TextEditingController(text: message.text);
+      final edited = await showDialog<String>(
+        context: context,
+        useRootNavigator: true,
+        builder: (_) => _ChatEditDialog(initialText: message.text),
+      );
+      if (edited == null || edited.isEmpty || !mounted) return;
+      final messageIndex = _messages.indexOf(message);
+      if (messageIndex < 0) return;
+      setState(() {
+        _messages.removeRange(messageIndex, _messages.length);
+        _input.text = edited;
+      });
       try {
-        final edited = await showDialog<String>(
-          context: context,
-          builder: (dialogContext) => AlertDialog(
-            title: const Text('编辑消息'),
-            content: TextField(controller: controller, autofocus: true, minLines: 1, maxLines: 5),
-            actions: [
-              TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('取消')),
-              TextButton(onPressed: () => Navigator.pop(dialogContext, controller.text.trim()), child: const Text('重新发送')),
-            ],
-          ),
-        );
-        if (edited == null || edited.isEmpty || !mounted) return;
-        final messageIndex = _messages.indexOf(message);
-        if (messageIndex < 0) return;
-        setState(() {
-          _messages.removeRange(messageIndex, _messages.length);
-          _input.text = edited;
-        });
-        try {
-          await _saveDraft(edited);
-        } catch (_) {
-          // The edited text remains in the composer even if draft persistence fails.
-        }
-        if (mounted) await _send();
-      } finally {
-        controller.dispose();
+        await _saveDraft(edited);
+      } catch (_) {
+        // The edited text remains in the composer even if draft persistence fails.
       }
+      if (mounted) await _send();
     }
   }
 
@@ -3775,6 +3764,54 @@ class _ReasoningFoldState extends State<_ReasoningFold> {
             ),
           ),
         ),
+      ),
+    ],
+  );
+}
+
+
+class _ChatEditDialog extends StatefulWidget {
+  const _ChatEditDialog({required this.initialText});
+
+  final String initialText;
+
+  @override
+  State<_ChatEditDialog> createState() => _ChatEditDialogState();
+}
+
+class _ChatEditDialogState extends State<_ChatEditDialog> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.initialText);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('编辑消息'),
+    content: TextField(
+      controller: _controller,
+      autofocus: true,
+      minLines: 1,
+      maxLines: 5,
+      textInputAction: TextInputAction.newline,
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.of(context, rootNavigator: true).pop(),
+        child: const Text('取消'),
+      ),
+      TextButton(
+        onPressed: () => Navigator.of(context, rootNavigator: true).pop(_controller.text.trim()),
+        child: const Text('重新发送'),
       ),
     ],
   );
