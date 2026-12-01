@@ -176,39 +176,6 @@ class _WorkshopPageState extends State<WorkshopPage> {
           ]),
         )),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 18),
-          child: Container(
-            width: double.infinity,
-            padding: const EdgeInsets.fromLTRB(19, 18, 17, 17),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF202020), Color(0xFF383838)]),
-              borderRadius: BorderRadius.circular(24),
-              boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .09), blurRadius: 22, offset: const Offset(0, 9))],
-            ),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                Container(width: 36, height: 36, decoration: BoxDecoration(color: Colors.white.withValues(alpha: .10), borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.white.withValues(alpha: .12))), child: const Icon(Icons.widgets_rounded, color: Colors.white, size: 19)),
-                const SizedBox(width: 10),
-                const Text('XIAOWO  /  WORKSHOP', style: TextStyle(fontSize: 9, letterSpacing: 1.5, fontWeight: FontWeight.w600, color: Color(0xFFBDBDBD))),
-                const Spacer(),
-                const Icon(Icons.auto_awesome_rounded, size: 16, color: Color(0xFFBDBDBD)),
-              ]),
-              const SizedBox(height: 18),
-              const Text('把灵感，做成\n真正能用的小应用', style: TextStyle(fontSize: 21, height: 1.32, fontWeight: FontWeight.w600, letterSpacing: -.4, color: Colors.white)),
-              const SizedBox(height: 8),
-              const Text('自由编辑 · 即时预览 · 一键发布', style: TextStyle(fontSize: 10, letterSpacing: .3, color: Color(0xFFBEBEBE))),
-              const SizedBox(height: 17),
-              Row(children: [
-                _HeroMetric(value: '${_projects.length}', label: '个项目'),
-                const SizedBox(width: 22),
-                _HeroMetric(value: '${_projects.where((item) => item.published).length}', label: '已发布'),
-                const Spacer(),
-                Material(color: Colors.white, borderRadius: BorderRadius.circular(12), child: InkWell(onTap: _create, borderRadius: BorderRadius.circular(12), child: const Padding(padding: EdgeInsets.symmetric(horizontal: 11, vertical: 8), child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.add_rounded, size: 15, color: Color(0xFF222222)), SizedBox(width: 4), Text('新建应用', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Color(0xFF222222)))])))),
-              ]),
-            ]),
-          ),
-        ),
-        Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
           child: Container(
             height: 49,
@@ -1302,19 +1269,6 @@ class _WorkshopPreviewPageState extends State<WorkshopPreviewPage> {
         ? const Center(child: CircularProgressIndicator(strokeWidth: 2))
         : WebViewWidget(controller: _controller!),
   );
-}
-
-class _HeroMetric extends StatelessWidget {
-  const _HeroMetric({required this.value, required this.label});
-  final String value;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
-    Text(value, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Colors.white)),
-    const SizedBox(width: 5),
-    Text(label, style: const TextStyle(fontSize: 9, color: Color(0xFFBDBDBD))),
-  ]);
 }
 
 class _WorkshopIconButton extends StatelessWidget {
