@@ -2796,43 +2796,6 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
             }), icon: const Icon(Icons.close_rounded, size: 18)),
           ]),
         ),
-      if (prefs.quickReplies.isNotEmpty)
-        SizedBox(
-          height: 38,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            itemCount: prefs.quickReplies.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 7),
-            itemBuilder: (context, index) {
-              final phrase = prefs.quickReplies[index];
-              return Material(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(18),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(18),
-                  onTap: () {
-                    _input.value = TextEditingValue(
-                      text: phrase,
-                      selection: TextSelection.collapsed(offset: phrase.length),
-                    );
-                    unawaited(_saveDraft(phrase));
-                    FocusScope.of(context).requestFocus(_inputFocus);
-                  },
-                  child: Container(
-                    alignment: Alignment.center,
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: const Color(0xFFE7E7E7)),
-                    ),
-                    child: Text(phrase, style: const TextStyle(fontSize: 11, color: Color(0xFF666666))),
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
-      if (prefs.quickReplies.isNotEmpty) const SizedBox(height: 8),
       if (_recordingVoice)
         const Padding(
           padding: EdgeInsets.only(bottom: 8),
