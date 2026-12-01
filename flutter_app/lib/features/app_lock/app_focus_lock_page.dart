@@ -3,21 +3,24 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'app_focus_lock_bridge.dart';
+import 'app_focus_lock_messages.dart';
 
 const _key = 'xiaowo.app_focus_locks.v1';
 
 class _FocusLock {
-  const _FocusLock({required this.packageName, required this.appName, required this.until, required this.note});
+  const _FocusLock({required this.packageName, required this.appName, required this.until, required this.note, this.messages = const []});
   final String packageName;
   final String appName;
   final DateTime until;
   final String note;
-  Map<String, dynamic> toJson() => {'packageName': packageName, 'appName': appName, 'until': until.toIso8601String(), 'note': note};
+  final List<String> messages;
+  Map<String, dynamic> toJson() => {'packageName': packageName, 'appName': appName, 'until': until.toIso8601String(), 'note': note, 'messages': messages};
   factory _FocusLock.fromJson(Map<String, dynamic> json) => _FocusLock(
     packageName: json['packageName']?.toString() ?? '',
     appName: json['appName']?.toString() ?? '',
     until: DateTime.tryParse(json['until']?.toString() ?? '') ?? DateTime.now(),
     note: json['note']?.toString() ?? '',
+    messages: (json['messages'] as List? ?? const []).map((item) => item.toString()).where((item) => item.trim().isNotEmpty).toList(),
   );
 }
 
@@ -36,6 +39,7 @@ class _AppFocusLockPageState extends State<AppFocusLockPage> {
   bool _loading = true;
   bool _serviceEnabled = false;
   bool _checkingService = false;
+  bool _generatingMessages = false;
 
   @override
   void initState() { super.initState(); _load(); _refreshService(); }
