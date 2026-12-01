@@ -715,23 +715,23 @@ class McpToolRuntime {
         final filename = WorkshopStore.validateFileName((arguments['filename'] ?? '').toString());
         final projectId = (arguments['project_id'] ?? '').toString().trim();
         var deleted = false;
+        final root = await getApplicationDocumentsDirectory();
+        final file = File('${root.path}/chat_generated/$filename');
         if (projectId.isNotEmpty) {
           final project = await WorkshopStore.getProject(projectId);
           if (project == null || !project.files.contains(filename)) throw Exception('工坊项目中没有找到这个文件');
           await WorkshopStore.deleteFile(projectId, filename);
           deleted = true;
         } else {
-          final root = await getApplicationDocumentsDirectory();
-          final file = File('${root.path}/chat_generated/$filename');
-          if (await file.exists() && await FileSystemEntity.type(file.path, followLinks: false) == FileSystemEntityType.file) {
-            await file.delete();
-            deleted = true;
-          }
-          final source = File('${file.path}.source.txt');
-          if (await source.exists()) await source.delete();
-          final workshopDeleted = await WorkshopStore.deleteGeneratedFile(filename);
-          deleted = deleted || workshopDeleted;
+          final projectDeleted = await WorkshopStore.deleteGeneratedFile(filename);
+          deleted = deleted || projectDeleted;
         }
+        if (await file.exists() && await FileSystemEntity.type(file.path, followLinks: false) == FileSystemEntityType.file) {
+          await file.delete();
+          deleted = true;
+        }
+        final source = File('${file.path}.source.txt');
+        if (await source.exists()) await source.delete();
         if (!deleted) throw Exception('没有找到需要删除的文件：$filename');
         return jsonEncode({'success': true, 'deleted': filename});
       }
@@ -740,34 +740,31 @@ class McpToolRuntime {
         final newFilename = WorkshopStore.validateFileName((arguments['new_filename'] ?? '').toString());
         final projectId = (arguments['project_id'] ?? '').toString().trim();
         if (filename == newFilename) throw Exception('新旧文件名相同');
-        if (projectId.isNotEmpty) {
-          await WorkshopStore.renameFile(projectId, filename, newFilename);
-        } else {
-          final root = await getApplicationDocumentsDirectory();
-          final directory = Directory('${root.path}/chat_generated');
-          final source = File('${directory.path}/$filename');
-          final target = File('${directory.path}/$newFilename');
-          var renamedLocal = false;
-          if (await source.exists()) {
-            if (await target.exists()) throw Exception('目标文件名已经存在：$newFilename');
+        final root = await getApplicationDocumentsDirectory();
+        final directory = Directory('${root.path}/chat_generated');
+        final source = File('${directory.path}/$filename');
+        final target = File('${directory.path}/$newFilename');
+        final project = projectId.isNotEmpty
+            ? await WorkshopStore.getProject(projectId)
+            : await WorkshopStore.findGeneratedFilesProject();
+        final inProject = project != null && project.files.contains(filename);
+        final inLocal = await source.exists();
+        if (!inProject && !inLocal) throw Exception('没有找到需要重命名的文件：$filename');
+        if (inLocal && await target.exists()) throw Exception('目标文件名已经存在：$newFilename');
+        var renamedLocal = false;
+        try {
+          if (inProject) await WorkshopStore.renameFile(project!.id, filename, newFilename);
+          if (inLocal) {
             await source.rename(target.path);
             renamedLocal = true;
             final sourceSidecar = File('${source.path}.source.txt');
             if (await sourceSidecar.exists()) await sourceSidecar.rename('${target.path}.source.txt');
           }
-          try {
-            final project = await WorkshopStore.findGeneratedFilesProject();
-            if (project != null && project.files.contains(filename)) {
-              await WorkshopStore.renameFile(project.id, filename, newFilename);
-            } else if (!renamedLocal) {
-              throw Exception('没有找到需要重命名的文件：$filename');
-            }
-          } catch (_) {
-            if (renamedLocal && await target.exists() && !await source.exists()) {
-              await target.rename(source.path);
-            }
-            rethrow;
+        } catch (_) {
+          if (renamedLocal && await target.exists() && !await source.exists()) {
+            await target.rename(source.path);
           }
+          rethrow;
         }
         return jsonEncode({'success': true, 'old_filename': filename, 'filename': newFilename});
       }
