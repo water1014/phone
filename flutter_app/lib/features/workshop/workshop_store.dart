@@ -5,6 +5,7 @@ import 'package:archive/archive.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class WorkshopProject {
   const WorkshopProject({
@@ -59,6 +60,8 @@ class WorkshopProject {
 
 class WorkshopStore {
   WorkshopStore._();
+
+  static final ValueNotifier<String?> appDataChanged = ValueNotifier(null);
 
   static final ValueNotifier<List<WorkshopProject>> publishedProjects = ValueNotifier(const []);
 
@@ -218,6 +221,245 @@ button {
     final file = File('${directory.path}/$safeName');
     if (!await file.exists()) throw FileSystemException('项目文件不存在', file.path);
     return file.readAsString();
+  }
+
+
+  static const String _assistantPermissionsKey = 'xiaowo.workshop.assistant.permissions.v1';
+
+  static Future<Map<String, dynamic>> readAppData(String id) async {
+    final directory = await _projectDirectory(id);
+    final file = File(directory.path + '/data.json');
+    if (!await file.exists()) return <String, dynamic>{};
+    if (await file.length() > 256 * 1024) throw StateError('应用数据超过 256 KB');
+    final decoded = jsonDecode(await file.readAsString());
+    if (decoded is! Map) throw StateError('应用数据必须是 JSON 对象');
+    return Map<String, dynamic>.from(decoded);
+  }
+
+  static Future<WorkshopProject> writeAppData(String id, Map<String, dynamic> data) async {
+    final encoded = jsonEncode(data);
+    if (utf8.encode(encoded).length > 256 * 1024) throw StateError('应用数据不能超过 256 KB');
+    final updated = await writeFile(id, 'data.json', encoded);
+    appDataChanged.value = id;
+    return updated;
+  }
+
+  static Future<Map<String, bool>> assistantPermissions(String id) async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_assistantPermissionsKey);
+    try {
+      final all = raw == null ? <String, dynamic>{} : Map<String, dynamic>.from(jsonDecode(raw) as Map);
+      final item = all[id] is Map ? Map<String, dynamic>.from(all[id] as Map) : <String, dynamic>{};
+      return {'read': item['read'] as bool? ?? true, 'write': item['write'] as bool? ?? false};
+    } catch (_) {
+      return {'read': true, 'write': false};
+    }
+  }
+
+  static Future<void> setAssistantPermissions(String id, {required bool read, required bool write}) async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_assistantPermissionsKey);
+    final all = <String, dynamic>{};
+    try {
+      if (raw != null) all.addAll(Map<String, dynamic>.from(jsonDecode(raw) as Map));
+    } catch (_) {}
+    all[id] = {'read': read, 'write': write};
+    await prefs.setString(_assistantPermissionsKey, jsonEncode(all));
+  }
+
+  static Future<List<Map<String, dynamic>>> readAppActions(String id) async {
+    final directory = await _projectDirectory(id);
+    final file = File(directory.path + '/actions.json');
+    if (!await file.exists()) return const [];
+    if (await file.length() > 64 * 1024) throw StateError('actions.json 不能超过 64 KB');
+    final decoded = jsonDecode(await file.readAsString());
+    final rawActions = decoded is List ? decoded : decoded is Map ? decoded['actions'] : null;
+    if (rawActions is! List) throw StateError('actions.json 需要包含 actions 数组');
+    if (rawActions.length > 30) throw StateError('一个应用最多定义 30 个动作');
+    final result = <Map<String, dynamic>>[];
+    final ids = <String>{};
+    for (final raw in rawActions) {
+      if (raw is! Map) throw StateError('每个动作都必须是 JSON 对象');
+      final action = Map<String, dynamic>.from(raw);
+      final actionId = (action['id'] ?? '').toString();
+      final name = (action['name'] ?? '').toString();
+      final operation = (action['operation'] ?? '').toString();
+      final path = (action['path'] ?? '').toString();
+      final validId = RegExp(r'^[A-Za-z][A-Za-z0-9_]*').stringMatch(actionId) == actionId;
+      if (!validId || !ids.add(actionId)) throw StateError('动作编号无效或重复：' + actionId);
+      if (name.isEmpty || name.length > 40) throw StateError('动作名称需要为 1 到 40 个字符');
+      if (!const {'append', 'set', 'increment', 'toggle', 'remove_by_id', 'update_by_id'}.contains(operation)) {
+        throw StateError('不支持的动作类型：' + operation);
+      }
+      final parts = path.split('.');
+      final validPath = path.isNotEmpty && parts.every((part) =>
+          RegExp(r'^[A-Za-z][A-Za-z0-9_]*').stringMatch(part) == part &&
+          !const {'__proto__', 'prototype', 'constructor'}.contains(part));
+      if (!validPath) throw StateError('动作数据路径无效：' + path);
+      result.add(action);
+    }
+    return result;
+  }
+
+  static Future<WorkshopProject> saveAppActions(String id, String content) async {
+    if (utf8.encode(content).length > 64 * 1024) throw StateError('动作配置不能超过 64 KB');
+    final decoded = jsonDecode(content);
+    final rawActions = decoded is List ? decoded : decoded is Map ? decoded['actions'] : null;
+    if (rawActions is! List) throw StateError('配置需要包含 actions 数组');
+    final directory = await _projectDirectory(id);
+    final file = File(directory.path + '/actions.json');
+    final previous = await file.exists() ? await file.readAsString() : '';
+    await writeFile(id, 'actions.json', content);
+    try {
+      await readAppActions(id);
+      return (await getProject(id))!;
+    } catch (_) {
+      await writeFile(id, 'actions.json', previous.isEmpty ? '{"actions":[]}' : previous);
+      rethrow;
+    }
+  }
+
+  static dynamic _readActionPath(Map<String, dynamic> data, String path) {
+    dynamic current = data;
+    for (final part in path.split('.')) {
+      if (current is! Map || !current.containsKey(part)) throw StateError('数据路径不存在：' + path);
+      current = current[part];
+    }
+    return current;
+  }
+
+  static Map<String, dynamic> _actionParent(Map<String, dynamic> data, String path) {
+    final parts = path.split('.');
+    dynamic current = data;
+    for (final part in parts.take(parts.length - 1)) {
+      if (current is! Map || current[part] is! Map) throw StateError('数据路径不存在：' + path);
+      current = current[part];
+    }
+    if (current is! Map) throw StateError('数据路径无效：' + path);
+    return Map<String, dynamic>.from(current);
+  }
+
+  static void _writeActionParent(Map<String, dynamic> data, String path, Map<String, dynamic> parent) {
+    final parts = path.split('.');
+    dynamic current = data;
+    for (final part in parts.take(parts.length - 1)) {
+      current = (current as Map)[part];
+    }
+    (current as Map)[parts.last] = parent[parts.last];
+  }
+
+  static Future<Map<String, dynamic>> executeAppAction(
+    String id,
+    String actionId,
+    Map<String, dynamic> payload,
+  ) async {
+    final project = await getProject(id);
+    if (project == null || !project.published) throw StateError('应用不存在或尚未发布');
+    final permissions = await assistantPermissions(id);
+    if (permissions['write'] != true) throw StateError('这个应用尚未授权宋祁执行动作');
+    final actions = await readAppActions(id);
+    final matches = actions.where((item) => item['id'] == actionId);
+    if (matches.isEmpty) throw StateError('应用没有定义这个动作：' + actionId);
+    final action = matches.first;
+    final operation = action['operation'].toString();
+    final path = action['path'].toString();
+    final data = await readAppData(id);
+    dynamic result;
+    switch (operation) {
+      case 'append':
+        final list = _readActionPath(data, path);
+        if (list is! List) throw StateError('动作目标不是列表：' + path);
+        final fields = action['fields'];
+        Map<String, dynamic> item;
+        if (fields is Map) {
+          item = <String, dynamic>{};
+          for (final entry in fields.entries) {
+            final inputKey = entry.value.toString();
+            if (!payload.containsKey(inputKey)) throw StateError('缺少动作参数：' + inputKey);
+            item[entry.key.toString()] = payload[inputKey];
+          }
+        } else if (payload['item'] is Map) {
+          item = Map<String, dynamic>.from(payload['item'] as Map);
+        } else {
+          throw StateError('append 动作需要 fields 映射或 item 对象');
+        }
+        list.add(item);
+        result = item;
+        break;
+      case 'set':
+        final parent = _actionParent(data, path);
+        final key = path.split('.').last;
+        if (!payload.containsKey('value')) throw StateError('set 动作缺少 value 参数');
+        parent[key] = payload['value'];
+        _writeActionParent(data, path, parent);
+        result = payload['value'];
+        break;
+      case 'increment':
+        final parent = _actionParent(data, path);
+        final key = path.split('.').last;
+        final oldValue = parent[key];
+        if (oldValue is! num) throw StateError('increment 目标必须是数字');
+        final amount = payload['amount'] as num? ?? 1;
+        parent[key] = oldValue + amount;
+        _writeActionParent(data, path, parent);
+        result = parent[key];
+        break;
+      case 'toggle':
+        final parent = _actionParent(data, path);
+        final key = path.split('.').last;
+        if (parent[key] is! bool) throw StateError('toggle 目标必须是布尔值');
+        parent[key] = !(parent[key] as bool);
+        _writeActionParent(data, path, parent);
+        result = parent[key];
+        break;
+      case 'remove_by_id':
+      case 'update_by_id':
+        final list = _readActionPath(data, path);
+        if (list is! List) throw StateError('动作目标不是列表：' + path);
+        final idField = (action['id_field'] ?? 'id').toString();
+        final recordId = payload[idField] ?? payload['id'];
+        if (recordId == null) throw StateError('缺少记录编号：' + idField);
+        final index = list.indexWhere((item) => item is Map && item[idField]?.toString() == recordId.toString());
+        if (index < 0) throw StateError('没有找到编号为 ' + recordId.toString() + ' 的记录');
+        if (operation == 'remove_by_id') {
+          result = list.removeAt(index);
+        } else {
+          final fields = action['fields'];
+          if (fields is! Map) throw StateError('update_by_id 动作需要 fields 映射');
+          final record = Map<String, dynamic>.from(list[index] as Map);
+          for (final entry in fields.entries) {
+            final inputKey = entry.value.toString();
+            if (payload.containsKey(inputKey)) record[entry.key.toString()] = payload[inputKey];
+          }
+          list[index] = record;
+          result = record;
+        }
+        break;
+    }
+    await writeAppData(id, data);
+    return {'success': true, 'app': project.name, 'action': action['name'], 'result': result, 'data': data};
+  }
+
+  static Future<String> readAppContext(String id) async {
+    final project = await getProject(id);
+    if (project == null) throw StateError('找不到这个工坊应用');
+    final output = <String, dynamic>{
+      'app': {'id': project.id, 'name': project.name, 'description': project.description, 'published': project.published},
+      'files': <Map<String, dynamic>>[],
+      'data': await readAppData(id),
+      'actions': await readAppActions(id),
+    };
+    var remaining = 12000;
+    for (final name in project.files.where((name) => const {'html', 'htm', 'css', 'js', 'json', 'md', 'txt'}.contains(name.split('.').last.toLowerCase()))) {
+      if (remaining <= 0) break;
+      final file = File((await _projectDirectory(id)).path + '/' + name);
+      if (!await file.exists()) continue;
+      final content = await file.readAsString();
+      final excerpt = content.length > remaining ? content.substring(0, remaining) : content;
+      (output['files'] as List).add({'name': name, 'content': excerpt, 'truncated': excerpt.length < content.length});
+      remaining -= excerpt.length;
+    }
+    return jsonEncode(output);
   }
 
   static const int maxProjectFiles = 100;
