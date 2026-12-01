@@ -139,6 +139,12 @@ class _ChatBeautifyPageState extends State<ChatBeautifyPage> {
     final partner = _beautyColor(p.partnerBubbleColor, Colors.white).withValues(alpha: p.partnerBubbleOpacity);
     final mineText = _beautyColor(p.myTextColor, Colors.white);
     final partnerText = _beautyColor(p.partnerTextColor, _ink);
+    final mineImage = p.myBubbleImagePath.isNotEmpty && File(p.myBubbleImagePath).existsSync()
+        ? DecorationImage(image: FileImage(File(p.myBubbleImagePath)), fit: BoxFit.cover)
+        : null;
+    final partnerImage = p.partnerBubbleImagePath.isNotEmpty && File(p.partnerBubbleImagePath).existsSync()
+        ? DecorationImage(image: FileImage(File(p.partnerBubbleImagePath)), fit: BoxFit.cover)
+        : null;
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(color: page, borderRadius: BorderRadius.circular(23), border: Border.all(color: _line)),
@@ -165,13 +171,13 @@ class _ChatBeautifyPageState extends State<ChatBeautifyPage> {
             Align(alignment: Alignment.centerLeft, child: Container(
               constraints: const BoxConstraints(maxWidth: 225),
               padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
-              decoration: BoxDecoration(color: partner, borderRadius: BorderRadius.circular(p.bubbleRadius)),
+              decoration: BoxDecoration(color: partner, image: partnerImage, borderRadius: BorderRadius.circular(p.bubbleRadius)),
               child: Text('今天想和你一起把聊天界面布置得漂亮一点。', style: TextStyle(fontSize: 10, height: 1.4, color: partnerText)),
             )),
             Align(alignment: Alignment.centerRight, child: Container(
               constraints: const BoxConstraints(maxWidth: 220),
               padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
-              decoration: BoxDecoration(color: mine, borderRadius: BorderRadius.circular(p.bubbleRadius)),
+              decoration: BoxDecoration(color: mine, image: mineImage, borderRadius: BorderRadius.circular(p.bubbleRadius)),
               child: Text('好呀，我们慢慢调成喜欢的样子。', style: TextStyle(fontSize: 10, height: 1.4, color: mineText)),
             )),
           ]),
