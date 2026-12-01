@@ -1059,6 +1059,13 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       }
 
       final enabledToolSchemas = await McpToolRuntime.enabledToolSchemas();
+      if (enabledToolSchemas.any((tool) =>
+          (tool['function'] as Map?)?['name'] == 'create_workshop_app')) {
+        requestMessages.add({
+          'role': 'system',
+          'content': '【聊天驱动工坊执行规则】用户要求制作、创建或搭建一个网页 App、小工具、小游戏或网站时，应直接在工坊执行，不要只在聊天里给代码或制作建议。新项目：先调用 create_workshop_app 创建独立项目，记下返回的 project_id，再调用 write_workshop_file 将完整 index.html、style.css、app.js 等文件写入同一个项目，入口必须是 index.html，资源引用使用相对路径；完成后调用 list_workshop_files 核对文件。修改已有项目：先调用 list_workshop_projects 找到最匹配的项目，再 list_workshop_files，调用 read_workshop_file 读取需要修改的原文件，然后使用 write_workshop_file 按原文件名覆盖，禁止为了小改动另建项目。若用户没有明确要求新建，不要重复创建项目。除非用户明确要求查看代码，否则不要把整份代码贴在聊天气泡中。只有工具返回成功后才能说已保存；未实际运行预览时不要声称已测试通过。最终简要告知项目名称和工坊项目编号，并说明可在工坊打开预览。'
+        });
+      }
       if (enabledToolSchemas.isNotEmpty) {
         try {
           var plan = await _api.requestToolPlan(
