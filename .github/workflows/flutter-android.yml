@@ -764,7 +764,7 @@ jobs:
           if main is None:
               raise SystemExit("Generated MainActivity.kt was not found")
           kotlin = main.read_text()
-          marker = "                          when (call.method) {\\n"
+          marker = "                          when (call.method) {"
           handler = r'''
                               "pinCustomAppShortcut" -> {
                                   try {
@@ -800,7 +800,7 @@ jobs:
           if '"pinCustomAppShortcut" -> {' not in kotlin:
               if marker not in kotlin:
                   raise SystemExit("MethodChannel handler marker not found")
-              kotlin = kotlin.replace(marker, marker + handler + "\\n", 1)
+              kotlin = kotlin.replace(marker, marker + "\\n" + handler, 1)
           main.write_text(kotlin)
           print("Configured custom icon shortcut bridge")
           PY
