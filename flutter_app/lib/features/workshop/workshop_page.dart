@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
@@ -456,16 +457,45 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> {
     }
   }
 
+  Future<bool> _confirmReplaceImportedFile(String name) async {
+    final project = _project;
+    if (project == null || !project.files.contains(name)) return true;
+    return await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('替换已有文件？'),
+        content: Text('项目中已经有「$name」。继续导入会覆盖当前文件内容。'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('覆盖导入'),
+          ),
+        ],
+      ),
+    ) == true;
+  }
+
   Future<void> _importFile() async {
     try {
       final result = await FilePicker.platform.pickFiles(
         type: FileType.custom,
         allowedExtensions: const ['html', 'htm', 'css', 'js', 'json', 'txt', 'md', 'svg'],
+        withData: true,
       );
-      if (result == null || result.files.single.path == null || !mounted) return;
-      final source = File(result.files.single.path!);
-      final name = source.uri.pathSegments.last;
-      final content = await source.readAsString();
+      if (result == null || result.files.isEmpty || !mounted) return;
+      final picked = result.files.single;
+      if (picked.size > 25 * 1024 * 1024) throw StateError('单个文件不能超过 25 MB');
+      final name = WorkshopStore.validateFileName(picked.name);
+      if (!await _confirmReplaceImportedFile(name) || !mounted) return;
+      final bytes = picked.bytes ??
+          (picked.path == null ? null : await File(picked.path!).readAsBytes());
+      if (bytes == null) throw StateError('无法读取所选文件');
+      if (bytes.length > 25 * 1024 * 1024) throw StateError('单个文件不能超过 25 MB');
+      final content = utf8.decode(bytes);
       final saved = await _save(quiet: true);
       if (!saved || !mounted) return;
       final project = await WorkshopStore.writeFile(widget.projectId, name, content);
@@ -530,7 +560,10 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> {
         ),
       );
       if (selected == null || !mounted) return;
-      final name = selected.uri.pathSegments.last;
+      final name = WorkshopStore.validateFileName(selected.uri.pathSegments.last);
+      if (!await _confirmReplaceImportedFile(name) || !mounted) return;
+      final length = await selected.length();
+      if (length > 25 * 1024 * 1024) throw StateError('单个文件不能超过 25 MB');
       final content = await selected.readAsString();
       final saved = await _save(quiet: true);
       if (!saved || !mounted) return;
