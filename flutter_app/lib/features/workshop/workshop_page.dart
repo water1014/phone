@@ -421,7 +421,7 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> with WidgetsBin
     return const {'pdf', 'docx', 'pptx', 'xlsx'}.contains(name.split('.').last.toLowerCase());
   }
 
-  String _binaryFileNotice(String name) => '这是一个二进制文件：$name\\n文件已保存在工坊，可通过导出 ZIP 或聊天附件打开。';
+  String _binaryFileNotice(String name) => '这是一个二进制文件：$name\n文件已保存在工坊，可通过导出 ZIP 或聊天附件打开。';
 
 
   @override
@@ -1189,9 +1189,8 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> with WidgetsBin
                     textAlignVertical: TextAlignVertical.top,
                     autocorrect: false,
                     enableSuggestions: false,
-                    readOnly: _isBinaryFile(_selectedFile),
+                    readOnly: _selectedFile == null || _isBinaryFile(_selectedFile),
                     style: const TextStyle(fontFamily: 'monospace', fontSize: 12, height: 1.65, color: Color(0xFF303030)),
-                    readOnly: _selectedFile == null,
                     decoration: InputDecoration(contentPadding: const EdgeInsets.fromLTRB(17, 17, 17, 22), border: InputBorder.none, hintText: _selectedFile == null ? '项目中还没有文件，点击上方「文件」新建' : '在这里编辑文件内容…', hintStyle: const TextStyle(color: Color(0xFFB0B0AC), fontSize: 12)),
                     onChanged: _markDirty,
                   ),
