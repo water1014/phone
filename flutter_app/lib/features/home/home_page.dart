@@ -167,7 +167,8 @@ class _HomePageState extends State<HomePage> {
       child: Scaffold(
       backgroundColor: Colors.white,
       drawer: const AppSideDrawer(active: 'home'),
-      drawerEnableOpenDragGesture: false,
+      drawerEnableOpenDragGesture: true,
+      drawerEdgeDragWidth: 76,
       body: SafeArea(
         bottom: false,
         child: Stack(
