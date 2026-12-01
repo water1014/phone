@@ -861,7 +861,8 @@ class _WorkshopPreviewPageState extends State<WorkshopPreviewPage> {
       final requestId = jsonEncode(payload['id']?.toString() ?? '');
       if (type == 'getData') {
         final data = await WorkshopStore.readAppData(widget.projectId);
-        await controller.runJavaScript("window.dispatchEvent(new CustomEvent('xiaowo:response',{detail:{id:$requestId,data:$data}}));");
+        final encodedData = jsonEncode(data);
+        await controller.runJavaScript("window.dispatchEvent(new CustomEvent('xiaowo:response',{detail:{id:$requestId,data:$encodedData}}));");
       } else if (type == 'setData') {
         final data = payload['data'];
         if (data is! Map) throw StateError('数据必须是 JSON 对象');
@@ -900,7 +901,35 @@ class _WorkshopPreviewPageState extends State<WorkshopPreviewPage> {
       await controller.setNavigationDelegate(NavigationDelegate(
         onPageFinished: (_) {
           if (!mounted) return;
-          unawaited(controller.runJavaScript(\"\"\"\n            (() => {\n              const pending = new Map();\n              let sequence = 0;\n              window.Xiaowo = {\n                getData: () => new Promise(resolve => {\n                  const id = String(++sequence);\n                  const listener = event => { if (event.detail?.id !== id) return; window.removeEventListener('xiaowo:response', listener); resolve(event.detail.data || {}); };\n                  window.addEventListener('xiaowo:response', listener);\n                  Xiaowo.postMessage(JSON.stringify({type:'getData', id}));\n                }),\n                setData: data => new Promise((resolve, reject) => {\n                  const id = String(++sequence);\n                  const listener = event => { if (event.detail?.id !== id) return; window.removeEventListener('xiaowo:response', listener); resolve(event.detail.success === true); };\n                  window.addEventListener('xiaowo:response', listener);\n                  Xiaowo.postMessage(JSON.stringify({type:'setData', id, data}));\n                }),\n                onDataChange: callback => window.addEventListener('xiaowo:data', event => callback(event.detail || {}))\n              };\n            })();\n          \"\"\"));
+          unawaited(controller.runJavaScript("""
+            (() => {
+              const nativeBridge = window.Xiaowo;
+              let sequence = 0;
+              window.Xiaowo = {
+                getData: () => new Promise(resolve => {
+                  const id = String(++sequence);
+                  const listener = event => {
+                    if (event.detail?.id !== id) return;
+                    window.removeEventListener('xiaowo:response', listener);
+                    resolve(event.detail.data || {});
+                  };
+                  window.addEventListener('xiaowo:response', listener);
+                  nativeBridge.postMessage(JSON.stringify({type: 'getData', id}));
+                }),
+                setData: data => new Promise(resolve => {
+                  const id = String(++sequence);
+                  const listener = event => {
+                    if (event.detail?.id !== id) return;
+                    window.removeEventListener('xiaowo:response', listener);
+                    resolve(event.detail.success === true);
+                  };
+                  window.addEventListener('xiaowo:response', listener);
+                  nativeBridge.postMessage(JSON.stringify({type: 'setData', id, data}));
+                }),
+                onDataChange: callback => window.addEventListener('xiaowo:data', event => callback(event.detail || {}))
+              };
+            })();
+          """));
           setState(() {
             _loading = false;
             _error = null;
