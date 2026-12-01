@@ -63,8 +63,10 @@ class XiaowoDeviceControlBridge {
     return value ?? <String, dynamic>{};
   }
 
-  static Future<void> openAccessibilitySettings() =>
-      _channel.invokeMethod<void>('openAccessibilitySettings');
+  static Future<Map<String, dynamic>> openAccessibilitySettings() async {
+    final value = await _channel.invokeMapMethod<String, dynamic>('openAccessibilitySettings');
+    return value ?? <String, dynamic>{'opened': false};
+  }
 
   static Future<bool> accessibilityStatus() async =>
       await _channel.invokeMethod<bool>('isFocusLockServiceEnabled') ?? false;
@@ -74,8 +76,10 @@ class XiaowoDeviceControlBridge {
     return value ?? <String, dynamic>{};
   }
 
-  static Future<void> openNotificationListenerSettings() =>
-      _channel.invokeMethod<void>('openNotificationListenerSettings');
+  static Future<Map<String, dynamic>> openNotificationListenerSettings() async {
+    final value = await _channel.invokeMapMethod<String, dynamic>('openNotificationListenerSettings');
+    return value ?? <String, dynamic>{'opened': false};
+  }
 
   static Future<List<Map<String, dynamic>>> readNotifications({
     String scope = 'current',
