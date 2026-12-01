@@ -633,10 +633,10 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _persistChat() async {
+  Future<void> _persistChat({bool includeStreamingReply = false}) async {
     if (_activeConversationId.isEmpty) return;
     final records = _messages
-        .where((message) => !message.isTyping)
+        .where((message) => !message.isTyping || includeStreamingReply)
         .map((message) => ChatMessageRecord(
           text: message.text,
           mine: message.mine,
@@ -702,6 +702,16 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && !_showJumpLatest) {
       _scrollToLatest(immediate: true);
+    }
+    // A normal HTTP stream cannot survive Android killing the app process.
+    // Save the in-flight partial reply when the app leaves the foreground so
+    // the user does not lose text already received from the provider.
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      unawaited(_persistChat(includeStreamingReply: true).catchError((error) {
+        debugPrint('Background chat checkpoint failed: $error');
+      }));
     }
   }
 
