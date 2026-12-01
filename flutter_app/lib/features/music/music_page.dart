@@ -95,7 +95,18 @@ class _MusicPageState extends State<MusicPage> {
       }
     });
     setState(() => _audioReady = true);
-    await _restore();
+    try {
+      await _restore();
+    } catch (error) {
+      // A local preferences/keychain read failure must not escape the
+      // unawaited page initializer and trigger Flutter's red error screen.
+      if (mounted) {
+        setState(() {
+          _message = '音乐数据暂时无法读取：${MusicApiClient.prettyError(error)}';
+        });
+      }
+      debugPrint('Music page restore failed: $error');
+    }
   }
 
   @override
