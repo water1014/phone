@@ -220,17 +220,82 @@ button {
     return file.readAsString();
   }
 
+  static const int maxProjectFiles = 100;
+  static const int maxProjectBytes = 25 * 1024 * 1024;
+
   static Future<WorkshopProject> writeFile(String id, String fileName, String content) async {
     final safeName = validateFileName(fileName);
     final project = await getProject(id);
     if (project == null) throw StateError('项目不存在');
+    final isNew = !project.files.contains(safeName);
+    if (isNew && project.files.length >= maxProjectFiles) {
+      throw StateError('一个应用最多支持 $maxProjectFiles 个文件');
+    }
+    final bytes = utf8.encode(content);
+    if (bytes.length > maxProjectBytes) throw StateError('单个文件不能超过 25 MB');
     final directory = await _projectDirectory(id);
-    await File('${directory.path}/$safeName').writeAsString(content, flush: true);
-    final files = [...project.files];
-    if (!files.contains(safeName)) files.add(safeName);
-    final updated = project.copyWith(files: files, updatedAt: DateTime.now());
-    await _writeMetadata(directory, updated);
-    return updated;
+    var otherBytes = 0;
+    for (final name in project.files) {
+      if (name == safeName) continue;
+      final file = File('${directory.path}/$name');
+      if (await file.exists()) otherBytes += await file.length();
+      if (otherBytes + bytes.length > maxProjectBytes) {
+        throw StateError('项目全部文件不能超过 25 MB');
+      }
+    }
+    final target = File('${directory.path}/$safeName');
+    final existed = await target.exists();
+    final previousBytes = existed ? await target.readAsBytes() : null;
+    final temporary = File('${directory.path}/.$safeName.${DateTime.now().microsecondsSinceEpoch}.tmp');
+    await temporary.writeAsBytes(bytes, flush: true);
+    try {
+      if (existed) await target.delete();
+      await temporary.rename(target.path);
+      final files = [...project.files];
+      if (!files.contains(safeName)) files.add(safeName);
+      final updated = project.copyWith(files: files, updatedAt: DateTime.now());
+      await _writeMetadata(directory, updated);
+      await refreshPublished();
+      return updated;
+    } catch (_) {
+      if (await temporary.exists()) await temporary.delete();
+      if (previousBytes != null) {
+        await target.writeAsBytes(previousBytes, flush: true);
+      } else if (await target.exists()) {
+        await target.delete();
+      }
+      rethrow;
+    }
+  }
+
+  static Future<WorkshopProject> duplicateProject(String id) async {
+    final source = await getProject(id);
+    if (source == null) throw StateError('项目不存在');
+    final newId = DateTime.now().microsecondsSinceEpoch.toString();
+    final sourceDirectory = await _projectDirectory(id);
+    final targetDirectory = await _projectDirectory(newId);
+    await targetDirectory.create(recursive: true);
+    try {
+      for (final name in source.files) {
+        final safeName = validateFileName(name);
+        final sourceFile = File('${sourceDirectory.path}/$safeName');
+        if (!await sourceFile.exists()) throw StateError('项目文件缺失：$safeName');
+        await sourceFile.copy('${targetDirectory.path}/$safeName');
+      }
+      final copy = WorkshopProject(
+        id: newId,
+        name: source.name.length > 29 ? '${source.name.substring(0, 29)} 副本' : '${source.name} 副本',
+        description: source.description,
+        files: List<String>.from(source.files),
+        published: false,
+        updatedAt: DateTime.now(),
+      );
+      await _writeMetadata(targetDirectory, copy);
+      return copy;
+    } catch (_) {
+      if (await targetDirectory.exists()) await targetDirectory.delete(recursive: true);
+      rethrow;
+    }
   }
 
   static Future<WorkshopProject> deleteFile(String id, String fileName) async {
@@ -524,9 +589,13 @@ button {
   }
 
   static Future<void> _writeMetadata(Directory directory, WorkshopProject project) async {
-    await File('${directory.path}/project.json').writeAsString(
+    final target = File('${directory.path}/project.json');
+    final temporary = File('${directory.path}/.project.json.tmp');
+    await temporary.writeAsString(
       const JsonEncoder.withIndent('  ').convert(project.toJson()),
       flush: true,
     );
+    if (await target.exists()) await target.delete();
+    await temporary.rename(target.path);
   }
 }
