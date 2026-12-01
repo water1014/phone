@@ -21,6 +21,7 @@ class _MemoryPageState extends State<MemoryPage> {
   String _category = '全部';
   String _query = '';
   bool _loading = true;
+  String? _loadError;
   bool _oldestFirst = false;
   bool _searchingOriginals = false;
   int _searchRevision = 0;
@@ -34,6 +35,12 @@ class _MemoryPageState extends State<MemoryPage> {
   }
 
   Future<void> _load() async {
+    if (mounted) {
+      setState(() {
+        _loading = true;
+        _loadError = null;
+      });
+    }
     try {
       await ChatMemoryStore.backfillFromArchive();
       final records = await ChatMemoryStore.load();
@@ -56,9 +63,15 @@ class _MemoryPageState extends State<MemoryPage> {
           ..clear()
           ..addAll(relations);
         _loading = false;
+        _loadError = null;
       });
-    } catch (_) {
-      if (mounted) setState(() => _loading = false);
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _loadError = error.toString();
+        });
+      }
     }
   }
 
@@ -168,9 +181,13 @@ class _MemoryPageState extends State<MemoryPage> {
       ),
     );
     if (saved == true) {
-      await ChatMemoryStore.saveSettings(draft);
-      if (mounted) setState(() => _settings = draft);
-      await _load();
+      try {
+        await ChatMemoryStore.saveSettings(draft);
+        if (mounted) setState(() => _settings = draft);
+        await _load();
+      } catch (error) {
+        if (mounted) _notice('保存记忆规则失败：$error');
+      }
     }
   }
 
@@ -286,13 +303,21 @@ class _MemoryPageState extends State<MemoryPage> {
   }
 
   Future<void> _approve(ChatMemoryRecord record) async {
-    await ChatMemoryStore.update(record.copyWith(pending: false));
-    await _load();
+    try {
+      await ChatMemoryStore.update(record.copyWith(pending: false));
+      await _load();
+    } catch (error) {
+      if (mounted) _notice('确认记忆失败：$error');
+    }
   }
 
   Future<void> _toggleLock(ChatMemoryRecord record) async {
-    await ChatMemoryStore.update(record.copyWith(locked: !record.locked));
-    await _load();
+    try {
+      await ChatMemoryStore.update(record.copyWith(locked: !record.locked));
+      await _load();
+    } catch (error) {
+      if (mounted) _notice('更新记忆锁定状态失败：$error');
+    }
   }
 
   Future<void> _delete(ChatMemoryRecord record) async {
@@ -309,9 +334,20 @@ class _MemoryPageState extends State<MemoryPage> {
       ),
     );
     if (confirm == true) {
-      await ChatMemoryStore.delete(record.id);
-      await _load();
+      try {
+        await ChatMemoryStore.delete(record.id);
+        await _load();
+      } catch (error) {
+        if (mounted) _notice('删除记忆失败：$error');
+      }
     }
+  }
+
+  void _notice(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
+    );
   }
 
   List<Widget> _buildTimeline(List<ChatMemoryRecord> records) {
@@ -441,7 +477,25 @@ class _MemoryPageState extends State<MemoryPage> {
         top: false,
         child: _loading
           ? const Center(child: CircularProgressIndicator(strokeWidth: 1.5, color: Color(0xFF222222)))
-          : Column(children: [
+          : _loadError != null
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(28),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.cloud_off_outlined, size: 30, color: Color(0xFF888888)),
+                        const SizedBox(height: 10),
+                        const Text('记忆暂时无法读取', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF222222))),
+                        const SizedBox(height: 6),
+                        Text(_loadError!, textAlign: TextAlign.center, style: const TextStyle(fontSize: 10, color: Color(0xFF888888))),
+                        const SizedBox(height: 14),
+                        OutlinedButton(onPressed: _load, child: const Text('重试')),
+                      ],
+                    ),
+                  ),
+                )
+              : Column(children: [
             Expanded(child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
               children: [
