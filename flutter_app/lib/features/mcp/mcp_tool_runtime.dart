@@ -115,6 +115,20 @@ class McpToolRuntime {
         if (permissions['write'] != true) throw Exception('这个应用尚未授权宋祁写入数据，请先在工坊权限设置中开启');
         final updated = await WorkshopStore.writeAppData(appId, Map<String, dynamic>.from(rawData));
         return jsonEncode({'success': true, 'app': updated.name, 'saved': 'data.json', 'data': await WorkshopStore.readAppData(appId)});
+      case 'call_workshop_app_action':
+        final appId = (arguments['app_id'] ?? '').toString().trim();
+        final actionId = (arguments['action_id'] ?? '').toString().trim();
+        final rawPayload = arguments['payload'];
+        if (appId.isEmpty || actionId.isEmpty || rawPayload is! Map) {
+          throw Exception('请提供应用编号、动作编号和参数对象');
+        }
+        final apps = await WorkshopStore.listProjects(publishedOnly: true);
+        if (!apps.any((app) => app.id == appId)) throw Exception('应用不存在或尚未发布');
+        return jsonEncode(await WorkshopStore.executeAppAction(
+          appId,
+          actionId,
+          Map<String, dynamic>.from(rawPayload),
+        ));
       case 'search_memories':
         final query = (arguments['query'] ?? '').toString();
         final matches = await ChatMemoryStore.searchMemories(query, limit: 8);
