@@ -496,6 +496,11 @@ class ChatApiClient {
           cacheCreationTokens: cacheCreations,
         );
       } on DioException catch (error) {
+        // A stopped tool-plan request must not silently fall through to a
+        // second endpoint and continue network work in the background.
+        if (CancelToken.isCancel(error) || cancelToken?.isCancelled == true) {
+          rethrow;
+        }
         lastError = error;
       }
     }
