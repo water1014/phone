@@ -845,7 +845,7 @@ class _WorkshopEditorPageState extends State<WorkshopEditorPage> with WidgetsBin
 
 请输出一个完整、可直接运行的单文件 HTML 应用，文件名必须是 index.html，CSS 和 JavaScript 都内嵌在 HTML 中。
 如果需要保存业务数据，请使用小窝桥接接口：await Xiaowo.getData() 读取 JSON 对象，await Xiaowo.setData(newData) 保存完整 JSON 对象，Xiaowo.onDataChange(data => render(data)) 监听宋祁在聊天中写入的数据。首次调用请放在页面加载完成后；保存时先读取并合并旧数据，不要无故覆盖字段。
-如果需要让宋祁在聊天中执行应用内具体操作，请额外生成 actions.json，格式为 {\"actions\":[{\"id\":\"add_todo\",\"name\":\"新增待办\",\"description\":\"...\",\"operation\":\"append\",\"path\":\"todos\",\"fields\":{\"id\":\"id\",\"title\":\"title\",\"done\":\"done\"}}]}。动作仅支持 append、set、increment、toggle、remove_by_id、update_by_id；data.json 必须初始化对应数据结构。
+如果需要让宋祁在聊天中执行应用内具体操作，请额外生成 actions.json，格式为 {"actions":[{"id":"add_todo","name":"新增待办","description":"...","operation":"append","path":"todos","fields":{"id":"id","title":"title","done":"done"}}]}。动作仅支持 append、set、increment、toggle、remove_by_id、update_by_id；data.json 必须初始化对应数据结构。
 要求：
 1. 适配手机屏幕，交互完整，视觉简洁精致。
 2. 不依赖外部 CDN、服务器或第三方在线资源，尽量离线可用。
