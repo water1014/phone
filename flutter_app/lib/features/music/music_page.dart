@@ -73,8 +73,15 @@ class _MusicPageState extends State<MusicPage> {
   }
 
   Future<void> _initializePage() async {
-    await AudioBackgroundBootstrap.ensureInitialized();
+    final ready = await AudioBackgroundBootstrap.ensureInitialized();
     if (!mounted) return;
+    if (!ready) {
+      setState(() {
+        _audioReady = false;
+        _message = '后台播放服务暂时无法启动，请稍后重新进入音乐页';
+      });
+      return;
+    }
     // Keep one listener for the lifetime of the process, not the music page.
     // The Android media service can therefore advance the queue after the
     // user navigates away from this screen.
@@ -87,7 +94,7 @@ class _MusicPageState extends State<MusicPage> {
         unawaited(_advanceBackgroundQueue());
       }
     });
-    if (mounted) setState(() => _audioReady = true);
+    setState(() => _audioReady = true);
     await _restore();
   }
 
