@@ -104,15 +104,21 @@ class _McpPageState extends State<McpPage> {
       final next = [..._servers.where((item) => item.id != server.id), connected];
       await McpStore.saveServers(next);
       if (!mounted) return;
-      setState(() { _servers = next; _connectingId = null; });
+      setState(() => _servers = next);
       _notice('已连接 ${connected.name}，发现 ${connected.tools.length} 个工具');
     } catch (error) {
       final failed = server.copyWith(lastError: error.toString().replaceFirst('Exception: ', ''));
       final next = [..._servers.where((item) => item.id != server.id), if (addIfMissing) failed];
-      await McpStore.saveServers(next);
-      if (!mounted) return;
-      setState(() { _servers = next; _connectingId = null; });
-      _notice('连接失败：${failed.lastError}');
+      try {
+        await McpStore.saveServers(next);
+        if (!mounted) return;
+        setState(() => _servers = next);
+      } catch (storageError) {
+        if (mounted) _notice('连接失败，且无法保存错误状态：$storageError');
+      }
+      if (mounted) _notice('连接失败：${failed.lastError}');
+    } finally {
+      if (mounted) setState(() => _connectingId = null);
     }
   }
 
