@@ -321,7 +321,7 @@ class _MusicPageState extends State<MusicPage> {
     }
   }
 
-  int _playRequest = 0;
+  static int _playRequestGeneration = 0;
   VoidCallback? _playerRefresh;
 
   static Future<String> searchSongsForTool(String query, {int limit = 8}) async {
@@ -500,7 +500,7 @@ class _MusicPageState extends State<MusicPage> {
 
   Future<void> _play(MusicSong song, {List<MusicSong>? source}) async {
     if (!mounted) return;
-    final request = ++_playRequest;
+    final request = ++_playRequestGeneration;
     setState(() {
       _busy = true;
       _current = song;
@@ -520,7 +520,7 @@ class _MusicPageState extends State<MusicPage> {
       // Fetch the playable URL first. Lyrics are deliberately loaded after
       // playback starts so a slow lyric endpoint cannot hold up the music.
       final url = await _api.songUrl('', song.id, cookie: _cookie);
-      if (!mounted || request != _playRequest) return;
+      if (request != _playRequestGeneration) return;
       await _audio.setAudioSource(
         AudioSource.uri(
           Uri.parse(url),
@@ -532,29 +532,29 @@ class _MusicPageState extends State<MusicPage> {
           ),
         ),
       );
-      if (!mounted || request != _playRequest) return;
+      if (!mounted || request != _playRequestGeneration) return;
       await _clearBackgroundError();
       unawaited(_audio.play().catchError((Object error) {
         unawaited(_recordBackgroundError(error));
-        if (mounted && request == _playRequest) _toast(MusicApiClient.prettyError(error));
+        if (mounted && request == _playRequestGeneration) _toast(MusicApiClient.prettyError(error));
       }));
       if (mounted) setState(() => _busy = false);
 
       // Lyrics load independently and only update the lyric panel if this is
       // still the currently requested track.
       unawaited(_api.lyric('', song.id, cookie: _cookie).then((response) {
-        if (!mounted || request != _playRequest) return;
+        if (!mounted || request != _playRequestGeneration) return;
         final raw = MusicApiClient.lyricText(response) ?? '';
         setState(() => _lyrics = _parseLyrics(raw));
         _playerRefresh?.call();
       }).catchError((_) {}));
     } catch (e) {
-      if (request == _playRequest) {
+      if (request == _playRequestGeneration) {
         await _recordBackgroundError(e);
-        _toast(MusicApiClient.prettyError(e));
+        if (mounted) _toast(MusicApiClient.prettyError(e));
       }
     } finally {
-      if (mounted && request == _playRequest && _busy) {
+      if (mounted && request == _playRequestGeneration && _busy) {
         setState(() => _busy = false);
       }
     }
