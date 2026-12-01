@@ -563,6 +563,83 @@ button {
     }
   }
 
+  static Future<WorkshopProject> writeBytesFile(String id, String fileName, List<int> bytes) async {
+    final safeName = validateFileName(fileName);
+    final project = await getProject(id);
+    if (project == null) throw StateError('项目不存在');
+    final isNew = !project.files.contains(safeName);
+    if (isNew && project.files.length >= maxProjectFiles) {
+      throw StateError('一个应用最多支持 $maxProjectFiles 个文件');
+    }
+    if (bytes.length > maxProjectBytes) throw StateError('单个文件不能超过 25 MB');
+    final directory = await _projectDirectory(id);
+    var otherBytes = 0;
+    for (final name in project.files) {
+      if (name == safeName) continue;
+      final file = File('${directory.path}/$name');
+      if (await file.exists()) otherBytes += await file.length();
+      if (otherBytes + bytes.length > maxProjectBytes) {
+        throw StateError('项目全部文件不能超过 25 MB');
+      }
+    }
+    final target = File('${directory.path}/$safeName');
+    final existed = await target.exists();
+    final previousBytes = existed ? await target.readAsBytes() : null;
+    final temporary = File('${directory.path}/.$safeName.${DateTime.now().microsecondsSinceEpoch}.tmp');
+    await temporary.writeAsBytes(bytes, flush: true);
+    try {
+      if (existed) await target.delete();
+      await temporary.rename(target.path);
+      final files = [...project.files];
+      if (!files.contains(safeName)) files.add(safeName);
+      final updated = project.copyWith(files: files, updatedAt: DateTime.now());
+      await _writeMetadata(directory, updated);
+      await refreshPublished();
+      return updated;
+    } catch (_) {
+      if (await temporary.exists()) await temporary.delete();
+      if (previousBytes != null) {
+        await target.writeAsBytes(previousBytes, flush: true);
+      } else if (await target.exists()) {
+        await target.delete();
+      }
+      rethrow;
+    }
+  }
+
+  static Future<WorkshopProject> saveGeneratedBytesFile({
+    required String fileName,
+    required List<int> bytes,
+    bool overwriteExisting = true,
+  }) async {
+    final safeName = validateFileName(fileName);
+    var project = await findGeneratedFilesProject();
+    project ??= await createProject(
+      name: 'AI生成文件',
+      description: '聊天中生成的网页、代码和文档会自动归档到这里',
+    );
+    var targetName = safeName;
+    if (!overwriteExisting && project.files.contains(targetName)) {
+      final dot = targetName.lastIndexOf('.');
+      final stem = dot > 0 ? targetName.substring(0, dot) : targetName;
+      final extension = dot > 0 ? targetName.substring(dot) : '';
+      var suffix = 2;
+      while (project.files.contains('$stem ($suffix)$extension')) {
+        suffix++;
+      }
+      targetName = '$stem ($suffix)$extension';
+    }
+    return writeBytesFile(project.id, targetName, bytes);
+  }
+
+  static Future<int> fileSize(String id, String fileName) async {
+    final safeName = validateFileName(fileName);
+    final directory = await _projectDirectory(id);
+    final file = File('${directory.path}/$safeName');
+    if (!await file.exists()) throw FileSystemException('项目文件不存在', file.path);
+    return file.length();
+  }
+
   static Future<WorkshopProject> duplicateProject(String id) async {
     final source = await getProject(id);
     if (source == null) throw StateError('项目不存在');
