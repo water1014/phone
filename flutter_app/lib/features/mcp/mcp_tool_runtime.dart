@@ -102,6 +102,8 @@ class McpToolRuntime {
         if (appId.isEmpty) throw Exception('请提供工坊应用编号');
         final apps = await WorkshopStore.listProjects(publishedOnly: true);
         if (!apps.any((app) => app.id == appId)) throw Exception('应用不存在或尚未发布，宋祁只能读取已发布的工坊应用');
+        final permissions = await WorkshopStore.assistantPermissions(appId);
+        if (permissions['read'] != true) throw Exception('这个应用尚未授权宋祁读取内容');
         return WorkshopStore.readAppContext(appId);
       case 'write_workshop_app_data':
         final appId = (arguments['app_id'] ?? '').toString().trim();
@@ -109,6 +111,8 @@ class McpToolRuntime {
         if (appId.isEmpty || rawData is! Map) throw Exception('请提供应用编号和 JSON 数据对象');
         final apps = await WorkshopStore.listProjects(publishedOnly: true);
         if (!apps.any((app) => app.id == appId)) throw Exception('应用不存在或尚未发布，不能写入');
+        final permissions = await WorkshopStore.assistantPermissions(appId);
+        if (permissions['write'] != true) throw Exception('这个应用尚未授权宋祁写入数据，请先在工坊权限设置中开启');
         final updated = await WorkshopStore.writeAppData(appId, Map<String, dynamic>.from(rawData));
         return jsonEncode({'success': true, 'app': updated.name, 'saved': 'data.json', 'data': await WorkshopStore.readAppData(appId)});
       case 'search_memories':
