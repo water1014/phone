@@ -392,7 +392,7 @@ class ChatApiClient {
               : <Map<String, dynamic>>[];
           final usage = _usageContainer(decoded);
           final content = (message['content'] ?? '').toString();
-          final reasoning = (message['reasoning_content'] ?? message['reasoning'] ?? '').toString();
+          final reasoning = (message['reasoning_content'] ?? message['reasoning'] ?? message['analysis'] ?? message['thinking'] ?? '').toString();
           if (content.isNotEmpty || reasoning.isNotEmpty) {
             onProgress?.call(ChatStreamEvent(textDelta: content, reasoningDelta: reasoning));
           }
@@ -442,7 +442,7 @@ class ChatApiClient {
               : rawContent is List
                   ? rawContent.map((part) => part is Map ? part['text'] ?? '' : '').join()
                   : '';
-          final reasoningDelta = (delta?['reasoning_content'] ?? delta?['reasoning'] ?? '').toString();
+          final reasoningDelta = (delta?['reasoning_content'] ?? delta?['reasoning'] ?? delta?['analysis'] ?? delta?['thinking'] ?? '').toString();
           if (textDelta.isNotEmpty) contentBuffer.write(textDelta);
           if (reasoningDelta.isNotEmpty) reasoningBuffer.write(reasoningDelta);
 
@@ -570,7 +570,7 @@ class ChatApiClient {
             : content is List
                 ? content.map((part) => part is Map ? part['text'] ?? '' : '').join()
                 : '';
-        final reasoning = message?['reasoning_content'] ?? message?['reasoning'] ?? '';
+        final reasoning = message?['reasoning_content'] ?? message?['reasoning'] ?? message?['analysis'] ?? message?['thinking'] ?? '';
         final usage = _usageContainer(decoded);
         yield ChatStreamEvent(
           textDelta: text.toString(),
@@ -607,7 +607,7 @@ class ChatApiClient {
               : content is List
                   ? content.map((part) => part is Map ? part['text'] ?? '' : '').join()
                   : '';
-          final reasoning = delta?['reasoning_content'] ?? delta?['reasoning'] ?? '';
+          final reasoning = delta?['reasoning_content'] ?? delta?['reasoning'] ?? delta?['analysis'] ?? delta?['thinking'] ?? '';
           final usage = _usageContainer(decoded);
           yield ChatStreamEvent(
             textDelta: text.toString(),
