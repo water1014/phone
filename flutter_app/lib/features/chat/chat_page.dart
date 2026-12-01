@@ -764,7 +764,6 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     var replyIndex = -1;
     var replySlotTime = DateTime.fromMillisecondsSinceEpoch(0);
     bool hasReplySlot() =>
-        mounted &&
         replyIndex >= 0 &&
         replyIndex < _messages.length &&
         !_messages[replyIndex].mine &&
@@ -792,8 +791,8 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       if (currentModelKey != _contextModelKey) {
         final newLimit = await ChatConversationStore.loadContextLimit(currentModelKey);
         final newCacheUsage = await ChatConversationStore.loadCacheUsage(currentModelKey);
-        if (!mounted) return;
-        setState(() {
+        if (cancelToken.isCancelled) return;
+        _updateStateEvenIfDisposed(() {
           _contextModelKey = currentModelKey;
           _contextWindowLimit = newLimit;
           _cacheHitTokensTotal = newCacheUsage['hits'] ?? 0;
@@ -803,7 +802,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
         });
       }
       if (!ChatApiClient.hasAuthentication(config) || config.baseUrl.trim().isEmpty || config.model.trim().isEmpty) {
-        setState(() {
+        _updateStateEvenIfDisposed(() {
           _messages.add(_ChatMessage(
             text: '还没有配置聊天接口。打开「更多 → 聊天设置 → 聊天接口配置」，填入服务商和 API Key 后就可以开始聊天啦。',
             mine: false,
@@ -835,7 +834,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
           final mime = extension == 'png' ? 'image/png' :
               extension == 'webp' ? 'image/webp' : 'image/jpeg';
           final encodedImage = await compute(_encodeImageFileForRequest, imagePath);
-          if (!mounted) return;
+          if (cancelToken.isCancelled) return;
           history.add({
             'role': message.mine ? 'user' : 'assistant',
             'content': [
@@ -980,7 +979,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
 
       replyIndex = _messages.length;
       replySlotTime = DateTime.now();
-      setState(() {
+      _updateStateEvenIfDisposed(() {
         _messages.add(_ChatMessage(
           text: '',
           mine: false,
@@ -1005,7 +1004,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       );
       void appendToolPlanProgress(ChatStreamEvent event) {
         if (!hasReplySlot() || (event.textDelta.isEmpty && event.reasoningDelta.isEmpty)) return;
-        setState(() {
+        _updateStateEvenIfDisposed(() {
           final current = _messages[replyIndex];
           _messages[replyIndex] = _ChatMessage(
             text: current.text + event.textDelta,
@@ -1068,7 +1067,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
               }
               final title = await McpToolRuntime.titleForTool(toolName);
               if (hasReplySlot()) {
-                setState(() {
+                _updateStateEvenIfDisposed(() {
                   final current = _messages[replyIndex];
                   final status = '第 $toolRounds 轮 · $title';
                   final activity = _toolActivity.putIfAbsent(current.time, () => <String>[]);
@@ -1176,7 +1175,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
           // If this endpoint rejected streamed function calling after emitting
           // partial preview text, clear it before the ordinary streamed fallback.
           if (hasReplySlot()) {
-            setState(() {
+            _updateStateEvenIfDisposed(() {
               final current = _messages[replyIndex];
               _messages[replyIndex] = _ChatMessage(
                 text: '',
@@ -1224,7 +1223,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
           pendingInputTokens = null;
           pendingOutputTokens = null;
           lastUiFlush = DateTime.now();
-          setState(() {
+          _updateStateEvenIfDisposed(() {
             final current = _messages[replyIndex];
             _messages[replyIndex] = _ChatMessage(
               text: current.text + textDelta,
@@ -1243,7 +1242,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
           });
           _followStreamingReply();
         } else if (event.finished) {
-          setState(() {
+          _updateStateEvenIfDisposed(() {
             final current = _messages[replyIndex];
             _messages[replyIndex] = _ChatMessage(
               text: current.text,
@@ -1271,7 +1270,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       if (!hasReplySlot()) return;
       if (pendingText.isNotEmpty || pendingReasoning.isNotEmpty ||
           pendingInputTokens != null || pendingOutputTokens != null) {
-        setState(() {
+        _updateStateEvenIfDisposed(() {
           final current = _messages[replyIndex];
           _messages[replyIndex] = _ChatMessage(
             text: current.text + pendingText,
@@ -1286,7 +1285,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
         });
       }
       if (hasReplySlot() && _messages[replyIndex].isTyping) {
-        setState(() {
+        _updateStateEvenIfDisposed(() {
           final current = _messages[replyIndex];
           _messages[replyIndex] = _ChatMessage(
             text: current.text,
@@ -1406,7 +1405,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
         if (cancelToken.isCancelled || !hasReplySlot()) return;
         final outputSize = generatedBytes.length;
         final current = _messages[replyIndex];
-        setState(() {
+        _updateStateEvenIfDisposed(() {
           _messages[replyIndex] = _ChatMessage(
             text: artifact.message,
             mine: current.mine,
@@ -1449,10 +1448,10 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       }
       WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToLatest());
     } catch (error) {
-      if (!mounted) return;
+      if (cancelToken.isCancelled) return;
       final cancelled = (error is DioException && CancelToken.isCancel(error)) || cancelToken.isCancelled;
       final replySlotStillPresent = hasReplySlot();
-      setState(() {
+      _updateStateEvenIfDisposed(() {
         if (replySlotStillPresent) {
           final current = _messages[replyIndex];
           if (current.text.trim().isEmpty && (current.reasoning ?? '').trim().isEmpty) {
