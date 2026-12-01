@@ -5,6 +5,7 @@ import 'package:archive/archive.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class WorkshopProject {
   const WorkshopProject({
@@ -261,6 +262,31 @@ button {
       remaining -= excerpt.length;
     }
     return jsonEncode(output);
+  }
+
+  static const String _assistantPermissionsKey = 'xiaowo.workshop.assistant.permissions.v1';
+
+  static Future<Map<String, bool>> assistantPermissions(String id) async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_assistantPermissionsKey);
+    try {
+      final all = raw == null ? <String, dynamic>{} : Map<String, dynamic>.from(jsonDecode(raw) as Map);
+      final item = all[id] is Map ? Map<String, dynamic>.from(all[id] as Map) : <String, dynamic>{};
+      return {'read': item['read'] as bool? ?? true, 'write': item['write'] as bool? ?? false};
+    } catch (_) {
+      return {'read': true, 'write': false};
+    }
+  }
+
+  static Future<void> setAssistantPermissions(String id, {required bool read, required bool write}) async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_assistantPermissionsKey);
+    final all = <String, dynamic>{};
+    try {
+      if (raw != null) all.addAll(Map<String, dynamic>.from(jsonDecode(raw) as Map));
+    } catch (_) {}
+    all[id] = {'read': read, 'write': write};
+    await prefs.setString(_assistantPermissionsKey, jsonEncode(all));
   }
 
   static const int maxProjectFiles = 100;
