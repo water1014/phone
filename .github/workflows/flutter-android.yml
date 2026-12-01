@@ -853,7 +853,7 @@ jobs:
                   val serviceIntent = Intent(this, XiaowoChatForegroundService::class.java).apply {
                       action = XiaowoChatForegroundService.ACTION_STOP
                   }
-                  startService(serviceIntent)
+                  stopService(serviceIntent)
                   result.success(true)
               } catch (error: Exception) {
                   result.error("CHAT_SERVICE_STOP_FAILED", error.message, null)
