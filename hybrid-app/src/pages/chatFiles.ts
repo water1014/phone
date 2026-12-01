@@ -41,6 +41,24 @@ function markdownTableToCsv(source:string):string{
  if(!data.length)return source;
  return data.map(row=>row.map(cell=>'"'+cell.replace(/"/g,'""')+'"').join(',')).join('\n');
 }
+function rawSourceStart(text:string,extension:string):number{
+ const patterns:Record<string,RegExp>={
+  json:/[\[{]/,
+  xml:/</,
+  svg:/<svg\b/i,
+  css:/(?:^|\n)\s*(?:@media|@import|[.#a-zA-Z][^{\n]*\{)/,
+  js:/(?:^|\n)\s*(?:import\s|export\s|const\s|let\s|var\s|function\s|class\s|async\s+function\s|document\.|window\.|\/\/)/,
+  ts:/(?:^|\n)\s*(?:import\s|export\s|const\s|let\s|type\s|interface\s|function\s|class\s|async\s+function\s)/,
+  py:/(?:^|\n)\s*(?:from\s+\S+\s+import\s|import\s+\S+|def\s+\w+\s*\(|class\s+\w+|#!)/,
+  sql:/(?:^|\n)\s*(?:SELECT|CREATE|INSERT|UPDATE|DELETE|ALTER|WITH)\b/i,
+  sh:/(?:^|\n)\s*(?:#!|set\s+-|echo\s|export\s+\w+=)/
+ };
+ const pattern=patterns[extension];
+ if(!pattern)return -1;
+ const match=pattern.exec(text);
+ return match?match.index+(match[0].startsWith('\n')?1:0):-1;
+}
+
 export function extractChatFileBlocks(text:string,fallbackExtension?:string):ChatFileBlock[]{
  const out:ChatFileBlock[]=[];let m:RegExpExecArray|null;const re=customFilePattern();
  while((m=re.exec(text))!==null){const filename=(m[1]||m[2]||m[3]||"").trim();if(filename&&(m[4]||'').trim())out.push({filename:safeFilename(filename),content:m[4]||""})}
@@ -64,9 +82,11 @@ export function extractChatFileBlocks(text:string,fallbackExtension?:string):Cha
  const clean=stripFakeSandboxLinks(text).trim();
  if(clean.length<8)return out;
  if(['xlsx','csv'].includes(extension)&&!(/[|,\t]/.test(clean)&&clean.split(/\r?\n/).length>1))return out;
- if(['json','xml','svg','css','js','ts','py','yaml','yml','sql','sh'].includes(extension)){
-  const looksLikeSource=extension==='json'?/^\s*[\[{]/.test(clean):extension==='xml'||extension==='svg'?/^\s*</.test(clean):extension==='css'?/[{}][^{}]*[:;]/.test(clean):extension==='js'||extension==='ts'?/(?:function\s|const\s|let\s|import\s|export\s|=>)/.test(clean):extension==='py'?/(?:def\s|class\s|import\s|from\s)/.test(clean):extension==='sql'?/\b(?:SELECT|CREATE|INSERT|UPDATE)\b/i.test(clean):true;
-  if(!looksLikeSource)return out;
+ if(['json','xml','svg','css','js','ts','py','sql','sh'].includes(extension)){
+  const rawStart=rawSourceStart(clean,extension);
+  if(rawStart<0)return out;
+  out.push({filename:suggestFileFilename(text,extension),content:clean.slice(rawStart).trim()});
+  return out;
  }
  out.push({filename:suggestFileFilename(text,extension),content:clean});
  return out;
@@ -90,6 +110,9 @@ export function stripChatFileBlocks(text:string,fallbackExtension?:string):strin
   clean=stripFakeSandboxLinks(clean);
   if(['html','htm'].includes(fallbackExtension.toLowerCase())){
    const rawStart=clean.search(htmlFragmentStart);
+   if(rawStart>=0)clean=clean.slice(0,rawStart);
+  }else if(['json','xml','svg','css','js','ts','py','sql','sh'].includes(fallbackExtension.toLowerCase())){
+   const rawStart=rawSourceStart(clean,fallbackExtension.toLowerCase());
    if(rawStart>=0)clean=clean.slice(0,rawStart);
   }
  }
