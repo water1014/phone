@@ -473,9 +473,60 @@ jobs:
           import io.flutter.embedding.engine.FlutterEngine
           import io.flutter.plugin.common.MethodChannel
           """
-          if "configureFlutterEngine" not in kotlin:
-              kotlin = kotlin.replace("import io.flutter.embedding.android.FlutterActivity", "import com.ryanheise.audioservice.AudioServiceActivity\\n" + imports.strip())
-              kotlin = re.sub(r"class MainActivity\s*:\s*FlutterActivity\(\)", activity_body, kotlin)
+          if '"com.water1014.xiaowo/device_control"' not in kotlin:
+              kotlin = kotlin.replace(
+                  "import io.flutter.embedding.android.FlutterActivity",
+                  "import com.ryanheise.audioservice.AudioServiceActivity\\n" + imports.strip(),
+              )
+              if "configureFlutterEngine" in kotlin:
+                  # Some Flutter templates already provide an empty override.
+                  # Replace that method with the complete native channel handler.
+                  def extract_method(source, marker):
+                      start = source.index(marker)
+                      brace = source.index("{", start)
+                      depth = 0
+                      for index in range(brace, len(source)):
+                          if source[index] == "{":
+                              depth += 1
+                          elif source[index] == "}":
+                              depth -= 1
+                              if depth == 0:
+                                  return start, index + 1
+                      raise SystemExit("Unclosed configureFlutterEngine method")
+
+                  marker = "override fun configureFlutterEngine(flutterEngine: FlutterEngine)"
+                  template_start = activity_body.index(marker)
+                  template_brace = activity_body.index("{", template_start)
+                  template_depth = 0
+                  template_end = None
+                  for index in range(template_brace, len(activity_body)):
+                      if activity_body[index] == "{":
+                          template_depth += 1
+                      elif activity_body[index] == "}":
+                          template_depth -= 1
+                          if template_depth == 0:
+                              template_end = index + 1
+                              break
+                  if template_end is None:
+                      raise SystemExit("Could not extract native channel handler method")
+                  method = activity_body[template_start:template_end]
+                  start, end = extract_method(kotlin, marker)
+                  kotlin = kotlin[:start] + method + kotlin[end:]
+                  kotlin = re.sub(
+                      r"class MainActivity\\s*:\\s*FlutterActivity\\s*\\(\\)",
+                      "class MainActivity : AudioServiceActivity()",
+                      kotlin,
+                  )
+              else:
+                  kotlin = re.sub(
+                      r"class MainActivity\\s*:\\s*FlutterActivity\\s*\\(\\)",
+                      activity_body,
+                      kotlin,
+                  )
+              if '"com.water1014.xiaowo/device_control"' not in kotlin:
+                  raise SystemExit("Failed to register Xiaowo device-control MethodChannel")
+              if "class MainActivity : AudioServiceActivity()" not in kotlin:
+                  raise SystemExit("MainActivity must extend AudioServiceActivity")
               main_activity.write_text(kotlin)
 
           service_source = r'''
