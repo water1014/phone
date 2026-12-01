@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:crypto/crypto.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:open_filex/open_filex.dart';
@@ -56,33 +57,39 @@ class _WorkspacePageState extends State<WorkspacePage> {
       final directory = await getApplicationDocumentsDirectory();
       final generated = Directory('${directory.path}/chat_generated');
       final found = <String, _WorkspaceFile>{};
+      final seenContent = <String>{};
+
+      Future<void> addUniqueFile(File file, {String? fallbackName}) async {
+        if (!await file.exists() || found.containsKey(file.path)) return;
+        // Hash the stream instead of loading the whole file into memory.
+        // Generated output is scanned first, so it remains the canonical
+        // entry when a chat attachment is just a second copy of that output.
+        final digest = await sha256.bind(file.openRead()).first;
+        if (!seenContent.add(digest.toString())) return;
+        final item = await _WorkspaceFile.fromFile(file, fallbackName: fallbackName);
+        found[item.path] = item;
+      }
+
       if (await generated.exists()) {
         await for (final entity in generated.list(followLinks: false)) {
           if (entity is File) {
-            // Generated Office/PDF artifacts keep an editable .source.txt
-            // sidecar for future revisions. It is internal metadata, not a
-            // second user-facing deliverable.
+            // Editable source sidecars are internal metadata, never deliverables.
             if (entity.path.toLowerCase().endsWith('.source.txt')) continue;
-            final item = await _WorkspaceFile.fromFile(entity);
-            found[item.path] = item;
+            await addUniqueFile(entity);
           }
         }
       }
       final records = await ChatMessageStore.load();
       for (final ChatMessageRecord record in records) {
         if (record.mine || record.attachmentPath == null || record.attachmentPath!.isEmpty) continue;
-        final file = File(record.attachmentPath!);
-        if (!await file.exists()) continue;
-        found[file.path] = await _WorkspaceFile.fromFile(file, fallbackName: record.attachmentName);
+        await addUniqueFile(File(record.attachmentPath!), fallbackName: record.attachmentName);
       }
       final conversations = await ChatConversationStore.loadConversations();
       for (final conversation in conversations) {
         final conversationRecords = await ChatConversationStore.loadMessages(conversation.id);
         for (final record in conversationRecords) {
           if (record.mine || record.attachmentPath == null || record.attachmentPath!.isEmpty) continue;
-          final file = File(record.attachmentPath!);
-          if (!await file.exists()) continue;
-          found[file.path] = await _WorkspaceFile.fromFile(file, fallbackName: record.attachmentName);
+          await addUniqueFile(File(record.attachmentPath!), fallbackName: record.attachmentName);
         }
       }
       final files = found.values.toList()
