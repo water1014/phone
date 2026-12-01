@@ -441,14 +441,21 @@ class _MusicPageState extends State<MusicPage> {
   }
 
 
+  static Future<void> _ensureAudioReady() async {
+    final ready = await AudioBackgroundBootstrap.ensureInitialized();
+    if (!ready) {
+      throw StateError('后台播放服务仍在初始化，请稍后重试');
+    }
+  }
+
   static Future<String> pauseForTool() async {
-    await AudioBackgroundBootstrap.ensureInitialized();
+    await _ensureAudioReady();
     await _audio.pause();
     return '已暂停当前歌曲。';
   }
 
   static Future<void> _resumePlayback() async {
-    await AudioBackgroundBootstrap.ensureInitialized();
+    await _ensureAudioReady();
     if (_audio.audioSource == null) {
       final prefs = await SharedPreferences.getInstance();
       if (_backgroundQueue.isEmpty) {
@@ -499,7 +506,7 @@ class _MusicPageState extends State<MusicPage> {
   }
 
   static Future<String> nextForTool() async {
-    await AudioBackgroundBootstrap.ensureInitialized();
+    await _ensureAudioReady();
     if (_backgroundQueue.isEmpty) {
       final prefs = await SharedPreferences.getInstance();
       _backgroundQueue = _decodeQueue(prefs.getString(_queueKey));
@@ -516,7 +523,7 @@ class _MusicPageState extends State<MusicPage> {
   }
 
   static Future<String> readQueueForTool() async {
-    await AudioBackgroundBootstrap.ensureInitialized();
+    await _ensureAudioReady();
     final prefs = await SharedPreferences.getInstance();
     if (_backgroundQueue.isEmpty) {
       _backgroundQueue = _decodeQueue(prefs.getString(_queueKey));
@@ -540,7 +547,7 @@ class _MusicPageState extends State<MusicPage> {
   }
 
   static Future<String> playSongForTool(String query, {int index = 1}) async {
-    await AudioBackgroundBootstrap.ensureInitialized();
+    await _ensureAudioReady();
     final keyword = query.trim();
     if (keyword.isEmpty) throw Exception('请先提供歌曲名或歌手');
     final cookie = _backgroundCookie.isNotEmpty
