@@ -290,13 +290,12 @@ class _ChatBeautifyPageState extends State<ChatBeautifyPage> {
       );
       if (picked == null) return;
       final appDir = await getApplicationDocumentsDirectory();
-      final dir = Directory(appDir.path + '/chat_bubble_images');
+      final dir = Directory('${appDir.path}/chat_bubble_images');
       if (!await dir.exists()) await dir.create(recursive: true);
       final extension = picked.path.contains('.')
           ? picked.path.split('.').last.toLowerCase()
           : 'jpg';
-      final target = File(dir.path + '/' + (mine ? 'mine' : 'partner') + '_' +
-          DateTime.now().microsecondsSinceEpoch.toString() + '.' + extension);
+      final target = File('${dir.path}/${mine ? 'mine' : 'partner'}_${DateTime.now().microsecondsSinceEpoch}.$extension');
       await File(picked.path).copy(target.path);
       final current = ChatPreferenceStore.value.value;
       await _update(current.copyWith(
