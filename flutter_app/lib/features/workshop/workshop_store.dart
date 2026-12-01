@@ -301,6 +301,32 @@ button {
     return writeFile(id, safeName, '');
   }
 
+  static Future<WorkshopProject> updateProjectDetails({
+    required String id,
+    required String name,
+    required String description,
+  }) async {
+    final cleanName = name.trim();
+    final cleanDescription = description.trim();
+    if (cleanName.isEmpty || cleanName.length > 32) {
+      throw ArgumentError('应用名称需要为 1 到 32 个字符');
+    }
+    if (cleanDescription.length > 200) {
+      throw ArgumentError('用途描述不能超过 200 个字符');
+    }
+    final project = await getProject(id);
+    if (project == null) throw StateError('项目不存在');
+    final directory = await _projectDirectory(id);
+    final updated = project.copyWith(
+      name: cleanName,
+      description: cleanDescription,
+      updatedAt: DateTime.now(),
+    );
+    await _writeMetadata(directory, updated);
+    await refreshPublished();
+    return updated;
+  }
+
   static Future<WorkshopProject> setPublished(String id, bool published) async {
     final project = await getProject(id);
     if (project == null) throw StateError('项目不存在');
