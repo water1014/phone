@@ -3832,33 +3832,34 @@ class _ToolActivityViewState extends State<_ToolActivityView> {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(left: 2, bottom: 3),
+    padding: const EdgeInsets.only(left: 2, bottom: 5),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTap: () => setState(() => _expanded = !_expanded),
+          onTap: () => setState(() => _expanded = true),
           onDoubleTap: () => setState(() => _expanded = false),
           child: const Padding(
             padding: EdgeInsets.symmetric(vertical: 3, horizontal: 2),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Icon(Icons.build_outlined, size: 12, color: Color(0xFF888888)),
+              Icon(Icons.build_outlined, size: 13, color: Color(0xFF888888)),
               SizedBox(width: 5),
-              Text('工具调用', style: TextStyle(fontSize: 10, color: Color(0xFF888888))),
+              Text('工具调用', style: TextStyle(fontSize: 10, color: Color(0xFF888888), fontWeight: FontWeight.w500)),
             ]),
           ),
         ),
         if (_expanded)
-          GestureDetector(
-            onDoubleTap: () => setState(() => _expanded = false),
-            child: Container(
-              width: double.infinity,
-              margin: const EdgeInsets.only(left: 2, top: 2, bottom: 2),
-              padding: const EdgeInsets.only(left: 9, top: 2, bottom: 3),
-              decoration: const BoxDecoration(
-                border: Border(left: BorderSide(color: Color(0xFFCCCCCC), width: 1)),
-              ),
+          Container(
+            width: double.infinity,
+            margin: const EdgeInsets.only(left: 2, top: 2, bottom: 2),
+            padding: const EdgeInsets.only(left: 9, top: 2, bottom: 3),
+            decoration: const BoxDecoration(
+              border: Border(left: BorderSide(color: Color(0xFFCCCCCC), width: 1)),
+            ),
+            child: AnimatedSize(
+              duration: const Duration(milliseconds: 160),
+              alignment: Alignment.topLeft,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: widget.items.map((item) => Padding(
@@ -3888,33 +3889,34 @@ class _ReasoningFoldState extends State<_ReasoningFold> {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(left: 1, bottom: 3),
+    padding: const EdgeInsets.only(left: 2, bottom: 4),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTap: () => setState(() => _expanded = !_expanded),
+          onTap: () => setState(() => _expanded = true),
           onDoubleTap: () => setState(() => _expanded = false),
-          child: const Padding(
-            padding: EdgeInsets.symmetric(vertical: 3, horizontal: 2),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 2),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Icon(Icons.psychology_outlined, size: 12, color: Color(0xFF888888)),
-              SizedBox(width: 5),
-              Text('Thinking', style: TextStyle(fontSize: 10, color: Color(0xFF888888))),
+              const Icon(Icons.psychology_outlined, size: 13, color: Color(0xFF888888)),
+              const SizedBox(width: 5),
+              const Text('Thinking', style: TextStyle(fontSize: 10, color: Color(0xFF888888), fontWeight: FontWeight.w400)),
             ]),
           ),
         ),
         if (_expanded)
-          GestureDetector(
-            onDoubleTap: () => setState(() => _expanded = false),
-            child: Container(
-              width: double.infinity,
-              margin: const EdgeInsets.only(left: 2, top: 2, bottom: 3),
-              padding: const EdgeInsets.only(left: 9, top: 2, bottom: 3),
-              decoration: const BoxDecoration(
-                border: Border(left: BorderSide(color: Color(0xFFCCCCCC), width: 1)),
-              ),
+          Container(
+            width: double.infinity,
+            margin: const EdgeInsets.only(left: 2, top: 2, bottom: 2),
+            padding: const EdgeInsets.only(left: 9, top: 2, bottom: 3),
+            decoration: const BoxDecoration(
+              border: Border(left: BorderSide(color: Color(0xFFCCCCCC), width: 1)),
+            ),
+            child: AnimatedSize(
+              duration: const Duration(milliseconds: 160),
+              alignment: Alignment.topLeft,
               child: Text(
                 widget.reasoning,
                 style: const TextStyle(fontSize: 10, height: 1.5, color: Color(0xFF777777)),
