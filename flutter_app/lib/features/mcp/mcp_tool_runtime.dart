@@ -261,8 +261,13 @@ class McpToolRuntime {
             return combined;
           });
         } else {
-          content = rawContent;
-          await WorkshopStore.writeFile(projectId, fileName, content);
+          // Serialize overwrites with appends too. Otherwise a concurrent
+          // append can pass its expected_length check and then be erased by
+          // an overwrite that was not participating in the same file lock.
+          content = await _withWorkshopFileLock('$projectId/$fileName', () async {
+            await WorkshopStore.writeFile(projectId, fileName, rawContent);
+            return rawContent;
+          });
         }
         final updated = await WorkshopStore.getProject(projectId);
         if (updated == null) throw Exception('文件已写入，但项目元数据读取失败，请先检查工坊项目，不要重复创建。');
