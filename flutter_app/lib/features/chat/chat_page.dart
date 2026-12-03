@@ -1017,7 +1017,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       }
       final workshopResumeContext = _workshopResumeContext(allWorkshopActivities);
       if (workshopResumeContext.isNotEmpty) {
-        history.add({'role': 'system', 'content': workshopResumeContext});
+        history.add({'role': 'assistant', 'content': workshopResumeContext});
       }
 
       final chatPrefs = ChatPreferenceStore.value.value;
