@@ -157,7 +157,7 @@ class _StickerPageState extends State<StickerPage> {
     ).length;
     if (added.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('没有导入新表情包，格式为「名称：图片链接」' + (invalid > 0 ? '，$invalid 行格式不正确' : ''))),
+        SnackBar(content: Text('没有导入新表情包，格式为「名称：图片链接」${invalid > 0 ? '，$invalid 行格式不正确' : ''}')),
       );
       return;
     }
@@ -168,7 +168,7 @@ class _StickerPageState extends State<StickerPage> {
     await _save();
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('已批量导入 ' + added.length.toString() + ' 张表情包' + (invalid > 0 ? '，跳过 $invalid 行无效内容' : ''))),
+        SnackBar(content: Text('已批量导入 ${added.length} 张表情包${invalid > 0 ? '，跳过 $invalid 行无效内容' : ''}')),
       );
     }
   }

@@ -413,7 +413,7 @@ class _DiaryPageState extends State<DiaryPage> {
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: Row(children: [
-              Expanded(child: Text('“' + _searchQuery + '” · ' + _searchResults!.length.toString() + ' 条结果',
+              Expanded(child: Text('“$_searchQuery” · ${_searchResults!.length} 条结果',
                 style: const TextStyle(fontSize: 11, color: muted))),
               TextButton(
                 onPressed: () => setState(() { _searchResults = null; _searchQuery = ''; }),
