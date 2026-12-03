@@ -93,6 +93,7 @@ class ChatStreamEvent {
     this.cacheCreationTokens,
     this.finished = false,
     this.finishReason,
+    this.toolPlanActivity = false,
   });
 
   final String textDelta;
@@ -104,6 +105,7 @@ class ChatStreamEvent {
   final int? cacheCreationTokens;
   final bool finished;
   final String? finishReason;
+  final bool toolPlanActivity;
 }
 
 class ChatToolPlan {
@@ -615,6 +617,7 @@ class ChatApiClient {
           // Once a streaming response has begun, retrying the same prompt on
           // another candidate URL can duplicate partial text or tool arguments.
           receivedToolPlanStreamData = true;
+          onProgress?.call(const ChatStreamEvent(toolPlanActivity: true));
           final choices = decoded['choices'];
           final choice = choices is List && choices.isNotEmpty
               ? choices.first as Map?
