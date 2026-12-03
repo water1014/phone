@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:dio/dio.dart';
+import 'docx_text_extractor.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:open_filex/open_filex.dart';
@@ -906,6 +907,23 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
             // binary artifact so later requests can revise the original file.
             final content = await generatedSource.readAsString();
             history.add({'role': message.mine ? 'user' : 'assistant', 'content': '${requestText.isEmpty ? '' : '$requestText\n'}[助手先前生成的附件：${message.attachmentName}，以下为可编辑源内容]\n$content'});
+          } else if (extension == 'docx') {
+            try {
+              final bytes = await file.readAsBytes();
+              final content = extractDocxText(bytes);
+              final documentText = content.isEmpty
+                  ? '（文档中没有提取到可选择的正文文字，可能是空文档或仅包含图片。）'
+                  : content;
+              history.add({
+                'role': message.mine ? 'user' : 'assistant',
+                'content': '${requestText.isEmpty ? '' : '$requestText\n'}[Word 文档附件：${message.attachmentName}]\n以下是从 DOCX 正文中提取的原文，请直接阅读并根据用户要求处理，不要声称无法打开附件：\n$documentText',
+              });
+            } catch (error) {
+              history.add({
+                'role': message.mine ? 'user' : 'assistant',
+                'content': '${requestText.isEmpty ? '' : '$requestText\n'}[Word 文档附件：${message.attachmentName}]\nDOCX 正文提取失败：$error。请如实说明读取失败，不要假装已经读过文档。',
+              });
+            }
           } else if (readable.contains(extension)) {
             final content = await file.readAsString();
             history.add({'role': message.mine ? 'user' : 'assistant', 'content': '${requestText.isEmpty ? '' : '$requestText\n'}[附件：${message.attachmentName}]\n$content'});
