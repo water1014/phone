@@ -99,10 +99,22 @@ class McpToolRuntime {
         if (appName.isEmpty) throw Exception('请提供 App 名称');
         final forceNew = arguments['force_new'] == true;
         final existingProjects = forceNew ? <WorkshopProject>[] : await WorkshopStore.listProjects();
+        // Retry prompts can paraphrase the description. Matching both name
+        // and description exactly used to create duplicate projects after a retry.
+        // Prefer an exact description match, otherwise reuse the most recently
+        // updated project with the same normalized name. force_new is the only
+        // way to intentionally create another project with that name.
         final existing = existingProjects.where((item) =>
-          item.name.trim().toLowerCase() == appName.toLowerCase() &&
-          item.description.trim() == description
-        );
+          item.name.trim().toLowerCase() == appName.toLowerCase()
+        ).toList()
+          ..sort((left, right) {
+            final leftExact = left.description.trim() == description ? 1 : 0;
+            final rightExact = right.description.trim() == description ? 1 : 0;
+            final byDescription = rightExact.compareTo(leftExact);
+            return byDescription != 0
+                ? byDescription
+                : right.updatedAt.compareTo(left.updatedAt);
+          });
         final reusedExisting = existing.isNotEmpty;
         var project = reusedExisting
             ? existing.first
