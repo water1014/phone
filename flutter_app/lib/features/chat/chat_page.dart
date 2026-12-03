@@ -1005,14 +1005,19 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
             'content': requestText,
           });
         }
+      }
+
+      final allWorkshopActivities = <String>[];
+      for (final message in _messages) {
         if (!message.mine) {
-          final resumeContext = _workshopResumeContext(
+          allWorkshopActivities.addAll(
             _toolActivity[message.time] ?? const <String>[],
           );
-          if (resumeContext.isNotEmpty) {
-            history.add({'role': 'assistant', 'content': resumeContext});
-          }
         }
+      }
+      final workshopResumeContext = _workshopResumeContext(allWorkshopActivities);
+      if (workshopResumeContext.isNotEmpty) {
+        history.add({'role': 'system', 'content': workshopResumeContext});
       }
 
       final chatPrefs = ChatPreferenceStore.value.value;
