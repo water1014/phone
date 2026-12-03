@@ -580,7 +580,7 @@ class _HealthEditorState extends State<_HealthEditor> {
                     width: double.infinity,
                     child: FilledButton(
                       onPressed: () {
-                        final sleep = _sleep.text.trim().isEmpty ? 0.0 : double.tryParse(_sleep.text.trim());
+                        final double? sleep = _sleep.text.trim().isEmpty ? 0.0 : double.tryParse(_sleep.text.trim());
                         final water = _water.text.trim().isEmpty ? 0 : int.tryParse(_water.text.trim());
                         final activity = _activity.text.trim().isEmpty ? 0 : int.tryParse(_activity.text.trim());
                         if (sleep == null || !sleep.isFinite || sleep < 0 || sleep > 24 ||
