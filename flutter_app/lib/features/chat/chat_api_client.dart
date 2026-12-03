@@ -798,6 +798,8 @@ class ChatApiClient {
           final decoded = jsonDecode(data) as Map<String, dynamic>;
           final choices = decoded['choices'];
           final choice = choices is List && choices.isNotEmpty ? choices.first as Map? : null;
+          final reason = choice?['finish_reason']?.toString();
+          if (reason != null && reason != 'null' && reason.isNotEmpty) streamFinishReason = reason;
           final delta = choice?['delta'] as Map? ?? choice?['message'] as Map?;
           final content = delta?['content'];
           final rawText = content is String
