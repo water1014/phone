@@ -159,7 +159,7 @@ class _AppSideDrawerState extends State<AppSideDrawer> {
               ])),
               IconButton(
                 tooltip: '关闭侧栏',
-                onPressed: () => Navigator.of(context).pop(),
+                onPressed: () => _close(context),
                 icon: const Icon(Icons.close_rounded, size: 19, color: AppColors.muted),
               ),
             ]),
