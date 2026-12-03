@@ -555,6 +555,7 @@ class ChatApiClient {
           final choice = choices is List && choices.isNotEmpty ? choices.first : null;
           final message = choice is Map ? choice['message'] : null;
           if (message is! Map) throw const FormatException('接口没有返回 assistant message');
+          final finishReason = choice is Map ? choice['finish_reason']?.toString() : null;
           final rawCalls = message['tool_calls'];
           final calls = rawCalls is List
               ? rawCalls.whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList()
@@ -564,6 +565,7 @@ class ChatApiClient {
           final dsml = _parseDsmlPayload(rawContent);
           final content = dsml.content;
           calls.addAll(dsml.toolCalls);
+          if (finishReason == 'length' || finishReason == 'max_tokens') calls.clear();
           final reasoning = (message['reasoning_content'] ?? message['reasoning'] ?? message['analysis'] ?? message['thinking'] ?? '').toString();
           if (content.isNotEmpty || reasoning.isNotEmpty) {
             onProgress?.call(ChatStreamEvent(textDelta: content, reasoningDelta: reasoning));
@@ -577,6 +579,7 @@ class ChatApiClient {
             cacheHitTokens: _cacheHitTokens(usage),
             cacheMissTokens: _cacheMissTokens(usage),
             cacheCreationTokens: _cacheCreationTokens(usage),
+            finishReason: finishReason,
           );
         }
 
@@ -589,6 +592,7 @@ class ChatApiClient {
         int? cacheHits;
         int? cacheMisses;
         int? cacheCreations;
+        String? toolPlanFinishReason;
 
         await for (final line in response.data!.stream
             .cast<List<int>>()
@@ -608,6 +612,8 @@ class ChatApiClient {
           final choice = choices is List && choices.isNotEmpty
               ? choices.first as Map?
               : null;
+          final reason = choice?['finish_reason']?.toString();
+          if (reason != null && reason != 'null' && reason.isNotEmpty) toolPlanFinishReason = reason;
           final delta = choice?['delta'] as Map? ?? choice?['message'] as Map?;
           final rawContent = delta?['content'];
           final textDelta = rawContent is String
@@ -666,6 +672,9 @@ class ChatApiClient {
           ..sort((left, right) => left.key.compareTo(right.key));
         final normalizedCalls = calls.map((entry) => entry.value).toList()
           ..addAll(dsml.toolCalls);
+        if (toolPlanFinishReason == 'length' || toolPlanFinishReason == 'max_tokens') {
+          normalizedCalls.clear();
+        }
         return ChatToolPlan(
           content: dsml.content,
           reasoning: reasoningBuffer.toString(),
@@ -675,6 +684,7 @@ class ChatApiClient {
           cacheHitTokens: cacheHits,
           cacheMissTokens: cacheMisses,
           cacheCreationTokens: cacheCreations,
+          finishReason: toolPlanFinishReason,
         );
       } on DioException catch (error) {
         // A stopped tool-plan request must not silently fall through to a
