@@ -1015,9 +1015,26 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
           );
         }
       }
-      final workshopResumeContext = _workshopResumeContext(allWorkshopActivities);
-      if (workshopResumeContext.isNotEmpty) {
-        history.add({'role': 'assistant', 'content': workshopResumeContext});
+      var latestAssistantHasWorkshopActivity = false;
+      for (final message in _messages.reversed) {
+        if (message.mine) continue;
+        final latestActivity = _toolActivity[message.time] ?? const <String>[];
+        latestAssistantHasWorkshopActivity = latestActivity.any((item) =>
+            item.contains('（create_workshop_app）') ||
+            item.contains('（write_workshop_file）') ||
+            item.contains('（read_workshop_file）') ||
+            item.contains('（list_workshop_projects）') ||
+            item.contains('（list_workshop_files）'));
+        break;
+      }
+      final explicitWorkshopContinuation = RegExp(
+        r'(继续|接着|续写|恢复|上次|刚才|之前的|原项目|这个项目|那个网页|修改|完善|优化|修复|更新|加上|补上)',
+      ).hasMatch(value);
+      if (latestAssistantHasWorkshopActivity || explicitWorkshopContinuation) {
+        final workshopResumeContext = _workshopResumeContext(allWorkshopActivities);
+        if (workshopResumeContext.isNotEmpty) {
+          history.add({'role': 'assistant', 'content': workshopResumeContext});
+        }
       }
 
       final chatPrefs = ChatPreferenceStore.value.value;
