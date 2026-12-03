@@ -80,7 +80,7 @@ const xiaowoBuiltInTools = <XiaowoToolDefinition>[
   XiaowoToolDefinition(
     name: 'write_workshop_file',
     title: '创建或修改项目文件',
-    description: '将文本内容写入工坊指定文件。若文件名已存在则直接覆盖原文件，不会创建副本；若不存在则创建新文件。修改现有文件前先读取原内容，并保留原文件名。',
+    description: '将文本内容写入工坊指定文件。默认覆盖原文件；append=true 时将本次内容追加到文件末尾，适合长 HTML 分段续写，不能重新发送前面已写入的内容。修改现有文件前先读取原内容，并保留原文件名。',
     write: true,
     defaultEnabled: true,
     inputSchema: {
@@ -88,7 +88,8 @@ const xiaowoBuiltInTools = <XiaowoToolDefinition>[
       'properties': {
         'project_id': {'type': 'string', 'description': '工坊项目编号'},
         'file_name': {'type': 'string', 'description': '要创建或覆盖的文件名，必须保留扩展名'},
-        'content': {'type': 'string', 'description': '文件完整内容'},
+        'content': {'type': 'string', 'description': '本次要写入的文本；追加模式下仅提供新增片段'},
+        'append': {'type': 'boolean', 'description': '是否追加到现有文件末尾，默认 false'},
       },
       'required': ['project_id', 'file_name', 'content'],
     },
