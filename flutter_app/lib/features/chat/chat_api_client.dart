@@ -515,6 +515,7 @@ class ChatApiClient {
     }
     final headers = await _headers(config);
     Object? lastError;
+    var receivedToolPlanStreamData = false;
     for (final url in _completionCandidates(config.baseUrl)) {
       try {
         final response = await _dio.post<ResponseBody>(
@@ -570,6 +571,7 @@ class ChatApiClient {
           if (finishReason == 'length' || finishReason == 'max_tokens') calls.clear();
           final reasoning = (message['reasoning_content'] ?? message['reasoning'] ?? message['analysis'] ?? message['thinking'] ?? '').toString();
           if (content.isNotEmpty || reasoning.isNotEmpty) {
+            receivedToolPlanStreamData = true;
             onProgress?.call(ChatStreamEvent(textDelta: content, reasoningDelta: reasoning));
           }
           return ChatToolPlan(
@@ -610,6 +612,9 @@ class ChatApiClient {
           } catch (_) {
             continue;
           }
+          // Once a streaming response has begun, retrying the same prompt on
+          // another candidate URL can duplicate partial text or tool arguments.
+          receivedToolPlanStreamData = true;
           final choices = decoded['choices'];
           final choice = choices is List && choices.isNotEmpty
               ? choices.first as Map?
@@ -691,7 +696,8 @@ class ChatApiClient {
       } on DioException catch (error) {
         // A stopped tool-plan request must not silently fall through to a
         // second endpoint and continue network work in the background.
-        if (CancelToken.isCancel(error) || cancelToken?.isCancelled == true) {
+        if (CancelToken.isCancel(error) || cancelToken?.isCancelled == true ||
+            receivedToolPlanStreamData) {
           rethrow;
         }
         lastError = error;
