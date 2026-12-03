@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:ui' show FontFeature;
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -52,9 +51,7 @@ class AlbumPage extends StatefulWidget {
 
 class _AlbumPageState extends State<AlbumPage> {
   static const _storageKey = 'xiaowo.album.photos.v1';
-  static const _ink = Color(0xFF242424);
   static const _muted = Color(0xFF929292);
-  static const _soft = Color(0xFFF5F5F5);
 
   final ImagePicker _picker = ImagePicker();
   List<AlbumPhoto> _photos = [];
