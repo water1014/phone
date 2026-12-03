@@ -116,6 +116,8 @@ class _AppSideDrawerState extends State<AppSideDrawer> {
       _navigate(context, '/health');
     } else if (entry.id == 'favorite') {
       _navigate(context, '/favorite');
+    } else if (entry.id == 'album') {
+      _navigate(context, '/album');
     } else if (entry.id == 'home') {
       if (widget.onNavigate != null || currentPath != '/') _navigate(context, '/');
     } else {
