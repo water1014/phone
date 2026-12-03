@@ -210,12 +210,29 @@ abstract final class ChatConversationStore {
     final prefs = await SharedPreferences.getInstance();
     final legacyRaw = prefs.getString(_messagesKey(id));
     final file = await _messageFile(id);
-    if (await file.exists()) {
+    final backup = File('${file.path}.bak');
+    if (!await file.exists() && await backup.exists()) {
+      // Recover the previous complete snapshot if the app stopped between
+      // renaming the old file and promoting the new temporary file.
+      await backup.rename(file.path);
+    }
+    Future<List<ChatMessageRecord>?> tryRead(File source) async {
+      if (!await source.exists()) return null;
       try {
-        return ChatMessageRecord.decodeList(await file.readAsString());
+        final raw = await source.readAsString();
+        if (jsonDecode(raw) is! List) return null;
+        return ChatMessageRecord.decodeList(raw);
       } catch (_) {
-        // Preserve the preferences copy as a recovery source if the file is damaged.
+        return null;
       }
+    }
+    final fileMessages = await tryRead(file);
+    if (fileMessages != null) return fileMessages;
+    final backupMessages = await tryRead(backup);
+    if (backupMessages != null) {
+      if (await file.exists()) await file.delete();
+      await backup.rename(file.path);
+      return backupMessages;
     }
     final legacyMessages = ChatMessageRecord.decodeList(legacyRaw);
     if (legacyRaw != null && legacyRaw.isNotEmpty) {
