@@ -1052,12 +1052,14 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       int? pendingCacheCreationTokens;
       var lastUiFlush = DateTime.now();
       String? responseFinishReason;
+      var toolPlanActivityReceived = false;
       Stream<ChatStreamEvent> responseStream = _api.streamReply(
         config: config,
         messages: requestMessages,
         cancelToken: cancelToken,
       );
       void appendToolPlanProgress(ChatStreamEvent event) {
+        if (event.toolPlanActivity) toolPlanActivityReceived = true;
         if (!hasReplySlot() || (event.textDelta.isEmpty && event.reasoningDelta.isEmpty)) return;
         _updateStateEvenIfDisposed(() {
           final current = _messages[replyIndex];
@@ -1262,13 +1264,16 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
           // compatibility fallback when the tool-plan request produced no text.
           final hasPartialPlanOutput = hasReplySlot() &&
               _messages[replyIndex].text.trim().isNotEmpty;
-          if (hasPartialPlanOutput || successfulToolCallsThisTurn > 0) {
+          if (hasPartialPlanOutput || successfulToolCallsThisTurn > 0 || toolPlanActivityReceived) {
             debugPrint('Tool-plan failed after partial output or a successful tool action; skipping duplicate regeneration: $error');
             if (!hasPartialPlanOutput && hasReplySlot()) {
+              final interruptedText = successfulToolCallsThisTurn > 0
+                  ? '已完成前面的保存步骤，但后续生成中断。请发送“继续”，我会先读取工坊中已保存的内容再接着处理，不会重新创建项目。'
+                  : '工具调用响应中断，暂时无法确认是否已保存。请发送“继续”，我会先检查工坊项目和文件，再从实际进度继续，不会直接重做。';
               _updateStateEvenIfDisposed(() {
                 final current = _messages[replyIndex];
                 _messages[replyIndex] = _ChatMessage(
-                  text: '已完成前面的保存步骤，但后续生成中断。请发送“继续”，我会先读取工坊中已保存的内容再接着处理，不会重新创建项目。',
+                  text: interruptedText,
                   mine: false,
                   time: current.time,
                   reasoning: current.reasoning,
