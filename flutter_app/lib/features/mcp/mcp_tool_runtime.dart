@@ -162,22 +162,28 @@ class McpToolRuntime {
         if (project == null) throw Exception('没有找到这个工坊项目');
         if (!project.files.contains(fileName)) throw Exception('项目中不存在文件：$fileName');
         final content = await WorkshopStore.readFile(projectId, fileName);
-        if (content.length > 180000) {
-          return jsonEncode({
-            'project_id': projectId,
-            'file_name': fileName,
-            'truncated': true,
-            'content': content.substring(0, 180000),
-            'content_length': content.length,
-            'message': '文件内容较长，当前返回前 180000 个字符。追加时请使用 content_length 作为 expected_length。',
-          });
-        }
+        final totalLength = content.length;
+        final tailChars = arguments['tail_chars'];
+        final requestedOffset = arguments['start_offset'];
+        final requestedMax = arguments['max_chars'];
+        final int maxChars = requestedMax is int ? requestedMax.clamp(1, 60000) : 24000;
+        final int start = tailChars is int
+            ? (totalLength - tailChars.clamp(1, 60000)).clamp(0, totalLength)
+            : requestedOffset is int
+                ? requestedOffset.clamp(0, totalLength)
+                : 0;
+        final end = (start + maxChars).clamp(start, totalLength);
+        final chunk = content.substring(start, end);
         return jsonEncode({
           'project_id': projectId,
           'project_name': project.name,
           'file_name': fileName,
-          'content': content,
-          'content_length': content.length,
+          'content': chunk,
+          'content_length': totalLength,
+          'start_offset': start,
+          'end_offset': end,
+          'has_more': end < totalLength,
+          'message': '读取区间 $start-$end / $totalLength。追加写入必须使用完整文件的 content_length 作为 expected_length。',
         });
       }
       case 'write_workshop_file': {
