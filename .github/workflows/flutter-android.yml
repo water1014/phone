@@ -8,6 +8,7 @@ name: Flutter Android APK
 # Verify global sidebar overlay has its own Overlay ancestor
 # Build local daily health tracking module
 # Build searchable local favorites collection
+# Build local persistent photo album and unrestricted left-swipe sidebar
 
 on:
   workflow_dispatch:
@@ -1154,7 +1155,7 @@ jobs:
           BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
           echo "=== APK package/version ==="
           "$BUILD_TOOLS/aapt" dump badging "$APK" | grep -E "^package:|^sdkVersion:|^targetSdkVersion:"
-          "$BUILD_TOOLS/aapt" dump badging "$APK" | grep -q "name='com.water1014.xiaowo'.*versionCode='126'"
+          "$BUILD_TOOLS/aapt" dump badging "$APK" | grep -q "name='com.water1014.xiaowo'.*versionCode='127'"
           echo "=== APK signing certificate SHA-256 ==="
           CERT_OUTPUT="$("$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK")"
           echo "$CERT_OUTPUT"
