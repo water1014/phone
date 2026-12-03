@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -14,6 +15,30 @@ import '../worldbook/worldbook_store.dart';
 typedef ToolApproval = Future<bool> Function(String title, String detail);
 
 class McpToolRuntime {
+  // Serialize checkpointed writes to the same file. Without this, two tool
+  // calls can both validate the same old length and the later write can erase
+  // the earlier append.
+  static final Map<String, Future<void>> _workshopFileLocks = {};
+
+  static Future<T> _withWorkshopFileLock<T>(
+    String key,
+    Future<T> Function() action,
+  ) async {
+    final previous = _workshopFileLocks[key] ?? Future<void>.value();
+    final release = Completer<void>();
+    final queued = release.future;
+    _workshopFileLocks[key] = queued;
+    await previous;
+    try {
+      return await action();
+    } finally {
+      release.complete();
+      if (identical(_workshopFileLocks[key], queued)) {
+        _workshopFileLocks.remove(key);
+      }
+    }
+  }
+
   static Future<List<Map<String, dynamic>>> enabledToolSchemas() async {
     final result = <Map<String, dynamic>>[];
     for (final tool in xiaowoBuiltInTools) {
@@ -212,15 +237,26 @@ class McpToolRuntime {
         if (append && !existed) {
           throw Exception('追加失败：文件尚不存在，请先用 append=false 创建文件并写入第一段');
         }
-        final existingContent = append ? await WorkshopStore.readFile(projectId, fileName) : '';
         final expectedLength = arguments['expected_length'];
-        if (append && (expectedLength is! int || expectedLength != existingContent.length)) {
-          throw Exception('追加已停止以防止重复内容：当前文件长度为 ${existingContent.length}，你提交的 expected_length 为 ${expectedLength ?? '未提供'}。请先读取文件末尾，确认已保存内容后再从断点续写。');
+        late final String content;
+        if (append) {
+          content = await _withWorkshopFileLock('$projectId/$fileName', () async {
+            final existingContent = await WorkshopStore.readFile(projectId, fileName);
+            if (expectedLength is! int || expectedLength != existingContent.length) {
+              throw Exception('追加已停止以防止重复内容：当前文件长度为 ${existingContent.length}，你提交的 expected_length 为 ${expectedLength ?? '未提供'}。请先读取文件末尾，确认已保存内容后再从断点续写。');
+            }
+            // Validate and write under the same per-file lock so concurrent
+            // appends cannot both pass against one stale length.
+            final combined = '$existingContent$rawContent';
+            await WorkshopStore.writeFile(projectId, fileName, combined);
+            return combined;
+          });
+        } else {
+          content = rawContent;
+          await WorkshopStore.writeFile(projectId, fileName, content);
         }
-        // A guarded append is idempotent against stale retries: the same
-        // expected length cannot be accepted twice after the first write.
-        final content = append ? '$existingContent$rawContent' : rawContent;
-        final updated = await WorkshopStore.writeFile(projectId, fileName, content);
+        final updated = await WorkshopStore.getProject(projectId);
+        if (updated == null) throw Exception('文件已写入，但项目元数据读取失败，请先检查工坊项目，不要重复创建。');
         if (updated.name == 'AI生成文件') {
           final root = await getApplicationDocumentsDirectory();
           final directory = Directory('${root.path}/chat_generated');
