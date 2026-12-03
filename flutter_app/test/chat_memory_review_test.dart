@@ -1,3 +1,7 @@
+import 'package:flutter/services.dart';
+import 'dart:io';
+
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:xiaowo/features/chat/chat_memory_store.dart';
@@ -24,8 +28,15 @@ ChatMemoryRecord memory({
 }
 
 void main() {
-  setUp(() {
+  setUp(() async {
     SharedPreferences.setMockInitialValues({});
+    final directory = await Directory.systemTemp.createTemp('xiaowo-chat-test-');
+    const channel = MethodChannel('plugins.flutter.io/path_provider');
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'getApplicationSupportDirectory') return directory.path;
+      return null;
+    });
   });
 
   test('backs up malformed memory data before returning an empty list', () async {
