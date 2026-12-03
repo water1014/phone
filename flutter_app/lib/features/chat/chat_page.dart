@@ -1084,6 +1084,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
           'content': '【聊天驱动工坊执行规则】用户要求制作、创建或搭建一个网页 App、小工具、小游戏或网站时，应直接在工坊执行，不要只在聊天里给代码或制作建议。新项目：先规划完整文件，再调用 create_workshop_app，并在 files 对象中一次性提交完整 index.html、style.css、app.js 等文件，入口必须是 index.html，资源引用使用相对路径；这样一次确认即可创建并保存整套 App。完成后调用 list_workshop_files 核对文件。若单个 HTML/JS/CSS 很长，不要因此放弃或重新生成整份文件：先创建项目并用 write_workshop_file 的 append=false 写入第一段，后续只发送尚未写入的新片段并设置 append=true，沿用同一个 project_id 和 file_name，直到文件完整；每段成功后再继续下一段，失败时先 list_workshop_files/read_workshop_file 检查已保存内容，从最后一个已保存位置续写，绝不能重建项目或重复发送已保存片段。普通小文件仍可一次写完。修改已有项目：先调用 list_workshop_projects 找到最匹配的项目，再 list_workshop_files，调用 read_workshop_file 读取需要修改的原文件，然后使用 write_workshop_file 按原文件名覆盖，禁止为了小改动另建项目。若用户没有明确要求新建，不要重复创建项目。除非用户明确要求查看代码，否则不要把整份代码贴在聊天气泡中。只有工具返回成功后才能说已保存；未实际运行预览时不要声称已测试通过。最终简要告知项目名称和工坊项目编号，并说明可在工坊打开预览。'
         });
       }
+      var successfulToolCallsThisTurn = 0;
       if (enabledToolSchemas.isNotEmpty) {
         try {
           var plan = await _api.requestToolPlan(
@@ -1168,6 +1169,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                 }
               }
               executedToolCalls++;
+              if (succeeded) successfulToolCallsThisTurn++;
               if (hasReplySlot()) {
                 _updateStateEvenIfDisposed(() {
                   final current = _messages[replyIndex];
@@ -1253,8 +1255,20 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
           // compatibility fallback when the tool-plan request produced no text.
           final hasPartialPlanOutput = hasReplySlot() &&
               _messages[replyIndex].text.trim().isNotEmpty;
-          if (hasPartialPlanOutput) {
-            debugPrint('Tool-plan failed after partial output; preserving it and skipping duplicate regeneration: $error');
+          if (hasPartialPlanOutput || successfulToolCallsThisTurn > 0) {
+            debugPrint('Tool-plan failed after partial output or a successful tool action; skipping duplicate regeneration: $error');
+            if (!hasPartialPlanOutput && hasReplySlot()) {
+              _updateStateEvenIfDisposed(() {
+                final current = _messages[replyIndex];
+                _messages[replyIndex] = _ChatMessage(
+                  text: '已完成前面的保存步骤，但后续生成中断。请发送“继续”，我会先读取工坊中已保存的内容再接着处理，不会重新创建项目。',
+                  mine: false,
+                  time: current.time,
+                  reasoning: current.reasoning,
+                  isTyping: true,
+                );
+              });
+            }
             responseStream = Stream<ChatStreamEvent>.value(const ChatStreamEvent(finished: true));
           } else {
             // Some OpenAI-compatible endpoints do not implement function calling.
