@@ -119,6 +119,69 @@ List<String> _worldbookKeywords(dynamic value) {
   return const [];
 }
 
+String _workshopResumeContext(List<String> activities) {
+  const workshopTools = {
+    'create_workshop_app',
+    'list_workshop_projects',
+    'list_workshop_files',
+    'read_workshop_file',
+    'write_workshop_file',
+    'delete_workshop_file',
+  };
+  const argumentKeys = {
+    'project_id', 'file_name', 'name', 'description', 'append',
+    'expected_length', 'force_new', 'start_offset', 'max_chars', 'tail_chars',
+  };
+  const resultKeys = {
+    'success', 'project_id', 'project_name', 'file_name', 'files',
+    'content_length', 'operation', 'reused_existing', 'message',
+    'start_offset', 'end_offset', 'has_more', 'truncated',
+  };
+  final summaries = <String>[];
+  for (final detail in activities) {
+    final lines = detail.split('\n');
+    final toolLine = lines.where((line) => line.startsWith('工具：')).firstOrNull ?? '';
+    final match = RegExp(r'（([a-z0-9_]+)）').firstMatch(toolLine);
+    final toolName = match?.group(1) ?? '';
+    if (!workshopTools.contains(toolName)) continue;
+    Map<String, dynamic> parseLine(String prefix) {
+      final line = lines.where((item) => item.startsWith(prefix)).firstOrNull;
+      if (line == null) return <String, dynamic>{};
+      try {
+        final decoded = jsonDecode(line.substring(prefix.length));
+        return decoded is Map ? Map<String, dynamic>.from(decoded) : <String, dynamic>{};
+      } catch (_) {
+        return <String, dynamic>{};
+      }
+    }
+    final rawArguments = parseLine('参数：');
+    final rawResult = parseLine('结果：');
+    final arguments = <String, dynamic>{
+      for (final key in argumentKeys)
+        if (rawArguments.containsKey(key)) key: rawArguments[key],
+      if (rawArguments['content'] is String)
+        'content_chars': (rawArguments['content'] as String).length,
+      if (rawArguments['files'] is Map)
+        'file_names': (rawArguments['files'] as Map).keys.map((key) => key.toString()).toList(),
+    };
+    final result = <String, dynamic>{
+      for (final key in resultKeys)
+        if (rawResult.containsKey(key)) key: rawResult[key],
+    };
+    summaries.add(jsonEncode({
+      'status': lines.isEmpty ? '' : lines.first,
+      'tool': toolName,
+      'arguments': arguments,
+      'result': result,
+    }));
+  }
+  final recent = summaries.length > 16 ? summaries.sublist(summaries.length - 16) : summaries;
+  if (recent.isEmpty) return '';
+  return '【此前工坊执行记录，仅用于续写同一项目】\\n'
+      '以下是已发生的项目与文件操作。继续前先根据 project_id/file_name 检查实际文件状态；不要重建项目或重复追加已保存内容。\\n'
+      '${recent.join('\\n')}';
+}
+
 class _ChatMessage {
   const _ChatMessage({
     required this.text,
