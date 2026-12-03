@@ -97,10 +97,16 @@ class McpToolRuntime {
         final appName = (arguments['name'] ?? '').toString().trim();
         final description = (arguments['description'] ?? '').toString().trim();
         if (appName.isEmpty) throw Exception('请提供 App 名称');
-        var project = await WorkshopStore.createProject(
-          name: appName,
-          description: description,
+        final forceNew = arguments['force_new'] == true;
+        final existingProjects = forceNew ? <WorkshopProject>[] : await WorkshopStore.listProjects();
+        final existing = existingProjects.where((item) =>
+          item.name.trim().toLowerCase() == appName.toLowerCase() &&
+          item.description.trim() == description
         );
+        final reusedExisting = existing.isNotEmpty;
+        var project = reusedExisting
+            ? existing.first
+            : await WorkshopStore.createProject(name: appName, description: description);
         final rawFiles = arguments['files'];
         var writtenFiles = 0;
         if (rawFiles != null) {
@@ -119,10 +125,11 @@ class McpToolRuntime {
           'description': project.description,
           'files': project.files,
           'written_files': writtenFiles,
+          'reused_existing': reusedExisting,
           'published': project.published,
-          'message': writtenFiles > 0
-              ? '已创建独立工坊项目并一次性保存 $writtenFiles 个文件。'
-              : '已创建独立工坊项目，请继续写入完整页面、样式和脚本文件。',
+          'message': reusedExisting
+              ? writtenFiles > 0 ? '已复用同名项目并更新 $writtenFiles 个文件，没有创建重复项目。' : '已找到并复用已有项目，请读取已有文件后从断点继续，不要重新创建。'
+              : writtenFiles > 0 ? '已创建独立工坊项目并一次性保存 $writtenFiles 个文件。' : '已创建独立工坊项目，请继续写入完整页面、样式和脚本文件。',
         });
       }
       case 'list_workshop_projects': {
@@ -161,7 +168,8 @@ class McpToolRuntime {
             'file_name': fileName,
             'truncated': true,
             'content': content.substring(0, 180000),
-            'message': '文件内容较长，当前返回前 180000 个字符。',
+            'content_length': content.length,
+            'message': '文件内容较长，当前返回前 180000 个字符。追加时请使用 content_length 作为 expected_length。',
           });
         }
         return jsonEncode({
@@ -169,6 +177,7 @@ class McpToolRuntime {
           'project_name': project.name,
           'file_name': fileName,
           'content': content,
+          'content_length': content.length,
         });
       }
       case 'write_workshop_file': {
@@ -185,11 +194,14 @@ class McpToolRuntime {
         if (append && !existed) {
           throw Exception('追加失败：文件尚不存在，请先用 append=false 创建文件并写入第一段');
         }
-        // Long artifacts can be sent in ordered chunks. Append only the new
-        // chunk so a continuation never replaces the work already persisted.
-        final content = append
-            ? '${await WorkshopStore.readFile(projectId, fileName)}$rawContent'
-            : rawContent;
+        final existingContent = append ? await WorkshopStore.readFile(projectId, fileName) : '';
+        final expectedLength = arguments['expected_length'];
+        if (append && (expectedLength is! int || expectedLength != existingContent.length)) {
+          throw Exception('追加已停止以防止重复内容：当前文件长度为 ${existingContent.length}，你提交的 expected_length 为 ${expectedLength ?? '未提供'}。请先读取文件末尾，确认已保存内容后再从断点续写。');
+        }
+        // A guarded append is idempotent against stale retries: the same
+        // expected length cannot be accepted twice after the first write.
+        final content = append ? '$existingContent$rawContent' : rawContent;
         final updated = await WorkshopStore.writeFile(projectId, fileName, content);
         if (updated.name == 'AI生成文件') {
           final root = await getApplicationDocumentsDirectory();
@@ -207,6 +219,7 @@ class McpToolRuntime {
           'project_id': updated.id,
           'project_name': updated.name,
           'file_name': fileName,
+          'content_length': content.length,
           'operation': append ? 'appended' : existed ? 'overwritten' : 'created',
           'message': append ? '已将新片段追加到原文件末尾，之前内容保持不变。' : existed ? '已覆盖并保存原文件，没有创建副本。' : '已在原项目中创建文件。',
         });
