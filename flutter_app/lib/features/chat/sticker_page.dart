@@ -2,10 +2,29 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../app/theme/app_theme.dart';
 import '../../app/widgets/app_side_drawer.dart';
+
+List<Map<String, String>> parseStickerLinkText(String source) {
+  final parsed = <Map<String, String>>[];
+  final seen = <String>{};
+  for (final rawLine in const LineSplitter().convert(source)) {
+    final line = rawLine.trim();
+    if (line.isEmpty || line.startsWith('#')) continue;
+    final separator = line.contains('：') ? line.indexOf('：') : line.indexOf(':');
+    if (separator <= 0 || separator >= line.length - 1) continue;
+    final name = line.substring(0, separator).trim();
+    final link = line.substring(separator + 1).trim();
+    final uri = Uri.tryParse(link);
+    if (name.isEmpty || uri == null || !{'http', 'https'}.contains(uri.scheme) || uri.host.isEmpty) continue;
+    if (!seen.add(link)) continue;
+    parsed.add({'name': name, 'source': link, 'type': 'url'});
+  }
+  return parsed;
+}
 
 class StickerPage extends StatefulWidget {
   const StickerPage({super.key});
@@ -32,6 +51,7 @@ class _StickerPageState extends State<StickerPage> {
       try {
         result = (jsonDecode(raw) as List<dynamic>).whereType<Map>().map((e) => {
           'source': (e['source'] ?? '').toString(),
+          'name': (e['name'] ?? '').toString(),
           'category': (e['category'] ?? '常用').toString(),
           'type': (e['type'] ?? 'url').toString(),
         }).where((e) => e['source']!.isNotEmpty).toList();
@@ -105,6 +125,54 @@ class _StickerPageState extends State<StickerPage> {
     await _save();
   }
 
+  Future<void> _importBatchLinks() async {
+    final picked = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['txt', 'csv', 'md'],
+      withData: true,
+      allowMultiple: false,
+    );
+    if (picked == null || picked.files.isEmpty || !mounted) return;
+    final bytes = picked.files.single.bytes;
+    if (bytes == null || bytes.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('没有读取到文件内容，请换一个 UTF-8 文本文件')),
+      );
+      return;
+    }
+    final raw = utf8.decode(bytes, allowMalformed: true);
+    final category = await _askCategory('常用');
+    if (category == null || !mounted) return;
+    final parsed = parseStickerLinkText(raw);
+    final added = parsed.where((item) =>
+      !_items.any((existing) => existing['source'] == item['source'])
+    ).map((item) => <String, String>{
+      ...item,
+      'category': category,
+    }).toList();
+    final invalid = raw.split('\n').where((line) =>
+      line.trim().isNotEmpty &&
+      !line.trim().startsWith('#') &&
+      parseStickerLinkText(line).isEmpty
+    ).length;
+    if (added.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('没有导入新表情包，格式为「名称：图片链接」' + (invalid > 0 ? '，$invalid 行格式不正确' : ''))),
+      );
+      return;
+    }
+    setState(() {
+      _items.addAll(added);
+      _category = category;
+    });
+    await _save();
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('已批量导入 ' + added.length.toString() + ' 张表情包' + (invalid > 0 ? '，跳过 $invalid 行无效内容' : ''))),
+      );
+    }
+  }
+
   Future<void> _manageCategory(String category) async {
     final action = await showModalBottomSheet<String>(context: context, showDragHandle: true, builder: (ctx) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
       ListTile(leading: const Icon(Icons.edit_outlined), title: const Text('重命名分类'), onTap: () => Navigator.pop(ctx, 'rename')),
@@ -175,11 +243,19 @@ class _StickerPageState extends State<StickerPage> {
           Text('${_items.length} 张收藏 · 聊天输入框中也可以直接发送', style: const TextStyle(color: Color(0xFFBEBEBE), fontSize: 11)),
         ]),
       )),
-      Padding(padding: const EdgeInsets.fromLTRB(18, 0, 18, 12), child: Row(children: [
+      Padding(padding: const EdgeInsets.fromLTRB(18, 0, 18, 8), child: Row(children: [
         Expanded(child: OutlinedButton.icon(onPressed: _addImage, icon: const Icon(Icons.add_photo_alternate_outlined, size: 17), label: const Text('上传图片'))),
         const SizedBox(width: 9),
         Expanded(child: OutlinedButton.icon(onPressed: _addUrl, icon: const Icon(Icons.link_rounded, size: 17), label: const Text('添加图床链接'))),
       ])),
+      Padding(padding: const EdgeInsets.fromLTRB(18, 0, 18, 10), child: SizedBox(
+        width: double.infinity,
+        child: OutlinedButton.icon(
+          onPressed: _importBatchLinks,
+          icon: const Icon(Icons.playlist_add_rounded, size: 17),
+          label: const Text('批量导入文本文件（名称：链接）'),
+        ),
+      )),
       SizedBox(height: 42, child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 15), children: [
         for (final category in _categories) Padding(padding: const EdgeInsets.symmetric(horizontal: 3), child: GestureDetector(
           onLongPress: category == '全部' ? null : () => _manageCategory(category),
@@ -198,9 +274,16 @@ class _StickerPageState extends State<StickerPage> {
             return GestureDetector(onTap: () => _preview(item), onLongPress: () => _delete(item), child: Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFECECE9))),
-              child: ClipRRect(borderRadius: BorderRadius.circular(10), child: local
-                ? Image.file(File(src), fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.broken_image_outlined))
-                : Image.network(src, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.broken_image_outlined))),
+              child: Column(children: [
+                Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(10), child: local
+                  ? Image.file(File(src), fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.broken_image_outlined))
+                  : Image.network(src, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.broken_image_outlined)))),
+                if ((item['name'] ?? '').isNotEmpty)
+                  Padding(padding: const EdgeInsets.only(top: 4), child: Text(
+                    item['name']!, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 9, color: AppColors.muted),
+                  )),
+              ]),
             ));
           },
         )),

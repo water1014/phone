@@ -572,7 +572,10 @@ jobs:
                   if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
                   val current = event.packageName?.toString() ?: return
                   currentPackageName = current
-                  if (current == packageName) return
+                  if (current == packageName) {
+                      hideLockCard()
+                      return
+                  }
                   val lock = findActiveLock(current)
                   if (lock != null) {
                       if (activePackage != current) showLockCard(lock)
@@ -598,15 +601,23 @@ jobs:
               }
 
               private fun parseExpiry(value: String): Long = runCatching {
-                  // Dart DateTime.toIso8601String() may emit six fractional
-                  // digits when microseconds are non-zero. SimpleDateFormat's
-                  // SSS pattern expects exactly milliseconds before the zone.
-                  val normalized = value.replace(
-                      Regex("(\\.\\d{3})\\d+([+-]\\d{2}:\\d{2}|Z)$"),
-                      "$1$2"
-                  )
-                  val parser = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSXXX", Locale.US).apply {
+                  val trimmed = value.trim()
+                  val zoneMatch = Regex("(Z|[+-]\\d{2}:\\d{2})$").find(trimmed)
+                  val zone = zoneMatch?.value.orEmpty()
+                  val core = if (zone.isEmpty()) trimmed else trimmed.dropLast(zone.length)
+                  val dot = core.indexOf('.')
+                  val base = if (dot >= 0) core.substring(0, dot) else core
+                  val fraction = if (dot >= 0) {
+                      core.substring(dot + 1).filter { it.isDigit() }.take(3).padEnd(3, '0')
+                  } else {
+                      "000"
+                  }
+                  val normalized = "$base.$fraction$zone"
+                  val hasZone = zone.isNotEmpty()
+                  val pattern = if (hasZone) "yyyy-MM-dd'T'HH:mm:ss.SSSXXX" else "yyyy-MM-dd'T'HH:mm:ss.SSS"
+                  val parser = SimpleDateFormat(pattern, Locale.US).apply {
                       isLenient = false
+                      timeZone = java.util.TimeZone.getDefault()
                   }
                   parser.parse(normalized)?.time ?: 0L
               }.getOrDefault(0L)
@@ -1138,7 +1149,7 @@ jobs:
           BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
           echo "=== APK package/version ==="
           "$BUILD_TOOLS/aapt" dump badging "$APK" | grep -E "^package:|^sdkVersion:|^targetSdkVersion:"
-          "$BUILD_TOOLS/aapt" dump badging "$APK" | grep -q "name='com.water1014.xiaowo'.*versionCode='123'"
+          "$BUILD_TOOLS/aapt" dump badging "$APK" | grep -q "name='com.water1014.xiaowo'.*versionCode='124'"
           echo "=== APK signing certificate SHA-256 ==="
           CERT_OUTPUT="$("$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK")"
           echo "$CERT_OUTPUT"

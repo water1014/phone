@@ -5,8 +5,10 @@ import '../theme/app_theme.dart';
 import '../../features/workshop/workshop_store.dart';
 
 class AppSideDrawer extends StatefulWidget {
-  const AppSideDrawer({super.key, required this.active});
+  const AppSideDrawer({super.key, required this.active, this.onClose, this.onNavigate});
   final String active;
+  final VoidCallback? onClose;
+  final ValueChanged<String>? onNavigate;
 
   @override
   State<AppSideDrawer> createState() => _AppSideDrawerState();
@@ -53,49 +55,65 @@ class _AppSideDrawerState extends State<AppSideDrawer> {
     ]),
   ];
 
+  void _close(BuildContext context) {
+    if (widget.onClose != null) {
+      widget.onClose!();
+    } else {
+      Navigator.of(context).pop();
+    }
+  }
+
+  void _navigate(BuildContext context, String path) {
+    if (widget.onNavigate != null) {
+      widget.onNavigate!(path);
+    } else {
+      context.push(path);
+    }
+  }
+
   void _open(BuildContext context, _DrawerEntry entry) {
-    final currentPath = GoRouterState.of(context).uri.path;
-    Navigator.of(context).pop();
+    final currentPath = widget.onNavigate == null ? GoRouterState.of(context).uri.path : '';
+    _close(context);
     if (entry.id == 'chat') {
-      if (currentPath != '/chat') context.push('/chat');
+      if (currentPath != '/chat') _navigate(context, '/chat');
     } else if (entry.id == 'diary') {
-      context.push('/diary');
+      _navigate(context, '/diary');
     } else if (entry.id == 'music') {
       // Keep the home route underneath music so Android's edge-back gesture returns home.
-      context.push('/music');
+      _navigate(context, '/music');
     } else if (entry.id == 'mcp') {
-      context.push('/mcp');
+      _navigate(context, '/mcp');
     } else if (entry.id == 'stickers') {
-      context.push('/stickers');
+      _navigate(context, '/stickers');
     } else if (entry.id == 'workshop') {
-      context.push('/workshop');
+      _navigate(context, '/workshop');
     } else if (entry.id.startsWith('workshop_app_')) {
       final projectId = entry.id.substring('workshop_app_'.length);
-      context.push('/workshop/app/$projectId');
+      _navigate(context, '/workshop/app/$projectId');
     } else if (entry.id == 'workspace') {
-      context.push('/workspace');
+      _navigate(context, '/workspace');
     } else if (entry.id == 'memory') {
-      context.push('/memory');
+      _navigate(context, '/memory');
     } else if (entry.id == 'contacts') {
-      context.push('/contacts');
+      _navigate(context, '/contacts');
     } else if (entry.id == 'moments') {
-      context.push('/moments');
+      _navigate(context, '/moments');
     } else if (entry.id == 'workflow') {
-      context.push('/workflow');
+      _navigate(context, '/workflow');
     } else if (entry.id == 'app-lock') {
-      context.push('/app-lock');
+      _navigate(context, '/app-lock');
     } else if (entry.id == 'wakeup') {
-      context.push('/wakeup');
+      _navigate(context, '/wakeup');
     } else if (entry.id == 'settings') {
-      context.push('/settings');
+      _navigate(context, '/settings');
     } else if (entry.id == 'worldbook') {
-      context.push('/worldbook');
+      _navigate(context, '/worldbook');
     } else if (entry.id == 'calendar') {
-      context.push('/calendar');
+      _navigate(context, '/calendar');
     } else if (entry.id == 'ledger') {
-      context.push('/ledger');
+      _navigate(context, '/ledger');
     } else if (entry.id == 'home') {
-      if (currentPath != '/') context.push('/');
+      if (widget.onNavigate != null || currentPath != '/') _navigate(context, '/');
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(

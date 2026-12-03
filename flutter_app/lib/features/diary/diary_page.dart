@@ -23,6 +23,8 @@ class _DiaryPageState extends State<DiaryPage> {
   String tab = 'long', owner = 'me';
   String _decorText = '';
   bool _liked = false;
+  List<_Entry>? _searchResults;
+  String _searchQuery = '';
 
   List<_Entry> get longs => _sorted('long', owner);
   List<_Entry> get notes => _sorted('note', owner);
@@ -62,7 +64,10 @@ class _DiaryPageState extends State<DiaryPage> {
       title:const Text('删除这条记录？'), content:const Text('删除后无法恢复。'),
       actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('取消')),TextButton(onPressed:()=>Navigator.pop(c,true),child:const Text('删除'))]));
     if (ok != true) return;
-    setState(()=>entries.removeWhere((x)=>x.id==e.id));
+    setState(() {
+      entries.removeWhere((x)=>x.id==e.id);
+      _searchResults?.removeWhere((x)=>x.id==e.id);
+    });
     await _save();
     if (e.image.isNotEmpty) await _deleteUnusedPhoto(e.image);
   }
@@ -271,17 +276,52 @@ class _DiaryPageState extends State<DiaryPage> {
       child:Text(text,style:TextStyle(fontSize:12,fontWeight:FontWeight.w500,color:filled?Colors.white:ink)))));
 
   Widget _longList() {
-    if(longs.isEmpty)return _empty('还没有日记','把今天想记住的事写下来吧。');
-    return ListView.builder(padding:const EdgeInsets.only(bottom:24),itemCount:longs.length,itemBuilder:(c,i){
-      final e=longs[i];
-      return _SwipeDiaryCard(entry:e,onOpen:()=>_reader(e),onEdit:()=>_edit(e),onDelete:()=>_delete(e));
-    });
+    final data = _searchResults ?? longs;
+    if (data.isEmpty) {
+      return _empty(
+        _searchResults == null ? '还没有日记' : '没有找到相关日记',
+        _searchResults == null ? '把今天想记住的事写下来吧。' : '换个关键词再试试。',
+      );
+    }
+    return ListView.builder(
+      padding: const EdgeInsets.only(bottom: 24),
+      itemCount: data.length,
+      itemBuilder: (c, i) {
+        final e = data[i];
+        return _SwipeDiaryCard(
+          entry: e,
+          onOpen: () => _reader(e),
+          onEdit: () => _edit(e),
+          onDelete: () => _delete(e),
+        );
+      },
+    );
   }
 
-  void _reader(_Entry e) => Navigator.push(context,MaterialPageRoute(builder:(_)=>_Reader(entry:e,decorText:_decorText,ownerName:owner=='me'?'我':'TA',
-    onEdit:()async{Navigator.pop(context);await _edit(e);},
-    onDelete:()async{Navigator.pop(context);await _delete(e);},
-    onComment:(v)async{e.comment=v;await _upsert(e);})));
+  void _reader(_Entry e) {
+    final navigator = Navigator.of(context);
+    navigator.push<void>(MaterialPageRoute(
+      builder: (_) => _Reader(
+        entry: e,
+        decorText: _decorText,
+        ownerName: owner == 'me' ? '我' : 'TA',
+        onEdit: () async {
+          if (navigator.canPop()) navigator.pop();
+          if (!mounted) return;
+          await _edit(e);
+        },
+        onDelete: () async {
+          if (navigator.canPop()) navigator.pop();
+          if (!mounted) return;
+          await _delete(e);
+        },
+        onComment: (value) async {
+          e.comment = value;
+          if (mounted) await _upsert(e);
+        },
+      ),
+    ));
+  }
 
   Widget _noteBoard() {
     if(notes.isEmpty)return _empty('留言板还是空的','写下一句随手的话，留给对方。');
@@ -369,20 +409,71 @@ class _DiaryPageState extends State<DiaryPage> {
           _button(tab=='note'?'写留言':'写日记',()=>_edit(null,tab=='note'?'note':'long'),filled:true),
           if(tab=='long')... [const SizedBox(width:8),_button('搜索',_search)]
         ])),
+        if(tab=='long' && _searchResults != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Row(children: [
+              Expanded(child: Text('“' + _searchQuery + '” · ' + _searchResults!.length.toString() + ' 条结果',
+                style: const TextStyle(fontSize: 11, color: muted))),
+              TextButton(
+                onPressed: () => setState(() { _searchResults = null; _searchQuery = ''; }),
+                child: const Text('清除搜索', style: TextStyle(fontSize: 11)),
+              ),
+            ]),
+          ),
         SizedBox(height:MediaQuery.of(context).size.height*.58,child:tab=='long'?_longList():tab=='note'?_noteBoard():_polaroids())
       ]))
     ]))
   );
 
   Future<void> _search() async {
-    final c=TextEditingController();
-    final v=await showDialog<String>(context:context,builder:(ctx)=>AlertDialog(title:const Text('搜索日记'),content:TextField(controller:c,autofocus:true,decoration:const InputDecoration(hintText:'输入标题或正文')),actions:[
-      TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('取消')),TextButton(onPressed:()=>Navigator.pop(ctx,c.text.trim()),child:const Text('搜索'))
-    ]));
-    if(v==null||v.isEmpty){c.dispose();return;}
-    final found=longs.where((e)=>e.title.contains(v)||e.body.contains(v)).toList();
-    c.dispose();
-    if(found.isEmpty){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('没有找到相关日记')));}else if(mounted){_reader(found.first);}
+    final controller = TextEditingController(text: _searchQuery);
+    String? value;
+    try {
+      value = await showDialog<String>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('搜索日记'),
+          content: TextField(
+            controller: controller,
+            autofocus: true,
+            textInputAction: TextInputAction.search,
+            onSubmitted: (text) => Navigator.pop(dialogContext, text.trim()),
+            decoration: const InputDecoration(hintText: '输入标题或正文'),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('取消'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, controller.text.trim()),
+              child: const Text('搜索'),
+            ),
+          ],
+        ),
+      );
+    } finally {
+      controller.dispose();
+    }
+    if (!mounted || value == null) return;
+    final query = value.trim();
+    if (query.isEmpty) {
+      setState(() {
+        _searchResults = null;
+        _searchQuery = '';
+      });
+      return;
+    }
+    final normalized = query.toLowerCase();
+    final found = longs.where((entry) =>
+      entry.title.toLowerCase().contains(normalized) ||
+      entry.body.toLowerCase().contains(normalized)
+    ).toList();
+    setState(() {
+      _searchQuery = query;
+      _searchResults = found;
+    });
   }
 }
 

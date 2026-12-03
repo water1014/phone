@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import '../../app/widgets/global_side_menu.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -167,8 +168,8 @@ class _HomePageState extends State<HomePage> {
       child: Scaffold(
       backgroundColor: Colors.white,
       drawer: const AppSideDrawer(active: 'home'),
-      drawerEnableOpenDragGesture: true,
-      drawerEdgeDragWidth: 76,
+      drawerEnableOpenDragGesture: false,
+      drawerEdgeDragWidth: 0,
       body: SafeArea(
         bottom: false,
         child: Stack(
@@ -221,7 +222,7 @@ class _HomePageState extends State<HomePage> {
           Builder(
             builder: (context) => InkWell(
               borderRadius: BorderRadius.circular(10),
-              onTap: () => Scaffold.of(context).openDrawer(),
+              onTap: GlobalSideMenuController.open,
               child: Container(
                 width: 35,
                 height: 35,

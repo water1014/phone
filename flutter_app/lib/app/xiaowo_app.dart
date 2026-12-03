@@ -26,6 +26,7 @@ import '../features/calendar/calendar_schedule_page.dart';
 import '../features/ledger/ledger_page.dart';
 import '../features/workshop/workshop_page.dart';
 import 'theme/app_theme.dart';
+import 'widgets/global_side_menu.dart';
 
 class XiaowoApp extends StatelessWidget {
   const XiaowoApp({super.key});
@@ -114,6 +115,13 @@ class XiaowoApp extends StatelessWidget {
                     ? ThemeMode.dark
                     : ThemeMode.system,
             routerConfig: _router,
+            builder: (context, child) {
+              GlobalSideMenuController.navigate = (path) {
+                final current = _router.routeInformationProvider.value.uri.path;
+                if (current != path) _router.push(path);
+              };
+              return GlobalSideMenuHost(child: child ?? const SizedBox.shrink());
+            },
           );
         },
       );
