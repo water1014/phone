@@ -475,39 +475,70 @@ class _PhotoViewer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        backgroundColor: Colors.black,
-        appBar: AppBar(
-          backgroundColor: Colors.black,
-          foregroundColor: Colors.white,
-          title: Text(
-            photo.caption.isEmpty ? '照片' : photo.caption,
-            style: const TextStyle(fontSize: 14),
-          ),
-          actions: [
-            IconButton(
-              onPressed: onEdit,
-              icon: const Icon(Icons.edit_outlined),
-            ),
-            IconButton(
-              onPressed: onDelete,
-              icon: const Icon(Icons.delete_outline_rounded),
-            ),
-          ],
-        ),
-        body: Center(
-          child: InteractiveViewer(
-            minScale: .7,
-            maxScale: 5,
-            child: Image.file(
-              File(photo.path),
-              fit: BoxFit.contain,
-              errorBuilder: (context, error, stackTrace) => const Icon(
-                Icons.broken_image_outlined,
-                color: Colors.white54,
-                size: 45,
+        backgroundColor: const Color(0xFF080808),
+        body: Stack(
+          children: [
+            Positioned.fill(
+              child: Center(
+                child: InteractiveViewer(
+                  minScale: .7,
+                  maxScale: 5,
+                  child: Hero(
+                    tag: 'xiaowo-album-${photo.id}',
+                    child: Image.file(
+                      File(photo.path),
+                      fit: BoxFit.contain,
+                      errorBuilder: (context, error, stackTrace) => const Icon(
+                        Icons.broken_image_outlined,
+                        color: Colors.white54,
+                        size: 45,
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ),
-          ),
+            SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                child: Row(
+                  children: [
+                    _viewerButton(icon: Icons.close_rounded, onTap: () => Navigator.of(context).pop()),
+                    const Spacer(),
+                    _viewerButton(icon: Icons.edit_outlined, onTap: onEdit),
+                    const SizedBox(width: 8),
+                    _viewerButton(icon: Icons.delete_outline_rounded, onTap: onDelete),
+                  ],
+                ),
+              ),
+            ),
+            if (photo.caption.isNotEmpty)
+              Positioned(
+                left: 22,
+                right: 22,
+                bottom: 36,
+                child: SafeArea(
+                  top: false,
+                  child: Text(
+                    photo.caption,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Colors.white, fontSize: 14, shadows: [Shadow(color: Colors.black54, blurRadius: 8)]),
+                  ),
+                ),
+              ),
+          ],
         ),
       );
+
+  Widget _viewerButton({required IconData icon, required VoidCallback onTap}) {
+    return Material(
+      color: const Color(0x55000000),
+      shape: const CircleBorder(),
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: onTap,
+        child: SizedBox(width: 40, height: 40, child: Icon(icon, color: Colors.white, size: 20)),
+      ),
+    );
+  }
 }
