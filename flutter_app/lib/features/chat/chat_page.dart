@@ -1247,26 +1247,24 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
           }
         } catch (error) {
           if (cancelToken.isCancelled) rethrow;
-          // If this endpoint rejected streamed function calling after emitting
-          // partial preview text, clear it before the ordinary streamed fallback.
-          if (hasReplySlot()) {
-            _updateStateEvenIfDisposed(() {
-              final current = _messages[replyIndex];
-              _messages[replyIndex] = _ChatMessage(
-                text: '',
-                mine: false,
-                time: current.time,
-                isTyping: true,
-              );
-            });
+          // A tool-plan request may already have streamed visible assistant text.
+          // Reissuing the same user prompt through streamReply would make the model
+          // start the whole artifact again and append a duplicate. Only use the
+          // compatibility fallback when the tool-plan request produced no text.
+          final hasPartialPlanOutput = hasReplySlot() &&
+              _messages[replyIndex].text.trim().isNotEmpty;
+          if (hasPartialPlanOutput) {
+            debugPrint('Tool-plan failed after partial output; preserving it and skipping duplicate regeneration: $error');
+            responseStream = Stream<ChatStreamEvent>.value(const ChatStreamEvent(finished: true));
+          } else {
+            // Some OpenAI-compatible endpoints do not implement function calling.
+            // Fall back only when nothing has been generated yet.
+            responseStream = _api.streamReply(
+              config: config,
+              messages: requestMessages,
+              cancelToken: cancelToken,
+            );
           }
-          // Some OpenAI-compatible endpoints do not implement function calling.
-          // Fall back to the normal streaming chat request for those providers.
-          responseStream = _api.streamReply(
-            config: config,
-            messages: requestMessages,
-            cancelToken: cancelToken,
-          );
         }
       }
       await for (final event in responseStream) {
