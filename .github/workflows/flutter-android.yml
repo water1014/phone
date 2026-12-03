@@ -9,6 +9,7 @@ name: Flutter Android APK
 # Build local daily health tracking module
 # Build searchable local favorites collection
 # Build local persistent photo album and unrestricted left-swipe sidebar
+# Re-run analysis after analyzer cleanup
 
 on:
   workflow_dispatch:
