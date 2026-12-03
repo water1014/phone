@@ -248,9 +248,6 @@ class _AlbumPageState extends State<AlbumPage> {
     }
   }
 
-  String _date(DateTime date) =>
-      '${date.year}.${date.month.toString().padLeft(2, '0')}.${date.day.toString().padLeft(2, '0')}';
-
   void _openPhoto(AlbumPhoto photo) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -502,7 +499,7 @@ class _PhotoViewer extends StatelessWidget {
             child: Image.file(
               File(photo.path),
               fit: BoxFit.contain,
-              errorBuilder: (_, _, _) => const Icon(
+              errorBuilder: (context, error, stackTrace) => const Icon(
                 Icons.broken_image_outlined,
                 color: Colors.white54,
                 size: 45,
