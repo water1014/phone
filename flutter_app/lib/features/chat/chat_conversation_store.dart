@@ -1,5 +1,7 @@
 import 'dart:convert';
+import 'dart:io';
 
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'chat_message.dart';
@@ -63,6 +65,39 @@ abstract final class ChatConversationStore {
   static const _activeKey = 'chat.activeConversation.v1';
   static const _contextLimitKey = 'chat.contextWindowTokens.v1';
   static String _messagesKey(String id) => 'chat.messages.v2.$id';
+  static final Map<String, Future<void>> _messageWriteQueues = {};
+
+  static Future<File> _messageFile(String id) async {
+    final root = await getApplicationSupportDirectory();
+    final directory = Directory('${root.path}/xiaowo/conversations');
+    if (!await directory.exists()) await directory.create(recursive: true);
+    final safeId = id.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
+    return File('${directory.path}/$safeId.json');
+  }
+
+  static Future<void> _writeMessageFile(String id, String encoded) async {
+    final target = await _messageFile(id);
+    final temporary = File('${target.path}.tmp');
+    final backup = File('${target.path}.bak');
+    await temporary.writeAsString(encoded, flush: true);
+    var movedOld = false;
+    try {
+      if (await backup.exists()) await backup.delete();
+      if (await target.exists()) {
+        await target.rename(backup.path);
+        movedOld = true;
+      }
+      await temporary.rename(target.path);
+      if (movedOld && await backup.exists()) await backup.delete();
+    } catch (_) {
+      if (await temporary.exists()) await temporary.delete();
+      if (movedOld && await backup.exists()) {
+        if (await target.exists()) await target.delete();
+        await backup.rename(target.path);
+      }
+      rethrow;
+    }
+  }
 
   static String _contextLimitKeyFor(String modelKey) =>
       '$_contextLimitKey.${Uri.encodeComponent(modelKey)}';
@@ -170,13 +205,36 @@ abstract final class ChatConversationStore {
   }
 
   static Future<List<ChatMessageRecord>> loadMessages(String id) async {
+    final pending = _messageWriteQueues[id];
+    if (pending != null) await pending;
     final prefs = await SharedPreferences.getInstance();
-    return ChatMessageRecord.decodeList(prefs.getString(_messagesKey(id)));
+    final legacyRaw = prefs.getString(_messagesKey(id));
+    final file = await _messageFile(id);
+    if (await file.exists()) {
+      try {
+        return ChatMessageRecord.decodeList(await file.readAsString());
+      } catch (_) {
+        // Preserve the preferences copy as a recovery source if the file is damaged.
+      }
+    }
+    final legacyMessages = ChatMessageRecord.decodeList(legacyRaw);
+    if (legacyRaw != null && legacyRaw.isNotEmpty) {
+      await saveMessages(id, legacyMessages);
+    }
+    return legacyMessages;
   }
 
   static Future<void> saveMessages(String id, List<ChatMessageRecord> messages) async {
+    final encoded = ChatMessageRecord.encodeList(messages);
+    final previous = _messageWriteQueues[id] ?? Future<void>.value();
+    final next = previous.catchError((_) {}).then((_) => _writeMessageFile(id, encoded));
+    _messageWriteQueues[id] = next;
+    try {
+      await next;
+    } finally {
+      if (identical(_messageWriteQueues[id], next)) _messageWriteQueues.remove(id);
+    }
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_messagesKey(id), ChatMessageRecord.encodeList(messages));
     final conversations = await loadConversations();
     final index = conversations.indexWhere((item) => item.id == id);
     if (index < 0) return;
