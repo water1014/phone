@@ -361,7 +361,7 @@ class _HealthPageState extends State<HealthPage> {
                         children: List.generate(7, (index) {
                           final day = DateTime(_selectedDate.year, _selectedDate.month, _selectedDate.day - 6 + index);
                           final item = week.where((r) => r.dayKey == _key(day)).firstOrNull;
-                          final height = item == null ? 5.0 : (item.sleepHours.clamp(0, 12) / 12 * 43 + 5);
+                          final height = item == null ? 5.0 : (item.sleepHours.clamp(0.0, 12.0) / 12 * 43 + 5);
                           return Expanded(
                             child: Column(
                               children: [
@@ -580,7 +580,7 @@ class _HealthEditorState extends State<_HealthEditor> {
                     width: double.infinity,
                     child: FilledButton(
                       onPressed: () {
-                        final sleep = _sleep.text.trim().isEmpty ? 0 : double.tryParse(_sleep.text.trim());
+                        final sleep = _sleep.text.trim().isEmpty ? 0.0 : double.tryParse(_sleep.text.trim());
                         final water = _water.text.trim().isEmpty ? 0 : int.tryParse(_water.text.trim());
                         final activity = _activity.text.trim().isEmpty ? 0 : int.tryParse(_activity.text.trim());
                         if (sleep == null || !sleep.isFinite || sleep < 0 || sleep > 24 ||
