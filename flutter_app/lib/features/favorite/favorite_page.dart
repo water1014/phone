@@ -62,7 +62,6 @@ class _FavoritePageState extends State<FavoritePage> {
   static const _ink = Color(0xFF242424);
   static const _muted = Color(0xFF929292);
   static const _soft = Color(0xFFF5F5F5);
-  static const _line = Color(0xFFEAEAEA);
 
   List<FavoriteItem> _items = [];
   String _category = '全部';
@@ -359,7 +358,7 @@ class _FavoritePageState extends State<FavoritePage> {
                             padding:
                                 const EdgeInsets.fromLTRB(18, 7, 18, 90),
                             itemCount: _visibleItems.length,
-                            separatorBuilder: (_, _) =>
+                            separatorBuilder: (context, index) =>
                                 const SizedBox(height: 9),
                             itemBuilder: (context, index) =>
                                 _tile(_visibleItems[index]),
