@@ -609,8 +609,6 @@ class ChatApiClient {
               ? choices.first as Map?
               : null;
           final delta = choice?['delta'] as Map? ?? choice?['message'] as Map?;
-          final reason = choice?['finish_reason']?.toString();
-          if (reason != null && reason != 'null' && reason.isNotEmpty) streamFinishReason = reason;
           final rawContent = delta?['content'];
           final textDelta = rawContent is String
               ? rawContent
