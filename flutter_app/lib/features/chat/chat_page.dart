@@ -1051,6 +1051,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       int? pendingCacheMissTokens;
       int? pendingCacheCreationTokens;
       var lastUiFlush = DateTime.now();
+      String? responseFinishReason;
       Stream<ChatStreamEvent> responseStream = _api.streamReply(
         config: config,
         messages: requestMessages,
@@ -1283,6 +1284,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       }
       await for (final event in responseStream) {
         if (!hasReplySlot()) return;
+        if (event.finishReason != null) responseFinishReason = event.finishReason;
         pendingText += event.textDelta;
         pendingReasoning += event.reasoningDelta;
         pendingInputTokens = event.inputTokens ?? pendingInputTokens;
@@ -1394,7 +1396,23 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
         });
       }
       final latestUserRequest = _messages.take(replyIndex).lastWhere((message) => message.mine && !message.isSystem, orElse: () => _ChatMessage(text: '', mine: true, time: DateTime.now())).text;
-      final artifact = _extractGeneratedTextArtifact(_messages[replyIndex].text, userRequest: latestUserRequest);
+      final responseWasLengthLimited = responseFinishReason == 'length' || responseFinishReason == 'max_tokens';
+      if (responseWasLengthLimited) {
+        _updateStateEvenIfDisposed(() {
+          final current = _messages[replyIndex];
+          _messages[replyIndex] = _ChatMessage(
+            text: '${current.text}\n\n⚠️ 本次输出达到模型长度上限，内容可能尚未完整，因此暂不生成文件附件。发送「继续」后，我会基于当前内容接着完成，不从头重做。',
+            mine: false,
+            time: current.time,
+            reasoning: current.reasoning,
+            inputTokens: current.inputTokens,
+            outputTokens: current.outputTokens,
+            alternateReplies: current.alternateReplies,
+            selectedAlternative: current.selectedAlternative,
+          );
+        });
+      }
+      final artifact = responseWasLengthLimited ? null : _extractGeneratedTextArtifact(_messages[replyIndex].text, userRequest: latestUserRequest);
       if (artifact != null) {
         final appDir = await getApplicationDocumentsDirectory();
         final outputDir = Directory('${appDir.path}/chat_generated');
