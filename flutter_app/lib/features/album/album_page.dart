@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' show FontFeature;
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -260,176 +261,177 @@ class _AlbumPageState extends State<AlbumPage> {
     );
   }
 
+  String _dayLabel(DateTime date) {
+    const weekdays = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+    return '${date.month}月${date.day}日  ${weekdays[date.weekday - 1]}';
+  }
+
+  Map<String, List<AlbumPhoto>> _groupByDay() {
+    final groups = <String, List<AlbumPhoto>>{};
+    for (final photo in _photos) {
+      final d = photo.addedAt;
+      final key = '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+      groups.putIfAbsent(key, () => []).add(photo);
+    }
+    return groups;
+  }
+
   @override
-  Widget build(BuildContext context) => Scaffold(
-        backgroundColor: Colors.white,
-        drawer: const AppSideDrawer(active: 'album'),
-        appBar: AppBar(
-          backgroundColor: Colors.white,
-          surfaceTintColor: Colors.transparent,
-          elevation: 0,
-          leading: Builder(
-            builder: (context) => IconButton(
-              icon: const Icon(Icons.menu_rounded),
-              onPressed: () => Scaffold.of(context).openDrawer(),
-            ),
-          ),
-          title: const Text('相册',
-              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
-          centerTitle: true,
-          actions: [
-            IconButton(
-              onPressed: _importing ? null : _importPhotos,
-              icon: const Icon(Icons.add_photo_alternate_outlined),
-            ),
-          ],
-        ),
-        floatingActionButton: FloatingActionButton(
-          onPressed: _importing ? null : _importPhotos,
-          backgroundColor: _ink,
-          foregroundColor: Colors.white,
-          child: _importing
-              ? const SizedBox(
-                  width: 19,
-                  height: 19,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: Colors.white,
-                  ),
-                )
-              : const Icon(Icons.add_rounded),
-        ),
-        body: _loading
-            ? const Center(child: CircularProgressIndicator(strokeWidth: 2))
-            : CustomScrollView(
-                slivers: [
-                  SliverToBoxAdapter(
+  Widget build(BuildContext context) {
+    final groups = _groupByDay();
+    return Scaffold(
+      backgroundColor: const Color(0xFFFAFAFA),
+      drawer: const AppSideDrawer(active: 'album'),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator(strokeWidth: 2))
+          : CustomScrollView(
+              physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+              slivers: [
+                SliverToBoxAdapter(
+                  child: SafeArea(
+                    bottom: false,
                     child: Padding(
-                      padding: const EdgeInsets.fromLTRB(18, 5, 18, 16),
-                      child: Container(
-                        padding: const EdgeInsets.all(17),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF222226),
-                          borderRadius: BorderRadius.circular(19),
-                        ),
-                        child: Row(
-                          children: [
-                            const Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'LITTLE MOMENTS',
-                                    style: TextStyle(
-                                      color: Colors.white60,
-                                      fontSize: 9,
-                                      letterSpacing: 1.5,
-                                    ),
-                                  ),
-                                  SizedBox(height: 7),
-                                  Text(
-                                    '把想留下的瞬间，放进相册。',
-                                    style: TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            Text(
-                              '${_photos.length}',
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 27,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ],
-                        ),
+                      padding: const EdgeInsets.fromLTRB(19, 9, 17, 15),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Builder(builder: (context) => _topButton(icon: Icons.menu_rounded, onTap: () => Scaffold.of(context).openDrawer())),
+                              const Spacer(),
+                              _topButton(icon: Icons.add_rounded, onTap: _importing ? null : _importPhotos, filled: true),
+                            ],
+                          ),
+                          const SizedBox(height: 22),
+                          const Text('图库', style: TextStyle(color: Color(0xFF171717), fontSize: 34, height: 1.05, fontWeight: FontWeight.w700, letterSpacing: -1.1)),
+                          const SizedBox(height: 7),
+                          Row(children: [
+                            Text('${_photos.length} 张照片', style: const TextStyle(color: Color(0xFF858585), fontSize: 12, fontWeight: FontWeight.w500)),
+                            const SizedBox(width: 8),
+                            Container(width: 3, height: 3, decoration: const BoxDecoration(color: Color(0xFFBDBDBD), shape: BoxShape.circle)),
+                            const SizedBox(width: 8),
+                            const Text('所有回忆都在这里', style: TextStyle(color: Color(0xFFAAAAAA), fontSize: 11)),
+                          ]),
+                        ],
                       ),
                     ),
                   ),
-                  if (_photos.isEmpty)
-                    SliverFillRemaining(
-                      hasScrollBody: false,
-                      child: _empty(),
-                    )
-                  else
-                    SliverPadding(
-                      padding: const EdgeInsets.fromLTRB(14, 0, 14, 90),
-                      sliver: SliverGrid(
-                        gridDelegate:
-                            const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 3,
-                          crossAxisSpacing: 7,
-                          mainAxisSpacing: 7,
-                          childAspectRatio: .82,
-                        ),
-                        delegate: SliverChildBuilderDelegate(
-                          (context, index) {
-                            final photo = _photos[index];
-                            return GestureDetector(
-                              onTap: () => _openPhoto(photo),
-                              onLongPress: () => _delete(photo),
-                              child: ClipRRect(
-                                borderRadius: BorderRadius.circular(11),
-                                child: Stack(
-                                  fit: StackFit.expand,
-                                  children: [
-                                    Image.file(
-                                      File(photo.path),
-                                      fit: BoxFit.cover,
-                                      errorBuilder: (context, error, stackTrace) => Container(
-                                        color: _soft,
-                                        child: const Icon(
-                                          Icons.broken_image_outlined,
-                                          color: _muted,
-                                        ),
-                                      ),
-                                    ),
-                                    if (photo.caption.isNotEmpty)
-                                      Positioned(
-                                        left: 0,
-                                        right: 0,
-                                        bottom: 0,
-                                        child: Container(
-                                          padding: const EdgeInsets.fromLTRB(
-                                              6, 14, 6, 6),
-                                          decoration: const BoxDecoration(
-                                            gradient: LinearGradient(
-                                              begin: Alignment.topCenter,
-                                              end: Alignment.bottomCenter,
-                                              colors: [
-                                                Colors.transparent,
-                                                Color(0x99000000),
-                                              ],
-                                            ),
-                                          ),
-                                          child: Text(
-                                            photo.caption,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: const TextStyle(
-                                              color: Colors.white,
-                                              fontSize: 9,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                  ],
+                ),
+                if (_photos.isEmpty)
+                  SliverFillRemaining(hasScrollBody: false, child: _empty())
+                else
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(0, 3, 0, 34),
+                    sliver: SliverList(
+                      delegate: SliverChildBuilderDelegate(
+                        (context, index) {
+                          final key = groups.keys.elementAt(index);
+                          final photos = groups[key]!;
+                          final date = photos.first.addedAt;
+                          return Padding(
+                            padding: const EdgeInsets.only(bottom: 21),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Padding(
+                                  padding: const EdgeInsets.fromLTRB(19, 8, 19, 10),
+                                  child: Row(children: [
+                                    Text(_dayLabel(date), style: const TextStyle(color: Color(0xFF262626), fontSize: 16, fontWeight: FontWeight.w600, letterSpacing: -.25)),
+                                    const Spacer(),
+                                    Text('${photos.length}', style: const TextStyle(color: Color(0xFFA0A0A0), fontSize: 11, fontFeatures: [FontFeature.tabularFigures()])),
+                                  ]),
                                 ),
-                              ),
-                            );
-                          },
-                          childCount: _photos.length,
-                        ),
+                                LayoutBuilder(
+                                  builder: (context, constraints) {
+                                    const columns = 4;
+                                    const spacing = 3.0;
+                                    final size = (constraints.maxWidth - spacing * (columns - 1)) / columns;
+                                    return Wrap(
+                                      spacing: spacing,
+                                      runSpacing: spacing,
+                                      children: [
+                                        for (final photo in photos)
+                                          GestureDetector(
+                                            onTap: () => _openPhoto(photo),
+                                            onLongPress: () => _photoActions(photo),
+                                            child: SizedBox(
+                                              width: size,
+                                              height: size,
+                                              child: Hero(
+                                                tag: 'xiaowo-album-${photo.id}',
+                                                child: Image.file(
+                                                  File(photo.path),
+                                                  fit: BoxFit.cover,
+                                                  errorBuilder: (context, error, stackTrace) => Container(
+                                                    color: const Color(0xFFEDEDED),
+                                                    child: const Icon(Icons.image_not_supported_outlined, color: Color(0xFFAAAAAA), size: 19),
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                      ],
+                                    );
+                                  },
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                        childCount: groups.length,
                       ),
                     ),
-                ],
-              ),
-      );
+                  ),
+              ],
+            ),
+      floatingActionButton: _photos.isEmpty ? null : Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: FloatingActionButton.extended(
+          onPressed: _importing ? null : _importPhotos,
+          backgroundColor: const Color(0xFF242424),
+          foregroundColor: Colors.white,
+          elevation: 5,
+          icon: _importing
+              ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+              : const Icon(Icons.add_photo_alternate_outlined, size: 17),
+          label: const Text('添加照片', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+        ),
+      ),
+    );
+  }
+
+  Widget _topButton({required IconData icon, required VoidCallback? onTap, bool filled = false}) {
+    return Material(
+      color: filled ? const Color(0xFF242424) : Colors.white,
+      shape: const CircleBorder(),
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: onTap,
+        child: SizedBox(width: 39, height: 39, child: Icon(icon, size: 19, color: filled ? Colors.white : const Color(0xFF333333))),
+      ),
+    );
+  }
+
+  Future<void> _photoActions(AlbumPhoto photo) async {
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (context) => SafeArea(
+        child: Container(
+          margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(color: const Color(0xFFF9F9F9), borderRadius: BorderRadius.circular(22)),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            ListTile(leading: const Icon(Icons.edit_outlined), title: const Text('编辑备注'), onTap: () => Navigator.pop(context, 'edit')),
+            ListTile(leading: const Icon(Icons.delete_outline_rounded, color: Color(0xFFB33A3A)), title: const Text('删除照片', style: TextStyle(color: Color(0xFFB33A3A))), onTap: () => Navigator.pop(context, 'delete')),
+          ]),
+        ),
+      ),
+    );
+    if (!mounted) return;
+    if (action == 'edit') await _editCaption(photo);
+    if (action == 'delete') await _delete(photo);
+  }
 
   Widget _empty() => Center(
         child: Padding(
