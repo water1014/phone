@@ -1082,7 +1082,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
           (tool['function'] as Map?)?['name'] == 'create_workshop_app')) {
         requestMessages.add({
           'role': 'system',
-          'content': '【聊天驱动工坊执行规则】用户要求制作、创建或搭建一个网页 App、小工具、小游戏或网站时，应直接在工坊执行，不要只在聊天里给代码或制作建议。新项目：先规划完整文件，再调用 create_workshop_app，并在 files 对象中一次性提交完整 index.html、style.css、app.js 等文件，入口必须是 index.html，资源引用使用相对路径；这样一次确认即可创建并保存整套 App。重试 create_workshop_app 时默认复用同名同描述项目，除非用户明确要求另建才传 force_new=true。完成后调用 list_workshop_files 核对文件。若单个 HTML/JS/CSS 很长，不要因此放弃或重新生成整份文件：先创建项目并用 write_workshop_file 的 append=false 写入第一段，记住工具返回的 content_length；后续只发送尚未写入的新片段并设置 append=true，同时把上一次成功返回的 content_length 原样作为 expected_length。每段成功后记录新的 content_length 再继续。若工具超时或返回异常，不要盲目重试追加，先 read_workshop_file 查看已保存内容和 content_length，再从实际末尾续写。expected_length 不匹配时说明可能已经保存过该片段，严禁重复追加。始终沿用同一个 project_id 和 file_name，绝不能因中断重建项目或重复发送已保存片段。普通小文件仍可一次写完。修改已有项目：先调用 list_workshop_projects 找到最匹配的项目，再 list_workshop_files，调用 read_workshop_file 读取需要修改的原文件，然后使用 write_workshop_file 按原文件名覆盖，禁止为了小改动另建项目。若用户没有明确要求新建，不要重复创建项目。除非用户明确要求查看代码，否则不要把整份代码贴在聊天气泡中。只有工具返回成功后才能说已保存；未实际运行预览时不要声称已测试通过。最终简要告知项目名称和工坊项目编号，并说明可在工坊打开预览。'
+          'content': '【聊天驱动工坊执行规则】用户要求制作、创建或搭建一个网页 App、小工具、小游戏或网站时，应直接在工坊执行，不要只在聊天里给代码或制作建议。新项目：入口必须是 index.html，资源引用使用相对路径。简单小页面可在 create_workshop_app 的 files 对象中一次性提交完整文件；但长 HTML（预计超过约 8000 字符）、复杂网站或多功能 App，必须先调用 create_workshop_app 只创建项目元数据（不要传 files），拿到 project_id 后再分段写入，避免单次工具参数过大导致整轮失败。重试 create_workshop_app 时默认复用同名同描述项目，除非用户明确要求另建才传 force_new=true。完成后调用 list_workshop_files 核对文件。若单个 HTML/JS/CSS 很长，不要因此放弃或重新生成整份文件：先创建项目并用 write_workshop_file 的 append=false 写入第一段，记住工具返回的 content_length；后续只发送尚未写入的新片段并设置 append=true，同时把上一次成功返回的 content_length 原样作为 expected_length。每段成功后记录新的 content_length 再继续。若工具超时或返回异常，不要盲目重试追加，先 read_workshop_file 查看已保存内容和 content_length，再从实际末尾续写。expected_length 不匹配时说明可能已经保存过该片段，严禁重复追加。始终沿用同一个 project_id 和 file_name，绝不能因中断重建项目或重复发送已保存片段。普通小文件仍可一次写完。修改已有项目：先调用 list_workshop_projects 找到最匹配的项目，再 list_workshop_files，调用 read_workshop_file 读取需要修改的原文件，然后使用 write_workshop_file 按原文件名覆盖，禁止为了小改动另建项目。若用户没有明确要求新建，不要重复创建项目。除非用户明确要求查看代码，否则不要把整份代码贴在聊天气泡中。只有工具返回成功后才能说已保存；未实际运行预览时不要声称已测试通过。最终简要告知项目名称和工坊项目编号，并说明可在工坊打开预览。'
         });
       }
       var successfulToolCallsThisTurn = 0;
@@ -1097,8 +1097,8 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
           );
           var toolRounds = 0;
           var executedToolCalls = 0;
-          const maxToolRounds = 8;
-          const maxToolCallsPerTurn = 16;
+          const maxToolRounds = 12;
+          const maxToolCallsPerTurn = 24;
           while (plan.toolCalls.isNotEmpty && toolRounds < maxToolRounds) {
             if (cancelToken.isCancelled) break;
             toolRounds++;
