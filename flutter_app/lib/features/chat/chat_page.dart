@@ -1033,7 +1033,16 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       if (latestAssistantHasWorkshopActivity || explicitWorkshopContinuation) {
         final workshopResumeContext = _workshopResumeContext(allWorkshopActivities);
         if (workshopResumeContext.isNotEmpty) {
-          history.add({'role': 'assistant', 'content': workshopResumeContext});
+          // Keep the current user message last. Appending this checkpoint after
+          // it changes the API turn order and can make the model ignore the
+          // user's latest request.
+          final checkpointIndex = history.isNotEmpty && history.last['role'] == 'user'
+              ? history.length - 1
+              : history.length;
+          history.insert(checkpointIndex, {
+            'role': 'assistant',
+            'content': workshopResumeContext,
+          });
         }
       }
 
