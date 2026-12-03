@@ -112,6 +112,8 @@ class _AppSideDrawerState extends State<AppSideDrawer> {
       _navigate(context, '/calendar');
     } else if (entry.id == 'ledger') {
       _navigate(context, '/ledger');
+    } else if (entry.id == 'health') {
+      _navigate(context, '/health');
     } else if (entry.id == 'home') {
       if (widget.onNavigate != null || currentPath != '/') _navigate(context, '/');
     } else {
