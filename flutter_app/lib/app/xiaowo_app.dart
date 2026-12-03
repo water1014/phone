@@ -24,6 +24,7 @@ import '../features/wakeup/wakeup_page.dart';
 import '../features/worldbook/worldbook_page.dart';
 import '../features/calendar/calendar_schedule_page.dart';
 import '../features/ledger/ledger_page.dart';
+import '../features/health/health_page.dart';
 import '../features/workshop/workshop_page.dart';
 import 'theme/app_theme.dart';
 import 'widgets/global_side_menu.dart';
@@ -53,6 +54,7 @@ class XiaowoApp extends StatelessWidget {
       GoRoute(path: '/calendar', builder: (context, state) => const CalendarSchedulePage()),
       GoRoute(path: '/mood', builder: (context, state) => const CalendarSchedulePage(initialMood: true)),
       GoRoute(path: '/ledger', builder: (context, state) => const LedgerPage()),
+      GoRoute(path: '/health', builder: (context, state) => const HealthPage()),
 
       GoRoute(path: '/worldbook', builder: (context, state) => const WorldbookPage()),
       GoRoute(
