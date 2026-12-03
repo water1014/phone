@@ -183,9 +183,9 @@ String _workshopResumeContext(List<String> activities) {
   }
   final recent = summaries.length > 16 ? summaries.sublist(summaries.length - 16) : summaries;
   if (recent.isEmpty) return '';
-  return '【此前工坊执行记录，仅用于续写同一项目】\\n'
+  return '【此前工坊执行记录，仅用于续写同一项目】\n'
       '以下是已发生的项目与文件操作。继续前先根据 project_id/file_name 检查实际文件状态；不要重建项目或重复追加已保存内容。\\n'
-      '${recent.join('\\n')}';
+      '${recent.join('\n')}';
 }
 
 class _ChatMessage {
@@ -1005,6 +1005,14 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
             'content': requestText,
           });
         }
+        if (!message.mine) {
+          final resumeContext = _workshopResumeContext(
+            _toolActivity[message.time] ?? const <String>[],
+          );
+          if (resumeContext.isNotEmpty) {
+            history.add({'role': 'assistant', 'content': resumeContext});
+          }
+        }
       }
 
       final chatPrefs = ChatPreferenceStore.value.value;
@@ -1249,12 +1257,53 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                 _updateStateEvenIfDisposed(() {
                   final current = _messages[replyIndex];
                   final activity = _toolActivity.putIfAbsent(current.time, () => <String>[]);
-                  final argsText = jsonEncode(arguments);
+                  const workshopResumeArgumentKeys = {
+                    'project_id', 'file_name', 'name', 'description', 'append',
+                    'expected_length', 'force_new', 'start_offset', 'max_chars', 'tail_chars',
+                  };
+                  const workshopResumeResultKeys = {
+                    'success', 'project_id', 'project_name', 'file_name', 'files',
+                    'content_length', 'operation', 'reused_existing', 'message',
+                    'start_offset', 'end_offset', 'has_more', 'truncated',
+                  };
+                  final isWorkshopTool = {
+                    'create_workshop_app', 'list_workshop_projects', 'list_workshop_files',
+                    'read_workshop_file', 'write_workshop_file', 'delete_workshop_file',
+                  }.contains(toolName);
+                  final activityArguments = <String, dynamic>{};
+                  if (isWorkshopTool) {
+                    for (final entry in arguments.entries) {
+                      if (workshopResumeArgumentKeys.contains(entry.key)) {
+                        activityArguments[entry.key] = entry.value;
+                      } else if (entry.key == 'content' && entry.value is String) {
+                        activityArguments['content_chars'] = (entry.value as String).length;
+                      } else if (entry.key == 'files' && entry.value is Map) {
+                        activityArguments['file_names'] = (entry.value as Map).keys.map((key) => key.toString()).toList();
+                      }
+                    }
+                  }
+                  var activityResult = resultText;
+                  if (isWorkshopTool) {
+                    try {
+                      final decoded = jsonDecode(resultText);
+                      if (decoded is Map) {
+                        final compact = <String, dynamic>{
+                          for (final key in workshopResumeResultKeys)
+                            if (decoded.containsKey(key)) key: decoded[key],
+                        };
+                        activityResult = jsonEncode(compact);
+                      } else if (resultText.length > 1200) {
+                        activityResult = resultText.substring(0, 1200);
+                      }
+                    } catch (_) {
+                      if (resultText.length > 1200) activityResult = resultText.substring(0, 1200);
+                    }
+                  }
                   final detail = [
                     succeeded ? '✓ 执行完成' : '✕ 执行失败',
                     '工具：$title（$toolName）',
-                    '参数：$argsText',
-                    '结果：$resultText',
+                    '参数：${jsonEncode(isWorkshopTool ? activityArguments : arguments)}',
+                    '结果：$activityResult',
                   ].join('\n');
                   activity.add(detail.length > 5000 ? detail.substring(0, 5000) : detail);
                 });
