@@ -116,6 +116,7 @@ class ChatToolPlan {
     this.cacheHitTokens,
     this.cacheMissTokens,
     this.cacheCreationTokens,
+    this.finishReason,
   });
   final String content;
   final String reasoning;
@@ -125,6 +126,7 @@ class ChatToolPlan {
   final int? cacheHitTokens;
   final int? cacheMissTokens;
   final int? cacheCreationTokens;
+  final String? finishReason;
 }
 
 
