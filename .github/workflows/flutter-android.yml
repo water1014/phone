@@ -4,6 +4,7 @@ name: Flutter Android APK
 # Rebuild after the Mio-inspired diary analyzer cleanup
 # Validate the native chat foreground service and background reply bridge
 # Rebuild for diary, sidebar, focus-lock and sticker import fixes
+# Run analyzer after string interpolation cleanup
 
 on:
   workflow_dispatch:
