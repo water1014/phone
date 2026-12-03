@@ -220,8 +220,13 @@ abstract final class ChatConversationStore {
       if (!await source.exists()) return null;
       try {
         final raw = await source.readAsString();
-        if (jsonDecode(raw) is! List) return null;
-        return ChatMessageRecord.decodeList(raw);
+        final decoded = jsonDecode(raw);
+        if (decoded is! List) return null;
+        final records = ChatMessageRecord.decodeList(raw);
+        // A non-empty archive that decodes to zero records is malformed, not
+        // a valid empty conversation. Let backup/legacy recovery handle it.
+        if (decoded.isNotEmpty && records.isEmpty) return null;
+        return records;
       } catch (_) {
         return null;
       }
