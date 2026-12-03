@@ -1,5 +1,7 @@
 import 'dart:convert';
+import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:xiaowo/features/chat/chat_conversation_store.dart';
@@ -11,6 +13,13 @@ void main() {
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
+    final directory = await Directory.systemTemp.createTemp('xiaowo-chat-test-');
+    const channel = MethodChannel('plugins.flutter.io/path_provider');
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'getApplicationSupportDirectory') return directory.path;
+      return null;
+    });
   });
 
   test('removed conversations are removed from the original-message index', () async {
