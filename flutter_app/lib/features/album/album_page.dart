@@ -384,7 +384,7 @@ class _AlbumPageState extends State<AlbumPage> {
                                     Image.file(
                                       File(photo.path),
                                       fit: BoxFit.cover,
-                                      errorBuilder: (_, _, _) => Container(
+                                      errorBuilder: (context, error, stackTrace) => Container(
                                         color: _soft,
                                         child: const Icon(
                                           Icons.broken_image_outlined,
