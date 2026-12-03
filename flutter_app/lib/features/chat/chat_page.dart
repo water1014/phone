@@ -140,12 +140,18 @@ String _workshopResumeContext(List<String> activities) {
   final summaries = <String>[];
   for (final detail in activities) {
     final lines = detail.split('\n');
-    final toolLine = lines.where((line) => line.startsWith('工具：')).firstOrNull ?? '';
+    String? findLine(String prefix) {
+      for (final line in lines) {
+        if (line.startsWith(prefix)) return line;
+      }
+      return null;
+    }
+    final toolLine = findLine('工具：') ?? '';
     final match = RegExp(r'（([a-z0-9_]+)）').firstMatch(toolLine);
     final toolName = match?.group(1) ?? '';
     if (!workshopTools.contains(toolName)) continue;
     Map<String, dynamic> parseLine(String prefix) {
-      final line = lines.where((item) => item.startsWith(prefix)).firstOrNull;
+      final line = findLine(prefix);
       if (line == null) return <String, dynamic>{};
       try {
         final decoded = jsonDecode(line.substring(prefix.length));
