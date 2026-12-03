@@ -62,10 +62,16 @@ class _GlobalSideMenuHostState extends State<GlobalSideMenuHost> {
                     top: 0,
                     bottom: 0,
                     width: 304,
-                    child: AppSideDrawer(
-                      active: 'home',
-                      onClose: GlobalSideMenuController.close,
-                      onNavigate: GlobalSideMenuController.navigate,
+                    child: Overlay(
+                      initialEntries: [
+                        OverlayEntry(
+                          builder: (overlayContext) => AppSideDrawer(
+                            active: 'home',
+                            onClose: GlobalSideMenuController.close,
+                            onNavigate: GlobalSideMenuController.navigate,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
