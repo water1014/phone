@@ -7,6 +7,12 @@ void main() {
     expect(plan.finishReason, 'length');
   });
 
+  test('tool stream activity can be reported without visible text', () {
+    const event = ChatStreamEvent(toolPlanActivity: true);
+    expect(event.toolPlanActivity, isTrue);
+    expect(event.textDelta, isEmpty);
+  });
+
   test('API key field counts as authentication', () {
     const config = ChatApiConfig(apiKey: 'sk-test');
     expect(ChatApiClient.hasAuthentication(config), isTrue);
