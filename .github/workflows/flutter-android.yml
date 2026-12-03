@@ -3,6 +3,7 @@ name: Flutter Android APK
 # Include the latest direct account API endpoint correction
 # Rebuild after the Mio-inspired diary analyzer cleanup
 # Validate the native chat foreground service and background reply bridge
+# Rebuild for diary, sidebar, focus-lock and sticker import fixes
 
 on:
   workflow_dispatch:
