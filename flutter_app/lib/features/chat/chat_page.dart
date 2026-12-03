@@ -1028,7 +1028,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
         break;
       }
       final explicitWorkshopContinuation = RegExp(
-        r'(继续|接着|续写|恢复|上次|刚才|之前的|原项目|这个项目|那个网页|修改|完善|优化|修复|更新|加上|补上)',
+        r'(继续|接着|续写|恢复|上次|刚才|之前的|原项目|这个项目|那个网页|这个网页|刚做的|前面的)',
       ).hasMatch(value);
       if (latestAssistantHasWorkshopActivity || explicitWorkshopContinuation) {
         final workshopResumeContext = _workshopResumeContext(allWorkshopActivities);
