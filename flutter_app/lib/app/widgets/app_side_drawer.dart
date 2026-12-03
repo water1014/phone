@@ -133,7 +133,12 @@ class _AppSideDrawerState extends State<AppSideDrawer> {
 
   @override
   Widget build(BuildContext context) => Drawer(
-    width: 304,
+    width: 310,
+    elevation: 18,
+    shadowColor: const Color(0x33000000),
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.horizontal(right: Radius.circular(25)),
+    ),
     backgroundColor: const Color(0xFFFAFAFA),
     surfaceTintColor: Colors.transparent,
     child: SafeArea(
@@ -143,19 +148,26 @@ class _AppSideDrawerState extends State<AppSideDrawer> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
               Container(
-                width: 43,
-                height: 43,
+                width: 46,
+                height: 46,
                 decoration: BoxDecoration(
-                  color: const Color(0xFF242424),
-                  borderRadius: BorderRadius.circular(15),
+                  gradient: const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [Color(0xFF3A3A3A), Color(0xFF171717)],
+                  ),
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: const [
+                    BoxShadow(color: Color(0x22000000), blurRadius: 12, offset: Offset(0, 5)),
+                  ],
                 ),
                 child: const Center(child: Text('祁', style: TextStyle(fontSize: 17, color: Colors.white, fontWeight: FontWeight.w600))),
               ),
               const SizedBox(width: 11),
               const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('小窝', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: AppColors.ink)),
-                SizedBox(height: 3),
-                Text('和宋祁一起生活的地方', style: TextStyle(fontSize: 10, color: AppColors.muted)),
+                Text('小窝', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.ink, letterSpacing: .3)),
+                SizedBox(height: 4),
+                Text('X I A O W O   ·   和宋祁一起生活', style: TextStyle(fontSize: 9, color: AppColors.muted, letterSpacing: .35)),
               ])),
               IconButton(
                 tooltip: '关闭侧栏',
@@ -173,6 +185,9 @@ class _AppSideDrawerState extends State<AppSideDrawer> {
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(15),
                   border: Border.all(color: const Color(0xFFE7E7E7)),
+                  boxShadow: const [
+                    BoxShadow(color: Color(0x08000000), blurRadius: 12, offset: Offset(0, 4)),
+                  ],
                 ),
                 child: const Row(children: [
                   Icon(Icons.home_outlined, size: 18, color: AppColors.secondary),
@@ -248,27 +263,58 @@ class _DrawerItemTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 3),
-    child: Material(
-      color: selected ? const Color(0xFFEAEAEA) : Colors.transparent,
-      borderRadius: BorderRadius.circular(13),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(13),
-        onTap: onTap,
-        child: SizedBox(
-          height: 42,
-          child: Row(children: [
-            const SizedBox(width: 12),
-            Icon(entry.icon, size: 18, color: selected ? const Color(0xFF222222) : AppColors.secondary),
-            const SizedBox(width: 12),
-            Expanded(child: Text(entry.title, style: TextStyle(fontSize: 12, fontWeight: selected ? FontWeight.w600 : FontWeight.w400, color: selected ? AppColors.ink : AppColors.secondary))),
-            if (selected) Container(
-              width: 4,
-              height: 4,
-              margin: const EdgeInsets.only(right: 13),
-              decoration: const BoxDecoration(color: Color(0xFF242424), shape: BoxShape.circle),
-            ) else const SizedBox(width: 13),
-          ]),
+    padding: const EdgeInsets.only(bottom: 4),
+    child: AnimatedContainer(
+      duration: const Duration(milliseconds: 180),
+      curve: Curves.easeOut,
+      decoration: BoxDecoration(
+        color: selected ? const Color(0xFF242424) : Colors.transparent,
+        borderRadius: BorderRadius.circular(14),
+        boxShadow: selected
+            ? const [BoxShadow(color: Color(0x18000000), blurRadius: 10, offset: Offset(0, 3))]
+            : const [],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: onTap,
+          child: SizedBox(
+            height: 45,
+            child: Row(children: [
+              const SizedBox(width: 12),
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                width: 29,
+                height: 29,
+                decoration: BoxDecoration(
+                  color: selected ? Colors.white.withValues(alpha: .13) : const Color(0xFFEFEFEF),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(entry.icon, size: 16, color: selected ? Colors.white : AppColors.secondary),
+              ),
+              const SizedBox(width: 11),
+              Expanded(child: Text(
+                entry.title,
+                style: TextStyle(
+                  fontSize: 12,
+                  letterSpacing: .1,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                  color: selected ? Colors.white : AppColors.secondary,
+                ),
+              )),
+              if (selected)
+                Container(
+                  width: 5,
+                  height: 5,
+                  margin: const EdgeInsets.only(right: 14),
+                  decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                )
+              else
+                const SizedBox(width: 14),
+            ]),
+          ),
         ),
       ),
     ),
