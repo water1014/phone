@@ -2,6 +2,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:xiaowo/features/chat/chat_api_client.dart';
 
 void main() {
+  test('tool plans preserve provider length-limit finish reason', () {
+    const plan = ChatToolPlan(finishReason: 'length');
+    expect(plan.finishReason, 'length');
+  });
+
   test('API key field counts as authentication', () {
     const config = ChatApiConfig(apiKey: 'sk-test');
     expect(ChatApiClient.hasAuthentication(config), isTrue);
