@@ -1095,6 +1095,9 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
             cancelToken: cancelToken,
             onProgress: appendToolPlanProgress,
           );
+          if (plan.finishReason == 'length' || plan.finishReason == 'max_tokens') {
+            responseFinishReason = plan.finishReason;
+          }
           var toolRounds = 0;
           var executedToolCalls = 0;
           const maxToolRounds = 12;
@@ -1216,6 +1219,9 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                 cancelToken: cancelToken,
                 onProgress: appendToolPlanProgress,
               );
+              if (plan.finishReason == 'length' || plan.finishReason == 'max_tokens') {
+                responseFinishReason = plan.finishReason;
+              }
             } else {
               plan = const ChatToolPlan();
               break;
