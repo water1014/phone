@@ -166,13 +166,13 @@ class McpToolRuntime {
         final tailChars = arguments['tail_chars'];
         final requestedOffset = arguments['start_offset'];
         final requestedMax = arguments['max_chars'];
-        final int maxChars = requestedMax is int ? requestedMax.clamp(1, 60000) : 24000;
+        final int maxChars = requestedMax is int ? requestedMax.clamp(1, 60000).toInt() : 24000;
         final int start = tailChars is int
-            ? (totalLength - tailChars.clamp(1, 60000)).clamp(0, totalLength)
+            ? (totalLength - tailChars.clamp(1, 60000)).clamp(0, totalLength).toInt()
             : requestedOffset is int
-                ? requestedOffset.clamp(0, totalLength)
+                ? requestedOffset.clamp(0, totalLength).toInt()
                 : 0;
-        final end = (start + maxChars).clamp(start, totalLength);
+        final end = (start + maxChars).clamp(start, totalLength).toInt();
         final chunk = content.substring(start, end);
         return jsonEncode({
           'project_id': projectId,
