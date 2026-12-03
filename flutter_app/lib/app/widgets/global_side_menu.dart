@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart';
 import 'app_side_drawer.dart';
 
 abstract final class GlobalSideMenuController {
@@ -18,24 +19,49 @@ class GlobalSideMenuHost extends StatefulWidget {
 }
 
 class _GlobalSideMenuHostState extends State<GlobalSideMenuHost> {
-  bool _gestureTriggered = false;
+  int? _activePointer;
+  Offset? _pointerStart;
+  bool _sideSwipeHandled = false;
 
-  void _handleLongPressMove(LongPressMoveUpdateDetails details) {
-    if (_gestureTriggered) return;
-    final delta = details.offsetFromOrigin;
-    if (delta.dx < -46 && delta.dx.abs() > delta.dy.abs()) {
-      _gestureTriggered = true;
+  void _onPointerDown(PointerDownEvent event) {
+    if (_activePointer != null || event.kind == PointerDeviceKind.mouse) return;
+    _activePointer = event.pointer;
+    _pointerStart = event.position;
+    _sideSwipeHandled = false;
+  }
+
+  void _onPointerMove(PointerMoveEvent event) {
+    if (event.pointer != _activePointer ||
+        _pointerStart == null ||
+        _sideSwipeHandled ||
+        GlobalSideMenuController.isOpen.value) {
+      return;
+    }
+
+    final delta = event.position - _pointerStart!;
+    // Observe raw pointer movement without joining the gesture arena. This lets
+    // a left swipe open the menu above lists, chat, the composer and other views.
+    if (delta.dx <= -58 && delta.dx.abs() > delta.dy.abs() * 1.15) {
+      _sideSwipeHandled = true;
       GlobalSideMenuController.open();
     }
   }
 
+  void _resetPointer(PointerEvent event) {
+    if (event.pointer != _activePointer) return;
+    _activePointer = null;
+    _pointerStart = null;
+    _sideSwipeHandled = false;
+  }
+
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return Listener(
       behavior: HitTestBehavior.translucent,
-      onLongPressStart: (_) => _gestureTriggered = false,
-      onLongPressMoveUpdate: _handleLongPressMove,
-      onLongPressEnd: (_) => _gestureTriggered = false,
+      onPointerDown: _onPointerDown,
+      onPointerMove: _onPointerMove,
+      onPointerUp: _resetPointer,
+      onPointerCancel: _resetPointer,
       child: Stack(
         fit: StackFit.expand,
         children: [
