@@ -204,12 +204,21 @@ class McpToolRuntime {
         final requestedOffset = arguments['start_offset'];
         final requestedMax = arguments['max_chars'];
         final int maxChars = requestedMax is int ? requestedMax.clamp(1, 60000).toInt() : 24000;
-        final int start = tailChars is int
-            ? (totalLength - tailChars.clamp(1, 60000)).clamp(0, totalLength).toInt()
+        final int? tailWindow = tailChars is int
+            ? tailChars.clamp(1, 60000).toInt()
+            : null;
+        // A tail read must end at EOF. Previously, tail_chars moved the start
+        // backwards but max_chars stopped the read early, returning the middle
+        // of the requested tail instead of the actual end of the file.
+        final int start = tailWindow != null
+            ? (totalLength - (tailWindow < maxChars ? tailWindow : maxChars))
+                .clamp(0, totalLength).toInt()
             : requestedOffset is int
                 ? requestedOffset.clamp(0, totalLength).toInt()
                 : 0;
-        final end = (start + maxChars).clamp(start, totalLength).toInt();
+        final end = tailWindow != null
+            ? totalLength
+            : (start + maxChars).clamp(start, totalLength).toInt();
         final chunk = content.substring(start, end);
         return jsonEncode({
           'project_id': projectId,
