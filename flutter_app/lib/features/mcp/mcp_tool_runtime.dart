@@ -174,13 +174,22 @@ class McpToolRuntime {
       case 'write_workshop_file': {
         final projectId = (arguments['project_id'] ?? '').toString().trim();
         final fileName = (arguments['file_name'] ?? '').toString().trim();
-        final content = arguments['content'];
-        if (projectId.isEmpty || fileName.isEmpty || content is! String) {
+        final rawContent = arguments['content'];
+        final append = arguments['append'] == true;
+        if (projectId.isEmpty || fileName.isEmpty || rawContent is! String) {
           throw Exception('请提供项目编号、文件名和文本内容');
         }
         final project = await WorkshopStore.getProject(projectId);
         if (project == null) throw Exception('没有找到这个工坊项目');
         final existed = project.files.contains(fileName);
+        if (append && !existed) {
+          throw Exception('追加失败：文件尚不存在，请先用 append=false 创建文件并写入第一段');
+        }
+        // Long artifacts can be sent in ordered chunks. Append only the new
+        // chunk so a continuation never replaces the work already persisted.
+        final content = append
+            ? '${await WorkshopStore.readFile(projectId, fileName)}$rawContent'
+            : rawContent;
         final updated = await WorkshopStore.writeFile(projectId, fileName, content);
         if (updated.name == 'AI生成文件') {
           final root = await getApplicationDocumentsDirectory();
@@ -198,8 +207,8 @@ class McpToolRuntime {
           'project_id': updated.id,
           'project_name': updated.name,
           'file_name': fileName,
-          'operation': existed ? 'overwritten' : 'created',
-          'message': existed ? '已覆盖并保存原文件，没有创建副本。' : '已在原项目中创建文件。',
+          'operation': append ? 'appended' : existed ? 'overwritten' : 'created',
+          'message': append ? '已将新片段追加到原文件末尾，之前内容保持不变。' : existed ? '已覆盖并保存原文件，没有创建副本。' : '已在原项目中创建文件。',
         });
       }
       case 'delete_workshop_file': {
