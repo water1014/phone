@@ -1378,25 +1378,22 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
               break;
             }
           }
-          if (executedToolCalls > 0) {
-            if (plan.content.trim().isNotEmpty && plan.toolCalls.isEmpty) {
-              responseStream = Stream<ChatStreamEvent>.value(ChatStreamEvent(
-                inputTokens: plan.inputTokens,
-                outputTokens: plan.outputTokens,
-                cacheHitTokens: plan.cacheHitTokens,
-                cacheMissTokens: plan.cacheMissTokens,
-                cacheCreationTokens: plan.cacheCreationTokens,
-                finished: true,
-              ));
-            } else {
-              responseStream = _api.streamReply(
-                config: config,
-                messages: requestMessages,
-                cancelToken: cancelToken,
-              );
+          if (plan.content.trim().isNotEmpty && plan.toolCalls.isEmpty) {
+            // Non-streaming tool-plan providers return final assistant text in
+            // plan.content without invoking onProgress. Streaming providers may
+            // already have shown it, so append only the part not yet visible.
+            final visibleText = hasReplySlot() ? _messages[replyIndex].text : '';
+            var missingText = '';
+            if (visibleText.isEmpty) {
+              missingText = plan.content;
+            } else if (plan.content.startsWith(visibleText)) {
+              missingText = plan.content.substring(visibleText.length);
+            } else if (!visibleText.endsWith(plan.content) &&
+                !visibleText.contains(plan.content)) {
+              missingText = plan.content;
             }
-          } else {
             responseStream = Stream<ChatStreamEvent>.value(ChatStreamEvent(
+              textDelta: missingText,
               inputTokens: plan.inputTokens,
               outputTokens: plan.outputTokens,
               cacheHitTokens: plan.cacheHitTokens,
@@ -1404,6 +1401,20 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
               cacheCreationTokens: plan.cacheCreationTokens,
               finished: true,
             ));
+          } else if (executedToolCalls > 0) {
+            responseStream = _api.streamReply(
+              config: config,
+              messages: requestMessages,
+              cancelToken: cancelToken,
+            );
+          } else {
+            // No tool was executed and the planning endpoint returned no text.
+            // A plain completion fallback is safe here because no work was saved.
+            responseStream = _api.streamReply(
+              config: config,
+              messages: requestMessages,
+              cancelToken: cancelToken,
+            );
           }
         } catch (error) {
           if (cancelToken.isCancelled) rethrow;
