@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -28,6 +27,8 @@ ChatMemoryRecord memory({
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     final directory = await Directory.systemTemp.createTemp('xiaowo-chat-test-');
