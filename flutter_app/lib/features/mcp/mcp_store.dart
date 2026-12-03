@@ -68,12 +68,15 @@ const xiaowoBuiltInTools = <XiaowoToolDefinition>[
   XiaowoToolDefinition(
     name: 'read_workshop_file',
     title: '读取项目文件',
-    description: '读取工坊中指定文件的完整文本内容。修改现有文件前必须先读取原文件。',
+    description: '读取工坊中指定文件的文本内容。支持 start_offset 和 max_chars 分段读取，也支持 tail_chars 只读取文件末尾；长文件续写时优先读取末尾，不要反复读取整份文件。修改现有文件前必须先读取原文件。',
     inputSchema: {
       'type': 'object',
       'properties': {
         'project_id': {'type': 'string', 'description': '工坊项目编号'},
         'file_name': {'type': 'string', 'description': '项目中的原始文件名'},
+        'start_offset': {'type': 'integer', 'description': '从第几个字符开始读取，默认 0'},
+        'max_chars': {'type': 'integer', 'description': '最多读取多少字符，默认 24000，最大 60000'},
+        'tail_chars': {'type': 'integer', 'description': '只读取文件末尾指定字符数，优先级高于 start_offset'},
       },
       'required': ['project_id', 'file_name'],
     },
