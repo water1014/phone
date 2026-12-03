@@ -92,6 +92,7 @@ class ChatStreamEvent {
     this.cacheMissTokens,
     this.cacheCreationTokens,
     this.finished = false,
+    this.finishReason,
   });
 
   final String textDelta;
@@ -102,6 +103,7 @@ class ChatStreamEvent {
   final int? cacheMissTokens;
   final int? cacheCreationTokens;
   final bool finished;
+  final String? finishReason;
 }
 
 class ChatToolPlan {
@@ -607,6 +609,8 @@ class ChatApiClient {
               ? choices.first as Map?
               : null;
           final delta = choice?['delta'] as Map? ?? choice?['message'] as Map?;
+          final reason = choice?['finish_reason']?.toString();
+          if (reason != null && reason != 'null' && reason.isNotEmpty) streamFinishReason = reason;
           final rawContent = delta?['content'];
           final textDelta = rawContent is String
               ? rawContent
@@ -771,11 +775,12 @@ class ChatApiClient {
           cacheMissTokens: _cacheMissTokens(usage),
           cacheCreationTokens: _cacheCreationTokens(usage),
         );
-        yield const ChatStreamEvent(finished: true);
+        yield ChatStreamEvent(finished: true, finishReason: choice?['finish_reason']?.toString());
         return;
       }
 
       final dsmlFilter = _DsmlStreamFilter();
+      String? streamFinishReason;
       await for (final line in response.data!.stream
           .cast<List<int>>()
           .transform(utf8.decoder)
@@ -786,7 +791,7 @@ class ChatApiClient {
         if (data == '[DONE]') {
           final trailing = dsmlFilter.finish();
           if (trailing.isNotEmpty) yield ChatStreamEvent(textDelta: trailing);
-          yield const ChatStreamEvent(finished: true);
+          yield ChatStreamEvent(finished: true, finishReason: streamFinishReason);
           return;
         }
         try {
@@ -822,7 +827,7 @@ class ChatApiClient {
       if (trailingVisibleText.isNotEmpty) {
         yield ChatStreamEvent(textDelta: trailingVisibleText);
       }
-      yield const ChatStreamEvent(finished: true);
+      yield ChatStreamEvent(finished: true, finishReason: streamFinishReason);
       return;
     }
 
