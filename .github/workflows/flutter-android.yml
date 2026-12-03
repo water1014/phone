@@ -5,6 +5,7 @@ name: Flutter Android APK
 # Validate the native chat foreground service and background reply bridge
 # Rebuild for diary, sidebar, focus-lock and sticker import fixes
 # Run analyzer after string interpolation cleanup
+# Verify global sidebar overlay has its own Overlay ancestor
 
 on:
   workflow_dispatch:
