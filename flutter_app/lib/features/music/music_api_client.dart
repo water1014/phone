@@ -170,6 +170,7 @@ class MusicApiClient {
 
   Future<String> songUrl(String base, int id, {String cookie = '', String quality = 'exhigh'}) async {
     // Direct NetEase request: no user-hosted server and no third-party proxy.
+    final loggedIn = cookie.trim().isNotEmpty;
     final session = cookie.trim().hashCode;
     final key = 'netease-direct|$id|$quality|$session';
     final cached = _songUrlCache[key];
@@ -177,7 +178,10 @@ class MusicApiClient {
       return cached['url'] as String;
     }
 
-    final levels = {quality, 'higher', 'standard'}.toList();
+    // 未登录时高音质几乎拿不到，直接从标准音质往下试；登录后再从高往低试。
+    final levels = loggedIn
+        ? <String>{quality, 'higher', 'standard'}.toList()
+        : <String>{'standard', quality}.toList();
     Object? lastError;
     for (final level in levels) {
       try {
@@ -185,7 +189,8 @@ class MusicApiClient {
           // NetEase EAPI encodes ids as a JSON string inside its signed payload.
           'ids': jsonEncode([id]),
           'level': level,
-          'encodeType': 'flac',
+          // aac 是移动端默认编码，未登录也能拿到；flac 未登录基本返回空。
+          'encodeType': 'aac',
           'immerseType': 'c51',
           'header': jsonEncode({
             'os': 'android',
