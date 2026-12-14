@@ -954,17 +954,19 @@ class _HomeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final material = AppSettingsStore.value.value.uiMaterial;
+    final settings = AppSettingsStore.value.value;
+    final material = settings.uiMaterial;
+    final radius = BorderRadius.circular(settings.cornerRadius);
     final content = Padding(padding: padding, child: child);
     final card = material == UiMaterial.glass
         ? ClipRRect(
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: radius,
             child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+              filter: ImageFilter.blur(sigmaX: settings.glassBlur, sigmaY: settings.glassBlur),
               child: Container(
                 decoration: BoxDecoration(
                   color: Colors.white.withValues(alpha: 0.42),
-                  borderRadius: BorderRadius.circular(18),
+                  borderRadius: radius,
                   border: Border.all(color: Colors.white.withValues(alpha: 0.6)),
                 ),
                 child: content,
@@ -974,7 +976,7 @@ class _HomeCard extends StatelessWidget {
         : Container(
             decoration: BoxDecoration(
               color: material == UiMaterial.matte ? const Color(0xFFF0EFEC) : Colors.white,
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: radius,
               boxShadow: [
                 BoxShadow(
                   color: const Color(0xFF1C1C1E).withValues(alpha: material == UiMaterial.matte ? 0.04 : 0.05),
@@ -992,10 +994,10 @@ class _HomeCard extends StatelessWidget {
           ? card
           : Material(
               color: Colors.transparent,
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: radius,
               child: InkWell(
                 onTap: onTap,
-                borderRadius: BorderRadius.circular(18),
+                borderRadius: radius,
                 child: card,
               ),
             ),
