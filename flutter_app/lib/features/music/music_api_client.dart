@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import '../../app/app_settings.dart';
 
 /// 音乐后端：https://api-enhance-eight.vercel.app
 /// 一个已部署的网易云音乐 API（NeteaseCloudMusicApi 风格），
@@ -63,8 +64,10 @@ class MusicApiClient {
     String path,
     Map<String, dynamic> query,
   ) async {
+    final base = AppSettingsStore.value.value.musicApiBase.trim();
+    final root = base.isEmpty ? kDefaultMusicApiBase : base;
     final response = await _dio.get<dynamic>(
-      path,
+      '$root$path',
       queryParameters: query.isEmpty ? null : query,
       options: Options(
         responseType: ResponseType.json,
@@ -233,6 +236,31 @@ class MusicApiClient {
             : (userPoint is Map ? userPoint['userId'] : null));
     return (id as num?)?.toInt();
   }
+  static Future<String> testConnection(String base) async {
+    final root = base.trim().isEmpty ? kDefaultMusicApiBase : base.trim();
+    final dio = Dio(BaseOptions(
+      connectTimeout: const Duration(seconds: 10),
+      receiveTimeout: const Duration(seconds: 14),
+    ));
+    try {
+      final r = await dio.get<dynamic>(
+        '$root/search',
+        queryParameters: {'keywords': '周杰伦', 'limit': 1, 'type': 1},
+        options: Options(
+          responseType: ResponseType.json,
+          headers: {'User-Agent': 'Mozilla/5.0 (Linux; Android 14)'},
+        ),
+      );
+      final data = r.data;
+      final ok = data is Map && data['result'] != null;
+      return ok ? '连接成功，可以正常搜索歌曲' : '已连接，但返回格式不像是 NeteaseCloudMusicApi，请检查地址';
+    } on DioException catch (e) {
+      return '连接失败：${prettyError(e)}';
+    } catch (e) {
+      return '连接失败：$e';
+    }
+  }
+
   static String prettyError(Object error) {
     if (error is DioException) {
       final data = error.response?.data;
