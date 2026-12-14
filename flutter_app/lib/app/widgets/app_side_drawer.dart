@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../theme/app_theme.dart';
+import '../app_settings.dart';
 import '../../features/workshop/workshop_store.dart';
 
 class AppSideDrawer extends StatefulWidget {
@@ -106,6 +107,8 @@ class _AppSideDrawerState extends State<AppSideDrawer> {
       _navigate(context, '/wakeup');
     } else if (entry.id == 'settings') {
       _navigate(context, '/settings');
+    } else if (entry.id == 'beautify') {
+      _navigate(context, '/beautify');
     } else if (entry.id == 'worldbook') {
       _navigate(context, '/worldbook');
     } else if (entry.id == 'calendar') {
@@ -132,110 +135,129 @@ class _AppSideDrawerState extends State<AppSideDrawer> {
   }
 
   @override
-  Widget build(BuildContext context) => Drawer(
-    width: 304,
-    backgroundColor: const Color(0xFFFAFAFA),
-    surfaceTintColor: Colors.transparent,
-    child: SafeArea(
-      child: Column(children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(19, 17, 18, 16),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Container(
-                width: 43,
-                height: 43,
-                decoration: BoxDecoration(
-                  color: const Color(0xFF242424),
-                  borderRadius: BorderRadius.circular(15),
-                ),
-                child: const Center(child: Text('祁', style: TextStyle(fontSize: 17, color: Colors.white, fontWeight: FontWeight.w600))),
-              ),
-              const SizedBox(width: 11),
-              const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('小窝', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: AppColors.ink)),
-                SizedBox(height: 3),
-                Text('和宋祁一起生活的地方', style: TextStyle(fontSize: 10, color: AppColors.muted)),
-              ])),
-              IconButton(
-                tooltip: '关闭侧栏',
-                onPressed: () => _close(context),
-                icon: const Icon(Icons.close_rounded, size: 19, color: AppColors.muted),
-              ),
-            ]),
-            const SizedBox(height: 17),
-            InkWell(
-              borderRadius: BorderRadius.circular(15),
-              onTap: () => _open(context, const _DrawerEntry('首页', Icons.home_outlined, 'home')),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(15),
-                  border: Border.all(color: const Color(0xFFE7E7E7)),
-                ),
-                child: const Row(children: [
-                  Icon(Icons.home_outlined, size: 18, color: AppColors.secondary),
-                  SizedBox(width: 10),
-                  Text('回到首页', style: TextStyle(fontSize: 12, color: AppColors.secondary, fontWeight: FontWeight.w500)),
-                  Spacer(),
-                  Icon(Icons.arrow_forward_rounded, size: 15, color: AppColors.muted),
+  Widget build(BuildContext context) => ValueListenableBuilder<AppSettings>(
+    valueListenable: AppSettingsStore.value,
+    builder: (context, settings, _) => Drawer(
+      width: 304,
+      backgroundColor: Colors.transparent,
+      surfaceTintColor: Colors.transparent,
+      child: Container(
+        decoration: BoxDecoration(
+          color: const Color(0xFFFAFAFA).withValues(alpha: .94),
+          borderRadius: const BorderRadius.horizontal(right: Radius.circular(26)),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: .08),
+              blurRadius: 30,
+              offset: const Offset(6, 0),
+            ),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: const BorderRadius.horizontal(right: Radius.circular(26)),
+          child: SafeArea(
+            child: Column(children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(19, 17, 18, 16),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    Container(
+                      width: 43,
+                      height: 43,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF242424),
+                        borderRadius: BorderRadius.circular(15),
+                      ),
+                      child: const Center(child: Text('祁', style: TextStyle(fontSize: 17, color: Colors.white, fontWeight: FontWeight.w600))),
+                    ),
+                    const SizedBox(width: 11),
+                    const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('小窝', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: AppColors.ink)),
+                      SizedBox(height: 3),
+                      Text('和宋祁一起生活的地方', style: TextStyle(fontSize: 10, color: AppColors.muted)),
+                    ])),
+                    IconButton(
+                      tooltip: '关闭侧栏',
+                      onPressed: () => _close(context),
+                      icon: const Icon(Icons.close_rounded, size: 19, color: AppColors.muted),
+                    ),
+                  ]),
+                  const SizedBox(height: 17),
+                  InkWell(
+                    borderRadius: BorderRadius.circular(15),
+                    onTap: () => _open(context, const _DrawerEntry('首页', Icons.home_outlined, 'home')),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(15),
+                        border: Border.all(color: const Color(0xFFE7E7E7)),
+                      ),
+                      child: const Row(children: [
+                        Icon(Icons.home_outlined, size: 18, color: AppColors.secondary),
+                        SizedBox(width: 10),
+                        Text('回到首页', style: TextStyle(fontSize: 12, color: AppColors.secondary, fontWeight: FontWeight.w500)),
+                        Spacer(),
+                        Icon(Icons.arrow_forward_rounded, size: 15, color: AppColors.muted),
+                      ]),
+                    ),
+                  ),
                 ]),
               ),
-            ),
-          ]),
-        ),
-        const Divider(height: 1, color: Color(0xFFE7E7E7)),
-        Expanded(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(13, 17, 13, 20),
-            children: [
-              for (final group in _groups) ...[
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(9, 0, 9, 8),
-                  child: Text(group.title, style: const TextStyle(fontSize: 10, letterSpacing: .5, fontWeight: FontWeight.w600, color: AppColors.muted)),
-                ),
-                for (final entry in group.entries)
-                  _DrawerItemTile(
-                    entry: entry,
-                    selected: widget.active == entry.id,
-                    onTap: () => _open(context, entry),
-                  ),
-                const SizedBox(height: 17),
-              ],
-              ValueListenableBuilder<List<WorkshopProject>>(
-                valueListenable: WorkshopStore.publishedProjects,
-                builder: (context, apps, _) {
-                  if (apps.isEmpty) return const SizedBox.shrink();
-                  return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    const Padding(
-                      padding: EdgeInsets.fromLTRB(9, 0, 9, 8),
-                      child: Text('工坊应用', style: TextStyle(fontSize: 10, letterSpacing: .5, fontWeight: FontWeight.w600, color: AppColors.muted)),
-                    ),
-                    for (final project in apps)
-                      _DrawerItemTile(
-                        entry: _DrawerEntry(project.name, Icons.widgets_outlined, 'workshop_app_${project.id}'),
-                        selected: false,
-                        onTap: () => _open(context, _DrawerEntry(project.name, Icons.widgets_outlined, 'workshop_app_${project.id}')),
+              const Divider(height: 1, color: Color(0xFFE7E7E7)),
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(13, 17, 13, 20),
+                  children: [
+                    for (final group in _groups) ...[
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(9, 0, 9, 8),
+                        child: Text(group.title, style: const TextStyle(fontSize: 10, letterSpacing: .5, fontWeight: FontWeight.w600, color: AppColors.muted)),
                       ),
-                    const SizedBox(height: 17),
-                  ]);
-                },
+                      for (final entry in group.entries)
+                        _DrawerItemTile(
+                          entry: entry,
+                          selected: widget.active == entry.id,
+                          onTap: () => _open(context, entry),
+                        ),
+                      const SizedBox(height: 17),
+                    ],
+                    ValueListenableBuilder<List<WorkshopProject>>(
+                      valueListenable: WorkshopStore.publishedProjects,
+                      builder: (context, apps, _) {
+                        if (apps.isEmpty) return const SizedBox.shrink();
+                        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          const Padding(
+                            padding: EdgeInsets.fromLTRB(9, 0, 9, 8),
+                            child: Text('工坊应用', style: TextStyle(fontSize: 10, letterSpacing: .5, fontWeight: FontWeight.w600, color: AppColors.muted)),
+                          ),
+                          for (final project in apps)
+                            _DrawerItemTile(
+                              entry: _DrawerEntry(project.name, Icons.widgets_outlined, 'workshop_app_${project.id}'),
+                              selected: false,
+                              onTap: () => _open(context, _DrawerEntry(project.name, Icons.widgets_outlined, 'workshop_app_${project.id}')),
+                            ),
+                          const SizedBox(height: 17),
+                        ]);
+                      },
+                    ),
+                  ],
+                ),
               ),
-            ],
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 17),
+                child: Row(children: [
+                  const Icon(Icons.cloud_outlined, size: 14, color: AppColors.muted),
+                  const SizedBox(width: 7),
+                  const Text('小窝 · Flutter', style: TextStyle(fontSize: 10, color: AppColors.muted)),
+                  const Spacer(),
+                  Text('侧边导航', style: TextStyle(fontSize: 10, color: AppColors.muted.withValues(alpha: .8))),
+                ]),
+              ),
+            ]),
           ),
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 17),
-          child: Row(children: [
-            const Icon(Icons.cloud_outlined, size: 14, color: AppColors.muted),
-            const SizedBox(width: 7),
-            const Text('小窝 · Flutter', style: TextStyle(fontSize: 10, color: AppColors.muted)),
-            const Spacer(),
-            Text('侧边导航', style: TextStyle(fontSize: 10, color: AppColors.muted.withValues(alpha: .8))),
-          ]),
-        ),
-      ]),
+      ),
     ),
   );
 }
