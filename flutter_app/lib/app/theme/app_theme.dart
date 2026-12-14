@@ -72,15 +72,6 @@ abstract final class AppTheme {
     final cardShape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(AppRadii.card),
     );
-    final shadow = isLight
-        ? [
-            BoxShadow(
-              color: const Color(0xFF1C1C1E).withValues(alpha: 0.05),
-              blurRadius: 18,
-              offset: const Offset(0, 6),
-            ),
-          ]
-        : <BoxShadow>[];
 
     return ThemeData(
       useMaterial3: true,
