@@ -1,9 +1,10 @@
 import 'dart:convert';
 
-import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
-import 'package:encrypt/encrypt.dart' as encryption;
 
+/// 音乐后端：https://api-enhance-eight.vercel.app
+/// 一个已部署的网易云音乐 API（NeteaseCloudMusicApi 风格），
+/// 通过 cookie 参数传递登录态，不再依赖 EAPI 加密直连。
 class MusicSong {
   const MusicSong({required this.id, required this.name, required this.artist, required this.album, required this.cover, required this.durationMs, this.fee = 0});
   final int id;
@@ -47,38 +48,56 @@ class MusicPlaylist {
 }
 
 class MusicApiClient {
+  MusicApiClient({Dio? dio})
+      : _dio = dio ??
+            Dio(BaseOptions(
+              baseUrl: 'https://api-enhance-eight.vercel.app',
+              connectTimeout: const Duration(seconds: 15),
+              receiveTimeout: const Duration(seconds: 25),
+            ));
+  final Dio _dio;
+
   static final Map<String, Map<String, dynamic>> _songUrlCache = {};
   static final Map<String, Map<String, dynamic>> _lyricCache = {};
 
-  MusicApiClient({Dio? dio}) : _dio = dio ?? Dio(BaseOptions(
-    connectTimeout: const Duration(seconds: 15),
-    receiveTimeout: const Duration(seconds: 25),
-  ));
-  final Dio _dio;
-  Future<List<MusicSong>> search(String base, String keyword, {String cookie = ''}) async {
-    final r = await _eapiPost(
-      path: '/api/cloudsearch/pc',
-      endpoint: 'https://interface.music.163.com/eapi/cloudsearch/pc',
-      payload: {
-        's': keyword,
-        'type': 1,
-        'limit': 30,
-        'offset': 0,
-        'total': true,
-      },
-      cookie: cookie,
+  Map<String, dynamic> _json(Map<String, dynamic> raw) => raw;
+
+  Future<Map<String, dynamic>> _get(
+    String path,
+    Map<String, dynamic> query,
+  ) async {
+    final response = await _dio.get<dynamic>(
+      path,
+      queryParameters: query.isEmpty ? null : query,
+      options: Options(
+        responseType: ResponseType.json,
+        headers: {'User-Agent': 'Mozilla/5.0 (Linux; Android 14)'},
+      ),
     );
-    final result = r['result'] ?? r['data'] ?? r;
-    final rows = result is Map
-        ? (result['songs'] ?? (result['result'] is Map ? result['result']['songs'] : null))
-        : (r['songs'] is List ? r['songs'] : null);
+    final raw = response.data;
+    if (raw is Map<String, dynamic>) return raw;
+    if (raw is Map) return Map<String, dynamic>.from(raw);
+    throw Exception('音乐接口返回了无法识别的数据');
+  }
+
+  Future<List<MusicSong>> search(String base, String keyword, {String cookie = ''}) async {
+    final query = <String, dynamic>{
+      'keywords': keyword,
+      'limit': 30,
+      'offset': 0,
+      'type': 1,
+    };
+    if (cookie.trim().isNotEmpty) query['cookie'] = cookie.trim();
+    final r = await _get('/search', query);
+    final result = r['result'];
+    final rows = result is Map ? result['songs'] : null;
     if (rows is! List) {
-      final code = r['code'] ?? r['status'];
+      final code = r['code'];
       final message = r['message'] ?? r['msg'] ?? r['error'];
       if (message != null || (code != null && code.toString() != '200')) {
         throw Exception('网易云搜索失败：${message ?? '接口状态码 $code'}');
       }
-      throw Exception('网易云搜索响应格式异常：没有找到 songs 列表，返回字段为 ${r.keys.join(', ')}');
+      throw Exception('网易云搜索响应格式异常：没有找到 songs 列表');
     }
     return rows
         .whereType<Map>()
@@ -87,139 +106,28 @@ class MusicApiClient {
         .toList();
   }
 
-  static const _eapiKey = 'e82ckenh8dichen8';
-  static const _songUrlEndpoint =
-      'https://interface.music.163.com/eapi/song/enhance/player/url/v1';
-  static const _songUrlPath = '/api/song/enhance/player/url/v1';
-
-  String _encryptEapi(String path, Map<String, dynamic> payload) {
-    final json = jsonEncode(payload);
-    final digest = md5.convert(utf8.encode('nobody${path}use${json}md5forencrypt')).toString();
-    // EAPI signs the compact JSON first, then appends the MD5 digest.
-    // The order is: path + separator + JSON + separator + digest.
-    final plain = '$path-36cd479b6b5-$json-36cd479b6b5-$digest';
-    final encrypter = encryption.Encrypter(encryption.AES(
-      encryption.Key.fromUtf8(_eapiKey),
-      mode: encryption.AESMode.ecb,
-      padding: 'PKCS7',
-    ));
-    return encrypter.encrypt(plain).base16.toUpperCase();
-  }
-
-  Future<Map<String, dynamic>> _eapiPost({
-    required String path,
-    required String endpoint,
-    required Map<String, dynamic> payload,
-    String cookie = '',
-  }) async {
-    final requestPayload = Map<String, dynamic>.from(payload);
-    requestPayload.putIfAbsent('header', () => jsonEncode({
-      'os': 'android',
-      'appver': '8.10.05',
-      'requestId': DateTime.now().microsecondsSinceEpoch.toString(),
-      'clientSign': '',
-    }));
-    final params = _encryptEapi(path, requestPayload);
-    final headers = <String, dynamic>{
-      'User-Agent': 'NeteaseMusic/8.10.05 (Linux; Android 14)',
-      'Referer': 'https://music.163.com/',
-      'Cookie': 'os=android; appver=8.10.05${cookie.trim().isEmpty ? '' : '; ${cookie.trim()}'}',
-      'Content-Type': 'application/x-www-form-urlencoded',
-    };
-    final response = await _dio.post<dynamic>(
-      endpoint,
-      data: {'params': params},
-      options: Options(
-        headers: headers,
-        contentType: Headers.formUrlEncodedContentType,
-        responseType: ResponseType.json,
-        validateStatus: (status) => status != null && status < 500,
-      ),
-    );
-    dynamic raw = response.data;
-    if (raw is String) {
-      final body = raw.trim();
-      try {
-        raw = jsonDecode(body);
-      } catch (_) {
-        final preview = body.length > 180 ? body.substring(0, 180) : body;
-        throw Exception('网易云接口返回的不是 JSON（HTTP ${response.statusCode ?? '未知'}）：$preview');
-      }
-    }
-    if ((response.statusCode ?? 0) < 200 || (response.statusCode ?? 0) >= 300) {
-      final message = raw is Map ? raw['message'] ?? raw['msg'] : null;
-      throw Exception(message ?? '网易云接口 HTTP ${response.statusCode}');
-    }
-    if (raw is Map<String, dynamic>) {
-      final cookies = response.headers.map['set-cookie'];
-      if (cookies != null && cookies.isNotEmpty) {
-        raw['cookie'] = cookies.map((value) => value.split(';').first).where((value) => value.contains('=')).join('; ');
-      }
-      return raw;
-    }
-    if (raw is Map) {
-      final result = Map<String, dynamic>.from(raw);
-      final cookies = response.headers.map['set-cookie'];
-      if (cookies != null && cookies.isNotEmpty) {
-        result['cookie'] = cookies.map((value) => value.split(';').first).where((value) => value.contains('=')).join('; ');
-      }
-      return result;
-    }
-    throw Exception('网易云接口返回了无法识别的数据');
-  }
-
   Future<String> songUrl(String base, int id, {String cookie = '', String quality = 'exhigh'}) async {
-    // Direct NetEase request: no user-hosted server and no third-party proxy.
     final loggedIn = cookie.trim().isNotEmpty;
     final session = cookie.trim().hashCode;
-    final key = 'netease-direct|$id|$quality|$session';
+    final key = 'netease-vercel|$id|$quality|$session';
     final cached = _songUrlCache[key];
     if (cached != null && DateTime.now().difference(cached['time'] as DateTime) < const Duration(minutes: 2)) {
       return cached['url'] as String;
     }
 
-    // 未登录时高音质几乎拿不到，直接从标准音质往下试；登录后再从高往低试。
     final levels = loggedIn
-        ? <String>{quality, 'higher', 'standard'}.toList()
-        : <String>{'standard', quality}.toList();
+        ? <String>[quality, 'higher', 'standard']
+        : <String>['standard', 'exhigh'];
     Object? lastError;
     for (final level in levels) {
       try {
-        final params = _encryptEapi(_songUrlPath, {
-          // NetEase EAPI encodes ids as a JSON string inside its signed payload.
-          'ids': jsonEncode([id]),
+        final query = <String, dynamic>{
+          'id': id,
           'level': level,
-          // aac 是移动端默认编码，未登录也能拿到；flac 未登录基本返回空。
-          'encodeType': 'aac',
-          'immerseType': 'c51',
-          'header': jsonEncode({
-            'os': 'android',
-            'appver': '8.10.05',
-            'requestId': DateTime.now().microsecondsSinceEpoch.toString(),
-            'clientSign': '',
-          }),
-        });
-        final headers = <String, dynamic>{
-          'User-Agent': 'NeteaseMusic/8.10.05 (Linux; Android 14)',
-          'Referer': 'https://music.163.com/',
-          'Cookie': 'os=android; appver=8.10.05${cookie.trim().isEmpty ? '' : '; ${cookie.trim()}'}',
-          'Content-Type': 'application/x-www-form-urlencoded',
         };
-        final response = await _dio.post<dynamic>(
-          _songUrlEndpoint,
-          data: {'params': params},
-          options: Options(
-            headers: headers,
-            contentType: Headers.formUrlEncodedContentType,
-            responseType: ResponseType.json,
-            validateStatus: (status) => status != null && status < 500,
-          ),
-        );
-        final raw = response.data;
-        if ((response.statusCode ?? 0) < 200 || (response.statusCode ?? 0) >= 300) {
-          throw Exception('网易云直连接口 HTTP ${response.statusCode}');
-        }
-        final data = raw is Map ? raw['data'] : null;
+        if (cookie.trim().isNotEmpty) query['cookie'] = cookie.trim();
+        final r = await _get('/song/url/v1', query);
+        final data = r['data'];
         if (data is List && data.isNotEmpty && data.first is Map) {
           final row = data.first as Map;
           final url = (row['url'] ?? '').toString().trim();
@@ -229,11 +137,9 @@ class MusicApiClient {
             _songUrlCache[key] = {'url': normalized, 'time': DateTime.now()};
             return normalized;
           }
-          lastError = Exception((row['message'] ?? row['msg'] ?? '网易云没有返回可播放地址').toString());
-          final code = raw is Map ? raw['code'] : null;
-          if (code != null && code != 200) lastError = Exception('网易云返回状态码 $code');
+          lastError = Exception('网易云没有返回可播放地址');
         } else {
-          lastError = Exception('网易云直连接口没有返回歌曲地址');
+          lastError = Exception('网易云没有返回歌曲地址');
         }
       } catch (error) {
         lastError = error;
@@ -246,71 +152,41 @@ class MusicApiClient {
         }
       }
     }
-    throw Exception('网易云直连获取音源失败：${lastError == null ? '没有可用音源' : prettyError(lastError)}。可能是版权、会员权限或接口风控限制。');
+    throw Exception('获取音源失败：${lastError == null ? '没有可用音源' : prettyError(lastError)}。可能是版权或会员限制。');
   }
 
   Future<Map<String, dynamic>> lyric(String base, int id, {String cookie = ''}) async {
-    final key = 'netease-direct|$id|${cookie.trim().hashCode}';
+    final key = 'netease-vercel|$id|${cookie.trim().hashCode}';
     final cached = _lyricCache[key];
     if (cached != null && DateTime.now().difference(cached['time'] as DateTime) < const Duration(hours: 12)) {
       return Map<String, dynamic>.from(cached['value'] as Map);
     }
-    final value = await _eapiPost(
-      path: '/api/song/lyric/v1',
-      endpoint: 'https://interface3.music.163.com/eapi/song/lyric/v1',
-      payload: {
-        'id': id,
-        'cp': false,
-        'tv': '0',
-        'lv': '0',
-        'rv': '0',
-        'kv': '0',
-        'yv': '0',
-        'ytv': '0',
-        'yrv': '0',
-      },
-      cookie: cookie,
-    );
+    final query = <String, dynamic>{'id': id};
+    if (cookie.trim().isNotEmpty) query['cookie'] = cookie.trim();
+    final value = await _get('/lyric', query);
     _lyricCache[key] = {'value': value, 'time': DateTime.now()};
     return value;
   }
 
-  Future<Map<String, dynamic>> qrKey(String base) => _eapiPost(
-    path: '/api/login/qrcode/unikey',
-    endpoint: 'https://interface.music.163.com/eapi/login/qrcode/unikey',
-    payload: {'type': 3},
-  );
+  Future<Map<String, dynamic>> qrKey(String base) => _get('/login/qr/key', {});
 
   Future<Map<String, dynamic>> qrCheck(
     String base,
     String key, {
     String cookie = '',
-  }) => _eapiPost(
-    path: '/api/login/qrcode/client/login',
-    endpoint: 'https://interface.music.163.com/eapi/login/qrcode/client/login',
-    payload: {'key': key, 'type': 3},
-    cookie: cookie,
-  );
-  Future<Map<String, dynamic>> loginStatus(String base, String cookie) => _eapiPost(
-    path: '/api/v1/user/info',
-    endpoint: 'https://music.163.com/eapi/v1/user/info',
-    payload: const {},
-    cookie: cookie,
-  );
+  }) => _get('/login/qr/check', {'key': key});
+
+  Future<Map<String, dynamic>> loginStatus(String base, String cookie) =>
+      _get('/login/status', {'cookie': cookie.trim()});
 
   Future<List<MusicPlaylist>> playlists(String base, String cookie, int uid) async {
-    final r = await _eapiPost(
-      path: '/api/user/playlist',
-      endpoint: 'https://music.163.com/eapi/user/playlist',
-      payload: {
-        'uid': uid,
-        'limit': 60,
-        'offset': 0,
-        'includeVideo': true,
-      },
-      cookie: cookie,
-    );
-    final rows = r['playlist'] ?? (r['data'] is Map ? r['data']['playlist'] : null);
+    final r = await _get('/user/playlist', {
+      'uid': uid,
+      'cookie': cookie.trim(),
+      'limit': 60,
+      'offset': 0,
+    });
+    final rows = r['playlist'];
     if (rows is! List) return [];
     return rows
         .whereType<Map>()
@@ -319,18 +195,14 @@ class MusicApiClient {
   }
 
   Future<List<MusicSong>> playlistSongs(String base, String cookie, int id) async {
-    final r = await _eapiPost(
-      path: '/api/v6/playlist/detail',
-      endpoint: 'https://interface.music.163.com/eapi/v6/playlist/detail',
-      payload: {
-        'id': id,
-        'n': 100,
-        's': 8,
-      },
-      cookie: cookie,
-    );
-    final playlist = r['playlist'] ?? (r['data'] is Map ? r['data']['playlist'] : null);
-    final rows = playlist is Map ? playlist['tracks'] : (r['songs'] ?? r['tracks']);
+    final r = await _get('/playlist/detail', {
+      'id': id,
+      'cookie': cookie.trim(),
+      'n': 100,
+      's': 8,
+    });
+    final playlist = r['playlist'];
+    final rows = playlist is Map ? playlist['tracks'] : r['songs'] ?? r['tracks'];
     if (rows is! List) return [];
     return rows
         .whereType<Map>()
@@ -379,7 +251,7 @@ class MusicApiClient {
         return '音乐服务连接超时，请稍后重试';
       }
       if (error.type == DioExceptionType.connectionError) {
-        return '无法连接音乐服务，请检查网络或代理地址';
+        return '无法连接音乐服务，请检查网络';
       }
       return error.message ?? '音乐服务请求失败';
     }
