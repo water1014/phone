@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:dio/dio.dart';
 
 /// 音乐后端：https://api-enhance-eight.vercel.app
@@ -60,7 +58,6 @@ class MusicApiClient {
   static final Map<String, Map<String, dynamic>> _songUrlCache = {};
   static final Map<String, Map<String, dynamic>> _lyricCache = {};
 
-  Map<String, dynamic> _json(Map<String, dynamic> raw) => raw;
 
   Future<Map<String, dynamic>> _get(
     String path,
