@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../app/widgets/global_side_menu.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:dio/dio.dart';
 
 import '../../app/widgets/app_side_drawer.dart';
 
@@ -32,9 +33,10 @@ class _HomePageState extends State<HomePage> {
   String _quote = '';
   String _since = _sinceDefault;
   String _avatarPath = '';
-  final String _weather = '--';
-  final String _weatherDescription = '天气暂不可用';
+  String _weather = '--';
+  String _weatherDescription = '天气暂不可用';
   List<_HomeMessage> _messages = const [];
+  List<String> _recentPhotoPaths = const [];
   _HomeDiary? _latestDiary;
   int _memoryCount = 0;
   int _diaryCount = 0;
@@ -44,42 +46,166 @@ class _HomePageState extends State<HomePage> {
   void initState() {
     super.initState();
     _loadHomeData();
+    _loadWeather();
+  }
+
+  Future<void> _loadWeather() async {
+    try {
+      final response = await Dio().get(
+        'https://wttr.in/?format=j1&lang=zh',
+        options: Options(
+          responseType: ResponseType.json,
+          receiveTimeout: const Duration(seconds: 6),
+          sendTimeout: const Duration(seconds: 6),
+        ),
+      );
+      final data = response.data;
+      if (data is! Map) return;
+      final currentList = data['current_condition'] as List?;
+      if (currentList == null || currentList.isEmpty) return;
+      final current = currentList.first;
+      if (current is! Map) return;
+      final temp = (current['temp_C'] ?? '').toString();
+      var desc = '天气暂不可用';
+      final descList = current['weatherDesc'];
+      if (descList is List && descList.isNotEmpty && descList.first is Map) {
+        final value = (descList.first as Map)['value'];
+        if (value != null && value.toString().trim().isNotEmpty) {
+          desc = value.toString();
+        }
+      }
+      if (!mounted) return;
+      setState(() {
+        _weather = '$temp°';
+        _weatherDescription = desc;
+      });
+    } catch (_) {
+      // 网络不可用时保持占位，不让首页报错。
+    }
+  }
+
+  String _dayString(dynamic value) {
+    DateTime? dt;
+    if (value is num) {
+      dt = DateTime.fromMillisecondsSinceEpoch(value.toInt());
+    } else {
+      dt = DateTime.tryParse(value?.toString() ?? '');
+    }
+    if (dt == null) return '';
+    return '${dt.year}-${dt.month.toString().padLeft(2, '0')}-${dt.day.toString().padLeft(2, '0')}';
   }
 
   Future<void> _loadHomeData() async {
     final prefs = await SharedPreferences.getInstance();
     final savedMessages = prefs.getString('xw_home_messages');
     final savedDiary = prefs.getString('xw_home_latest_diary');
+
+    var bio = prefs.getString('xw_bio') ?? '';
+    var quote = prefs.getString('xw_quote') ?? '';
+    var since = prefs.getString('xw_loveDate') ?? _sinceDefault;
+    var avatarPath = prefs.getString('xw_ava_his') ?? '';
+
+    var memoryCount = prefs.getInt('xw_home_memory_count') ?? 0;
+    var diaryCount = prefs.getInt('xw_home_diary_count') ?? 0;
+    var photoCount = prefs.getInt('xw_home_photo_count') ?? 0;
+
+    // 相册：读取真实照片路径，照片条与计数都以这里为准。
+    var recentPhotos = <String>[];
+    final albumRaw = prefs.getString('xiaowo.album.photos.v1');
+    if (albumRaw != null) {
+      try {
+        final decoded = jsonDecode(albumRaw);
+        if (decoded is List) {
+          recentPhotos = decoded
+              .whereType<Map>()
+              .map((m) => (m['path'] ?? '').toString())
+              .where((p) => p.isNotEmpty && File(p).existsSync())
+              .toList();
+          photoCount = recentPhotos.length;
+        }
+      } catch (_) {}
+    }
+
+    // 日记：真实条数 + 最近一篇。
+    _HomeDiary? latestDiary;
+    final diaryRaw = prefs.getString('flutter_diary_entries');
+    if (diaryRaw != null) {
+      try {
+        final decoded = jsonDecode(diaryRaw);
+        if (decoded is List) {
+          final entries = decoded.whereType<Map>().toList();
+          diaryCount = entries.length;
+          if (entries.isNotEmpty) {
+            Map latest = entries.first;
+            var latestTime = DateTime.fromMillisecondsSinceEpoch(0);
+            for (final entry in entries) {
+              final t = DateTime.tryParse(
+                  (entry['time'] ?? entry['date'] ?? '').toString());
+              if (t != null && t.isAfter(latestTime)) {
+                latestTime = t;
+                latest = entry;
+              }
+            }
+            latestDiary = _HomeDiary(
+              date: _dayString(latest['date'] ?? latest['time']),
+              text: (latest['body'] ??
+                      latest['content'] ??
+                      latest['title'] ??
+                      '')
+                  .toString(),
+            );
+          }
+        }
+      } catch (_) {}
+    }
+
+    // 记忆：真实条数。
+    final memoryRaw = prefs.getString('chat.longTermMemories.v1');
+    if (memoryRaw != null) {
+      try {
+        final decoded = jsonDecode(memoryRaw);
+        if (decoded is List) memoryCount = decoded.length;
+      } catch (_) {}
+    }
+
+    // 消息：保留旧版来源，为空时显示空态。
+    var messages = <_HomeMessage>[];
+    if (savedMessages != null) {
+      try {
+        messages = (jsonDecode(savedMessages) as List)
+            .whereType<Map>()
+            .map((m) => _HomeMessage(
+                  text: (m['text'] ?? m['content'] ?? '').toString(),
+                  time: (m['time'] ?? m['date'] ?? '').toString(),
+                ))
+            .take(3)
+            .toList();
+      } catch (_) {}
+    }
+
+    // 旧版日记兜底：新日记库为空时才用。
+    if (latestDiary == null && savedDiary != null) {
+      try {
+        final map = jsonDecode(savedDiary) as Map;
+        latestDiary = _HomeDiary(
+          date: _dayString(map['date'] ?? map['time']),
+          text: (map['text'] ?? map['content'] ?? map['body'] ?? '').toString(),
+        );
+      } catch (_) {}
+    }
+
     if (!mounted) return;
     setState(() {
-      _bio = prefs.getString('xw_bio') ?? '';
-      _quote = prefs.getString('xw_quote') ?? '';
-      _since = prefs.getString('xw_loveDate') ?? _sinceDefault;
-      _avatarPath = prefs.getString('xw_ava_his') ?? '';
-      _memoryCount = prefs.getInt('xw_home_memory_count') ?? 0;
-      _diaryCount = prefs.getInt('xw_home_diary_count') ?? 0;
-      _photoCount = prefs.getInt('xw_home_photo_count') ?? 0;
-      if (savedMessages != null) {
-        try {
-          _messages = (jsonDecode(savedMessages) as List)
-              .whereType<Map>()
-              .map((m) => _HomeMessage(
-                    text: (m['text'] ?? m['content'] ?? '').toString(),
-                    time: (m['time'] ?? m['date'] ?? '').toString(),
-                  ))
-              .take(3)
-              .toList();
-        } catch (_) {}
-      }
-      if (savedDiary != null) {
-        try {
-          final map = jsonDecode(savedDiary) as Map;
-          _latestDiary = _HomeDiary(
-            date: (map['date'] ?? map['time'] ?? '').toString(),
-            text: (map['text'] ?? map['content'] ?? map['body'] ?? '').toString(),
-          );
-        } catch (_) {}
-      }
+      _bio = bio;
+      _quote = quote;
+      _since = since;
+      _avatarPath = avatarPath;
+      _memoryCount = memoryCount;
+      _diaryCount = diaryCount;
+      _photoCount = photoCount;
+      _recentPhotoPaths = recentPhotos.take(3).toList();
+      _messages = messages;
+      _latestDiary = latestDiary;
     });
   }
 
@@ -141,6 +267,9 @@ class _HomePageState extends State<HomePage> {
         break;
       case 'diary':
         context.push('/diary');
+        break;
+      case 'album':
+        context.push('/album');
         break;
       case 'settings':
         context.push('/settings');
@@ -465,24 +594,54 @@ class _HomePageState extends State<HomePage> {
               ),
             ],
             const SizedBox(height: 14),
-            Row(
-              children: List.generate(
-                3,
-                (index) => Expanded(
-                  child: Container(
-                    height: 62,
-                    margin: EdgeInsets.only(right: index == 2 ? 0 : 8),
-                    decoration: BoxDecoration(
-                      color: _soft,
-                      border: Border.all(color: _line),
-                      borderRadius: BorderRadius.circular(8),
+            if (_recentPhotoPaths.isEmpty)
+              Row(
+                children: List.generate(
+                  3,
+                  (index) => Expanded(
+                    child: Container(
+                      height: 62,
+                      margin: EdgeInsets.only(right: index == 2 ? 0 : 8),
+                      decoration: BoxDecoration(
+                        color: _soft,
+                        border: Border.all(color: _line),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: const Icon(Icons.photo_outlined,
+                          size: 19, color: Color(0xFFC0C0C0)),
                     ),
-                    child: const Icon(Icons.photo_outlined,
-                        size: 19, color: Color(0xFFC0C0C0)),
+                  ),
+                ),
+              )
+            else
+              Row(
+                children: List.generate(
+                  _recentPhotoPaths.length,
+                  (index) => Expanded(
+                    child: GestureDetector(
+                      onTap: () => _open('album'),
+                      child: Container(
+                        height: 62,
+                        margin: EdgeInsets.only(
+                            right: index == _recentPhotoPaths.length - 1 ? 0 : 8),
+                        decoration: BoxDecoration(
+                          color: _soft,
+                          border: Border.all(color: _line),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: Image.file(
+                          File(_recentPhotoPaths[index]),
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) =>
+                              const Icon(Icons.photo_outlined,
+                                  size: 19, color: Color(0xFFC0C0C0)),
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ),
-            ),
           ],
         ),
       );
@@ -878,7 +1037,7 @@ class _HomeClockState extends State<_HomeClock> {
           ),
         ),
         Text(
-          '${_now.year}年${_now.month}月${_now.day}日\\n$weekday',
+          '${_now.year}年${_now.month}月${_now.day}日\n$weekday',
           textAlign: TextAlign.right,
           style: const TextStyle(
             fontSize: 10.5,
