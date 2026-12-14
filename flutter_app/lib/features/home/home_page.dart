@@ -21,11 +21,12 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
-  static const _ink = Color(0xFF000000);
-  static const _body = Color(0xFF333333);
-  static const _muted = Color(0xFF999999);
-  static const _line = Color(0xFFE0E0E0);
-  static const _soft = Color(0xFFF5F5F5);
+  static const _ink = Color(0xFF1C1C1E);
+  static const _body = Color(0xFF3A3A3C);
+  static const _muted = Color(0xFF9C9C9A);
+  static const _line = Color(0xFFEDEDEB);
+  static const _soft = Color(0xFFF1F1EF);
+  static const _paper = Color(0xFFF6F6F4);
   static const _sinceDefault = '2026-10-28';
 
   DateTime get _now => DateTime.now();
@@ -295,7 +296,7 @@ class _HomePageState extends State<HomePage> {
     return PopScope<Object?>(
       canPop: false,
       child: Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: _paper,
       drawer: const AppSideDrawer(active: 'home'),
       drawerEnableOpenDragGesture: false,
       drawerEdgeDragWidth: 0,
@@ -350,15 +351,21 @@ class _HomePageState extends State<HomePage> {
         children: [
           Builder(
             builder: (context) => InkWell(
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(12),
               onTap: GlobalSideMenuController.open,
               child: Container(
-                width: 35,
-                height: 35,
+                width: 36,
+                height: 36,
                 decoration: BoxDecoration(
                   color: Colors.white,
-                  border: Border.all(color: _line),
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(12),
+                  boxShadow: [
+                    BoxShadow(
+                      color: _ink.withValues(alpha: 0.06),
+                      blurRadius: 10,
+                      offset: const Offset(0, 3),
+                    ),
+                  ],
                 ),
                 child: const Icon(Icons.menu_rounded, size: 18, color: _ink),
               ),
@@ -380,7 +387,6 @@ class _HomePageState extends State<HomePage> {
               decoration: BoxDecoration(
                 color: _soft,
                 shape: BoxShape.circle,
-                border: Border.all(color: _line),
                 image: _avatarPath.isNotEmpty && File(_avatarPath).existsSync()
                     ? DecorationImage(
                         image: FileImage(File(_avatarPath)),
@@ -604,8 +610,7 @@ class _HomePageState extends State<HomePage> {
                       margin: EdgeInsets.only(right: index == 2 ? 0 : 8),
                       decoration: BoxDecoration(
                         color: _soft,
-                        border: Border.all(color: _line),
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: BorderRadius.circular(10),
                       ),
                       child: const Icon(Icons.photo_outlined,
                           size: 19, color: Color(0xFFC0C0C0)),
@@ -626,8 +631,7 @@ class _HomePageState extends State<HomePage> {
                             right: index == _recentPhotoPaths.length - 1 ? 0 : 8),
                         decoration: BoxDecoration(
                           color: _soft,
-                          border: Border.all(color: _line),
-                          borderRadius: BorderRadius.circular(8),
+                          borderRadius: BorderRadius.circular(10),
                         ),
                         clipBehavior: Clip.antiAlias,
                         child: Image.file(
@@ -673,8 +677,8 @@ class _HomePageState extends State<HomePage> {
         height: 64 + MediaQuery.paddingOf(context).bottom,
         padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: .98),
-          border: const Border(top: BorderSide(color: _line)),
+          color: _paper.withValues(alpha: .98),
+          border: const Border(top: BorderSide(color: Color(0xFFEDEDEB))),
         ),
         child: Row(
           children: [
@@ -741,7 +745,7 @@ class _HomeEditDialogState extends State<_HomeEditDialog> {
       surfaceTintColor: Colors.transparent,
       title: Text(
         widget.title,
-        style: const TextStyle(fontSize: 16, color: Colors.black),
+        style: const TextStyle(fontSize: 16, color: Color(0xFF1C1C1E)),
       ),
       content: TextField(
         controller: _controller,
@@ -753,10 +757,10 @@ class _HomeEditDialogState extends State<_HomeEditDialog> {
           hintStyle:
               const TextStyle(color: Color(0xFFBBBBBB), fontSize: 13),
           enabledBorder: const UnderlineInputBorder(
-            borderSide: BorderSide(color: Color(0xFFE0E0E0)),
+            borderSide: BorderSide(color: Color(0xFFEDEDEB)),
           ),
           focusedBorder: const UnderlineInputBorder(
-            borderSide: BorderSide(color: Colors.black),
+            borderSide: BorderSide(color: Color(0xFF1C1C1E)),
           ),
         ),
       ),
@@ -765,7 +769,7 @@ class _HomeEditDialogState extends State<_HomeEditDialog> {
           onPressed: () => Navigator.of(context).pop(),
           child: const Text(
             '取消',
-            style: TextStyle(color: Color(0xFF999999)),
+            style: TextStyle(color: Color(0xFF9C9C9A)),
           ),
         ),
         TextButton(
@@ -773,7 +777,7 @@ class _HomeEditDialogState extends State<_HomeEditDialog> {
               Navigator.of(context).pop(_controller.text.trim()),
           child: const Text(
             '保存',
-            style: TextStyle(color: Colors.black),
+            style: TextStyle(color: Color(0xFF1C1C1E)),
           ),
         ),
       ],
@@ -796,23 +800,32 @@ class _HomeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(12),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Container(
-          height: height,
-          width: double.infinity,
-          padding: padding,
-          decoration: BoxDecoration(
-            border: Border.all(color: const Color(0xFFE0E0E0)),
-            borderRadius: BorderRadius.circular(12),
+    return Container(
+      height: height,
+      width: double.infinity,
+      padding: padding,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF1C1C1E).withValues(alpha: 0.05),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
           ),
-          child: child,
-        ),
+        ],
       ),
+      child: onTap == null
+          ? child
+          : Material(
+              color: Colors.transparent,
+              borderRadius: BorderRadius.circular(18),
+              child: InkWell(
+                onTap: onTap,
+                borderRadius: BorderRadius.circular(18),
+                child: child,
+              ),
+            ),
     );
   }
 }
@@ -828,7 +841,7 @@ class _Kicker extends StatelessWidget {
           fontSize: 9.5,
           fontWeight: FontWeight.w500,
           letterSpacing: 1.8,
-          color: Color(0xFF999999),
+          color: Color(0xFF9C9C9A),
         ),
       );
 }
@@ -848,7 +861,7 @@ class _StatItem extends StatelessWidget {
                 fontFamily: 'Georgia',
                 fontSize: 22,
                 height: 1.1,
-                color: Colors.black,
+                color: Color(0xFF1C1C1E),
                 fontWeight: FontWeight.w400,
                 fontFeatures: [FontFeature.tabularFigures()],
               ),
@@ -859,7 +872,7 @@ class _StatItem extends StatelessWidget {
               style: const TextStyle(
                 fontSize: 9.5,
                 letterSpacing: 1.4,
-                color: Color(0xFF999999),
+                color: Color(0xFF9C9C9A),
               ),
             ),
           ],
@@ -877,17 +890,16 @@ class _AddTextButton extends StatelessWidget {
         padding: const EdgeInsets.only(top: 9),
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(10),
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: BoxDecoration(
-              border: Border.all(
-                  color: const Color(0xFFC0C0C0), style: BorderStyle.solid),
-              borderRadius: BorderRadius.circular(8),
+              color: const Color(0xFFF1F1EF),
+              borderRadius: BorderRadius.circular(10),
             ),
             child: Text(
               '+  $label',
-              style: const TextStyle(fontSize: 11, color: Color(0xFF999999)),
+              style: const TextStyle(fontSize: 11, color: Color(0xFF9C9C9A)),
             ),
           ),
         ),
@@ -907,10 +919,8 @@ class _MessagePreview extends StatelessWidget {
               width: 19,
               height: 19,
               decoration: const BoxDecoration(
-                color: Color(0xFFF5F5F5),
+                color: Color(0xFFF1F1EF),
                 shape: BoxShape.circle,
-                border: Border.fromBorderSide(
-                    BorderSide(color: Color(0xFFE0E0E0))),
               ),
             ),
             const SizedBox(width: 7),
@@ -920,7 +930,7 @@ class _MessagePreview extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
-                    fontSize: 11.5, height: 1.5, color: Color(0xFF333333)),
+                    fontSize: 11.5, height: 1.5, color: Color(0xFF3A3A3C)),
               ),
             ),
             if (message.time.isNotEmpty) ...[
@@ -958,13 +968,13 @@ class _DockItem extends StatelessWidget {
             children: [
               Icon(icon,
                   size: 21,
-                  color: selected ? Colors.black : const Color(0xFF999999)),
+                  color: selected ? const Color(0xFF1C1C1E) : const Color(0xFF9C9C9A)),
               const SizedBox(height: 3),
               Text(
                 label,
                 style: TextStyle(
                   fontSize: 9.5,
-                  color: selected ? Colors.black : const Color(0xFF999999),
+                  color: selected ? const Color(0xFF1C1C1E) : const Color(0xFF9C9C9A),
                   fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
                 ),
               ),
@@ -1031,7 +1041,7 @@ class _HomeClockState extends State<_HomeClock> {
               height: 1,
               fontWeight: FontWeight.w300,
               letterSpacing: -1.2,
-              color: Color(0xFF000000),
+              color: Color(0xFF1C1C1E),
               fontFeatures: [FontFeature.tabularFigures()],
             ),
           ),
@@ -1043,7 +1053,7 @@ class _HomeClockState extends State<_HomeClock> {
             fontSize: 10.5,
             height: 1.65,
             letterSpacing: .7,
-            color: Color(0xFF999999),
+            color: Color(0xFF9C9C9A),
           ),
         ),
       ],
