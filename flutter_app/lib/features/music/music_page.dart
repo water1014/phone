@@ -12,6 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'music_api_client.dart';
 import '../../app/audio_background_bootstrap.dart';
+import '../../app/app_settings.dart';
 
 const _ink = Color(0xFF202020);
 const _muted = Color(0xFF888888);
@@ -1251,29 +1252,92 @@ class _MusicPageState extends State<MusicPage> {
   }
 
   Future<void> _showSettings() async {
+    final controller = TextEditingController(
+      text: AppSettingsStore.value.value.musicApiBase,
+    );
+    var testing = false;
+    var statusText = '';
     await showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
       backgroundColor: _paper,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
-      builder: (context) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('音乐连接设置', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: _ink)),
-            const SizedBox(height: 10),
-            const Text('音乐搜索、登录、歌单、歌词和播放地址均由手机直接连接网易云音乐，不需要填写服务器或代理地址。实际可播放内容仍受歌曲版权、会员权限和网络环境影响。', style: TextStyle(fontSize: 12, height: 1.7, color: _muted)),
-            const SizedBox(height: 16),
-            SizedBox(width: double.infinity, child: FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: _ink, foregroundColor: Colors.white),
-              onPressed: () => Navigator.pop(context),
-              child: const Text('知道了'),
-            )),
-          ]),
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, setSheetState) => SafeArea(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(20, 20, 20, 24 + MediaQuery.of(sheetContext).viewInsets.bottom),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              const Text('设置', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: _ink)),
+              const SizedBox(height: 16),
+              const Text('网易云 API 地址', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _ink)),
+              const SizedBox(height: 6),
+              const Text('默认使用公共服务，也可以改成自己的 NeteaseCloudMusicApi 地址', style: TextStyle(fontSize: 12, height: 1.6, color: _muted)),
+              const SizedBox(height: 10),
+              TextField(
+                controller: controller,
+                keyboardType: TextInputType.url,
+                autocorrect: false,
+                decoration: InputDecoration(
+                  hintText: kDefaultMusicApiBase,
+                  isDense: true,
+                  filled: true,
+                  fillColor: Colors.white,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: _line)),
+                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: _line)),
+                ),
+              ),
+              if (statusText.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Text(statusText, style: const TextStyle(fontSize: 12, height: 1.5, color: _muted)),
+              ],
+              const SizedBox(height: 16),
+              Row(children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: testing
+                        ? null
+                        : () async {
+                            setSheetState(() {
+                              testing = true;
+                              statusText = '正在测试连接…';
+                            });
+                            final result = await MusicApiClient.testConnection(controller.text);
+                            if (!sheetContext.mounted) return;
+                            setSheetState(() {
+                              testing = false;
+                              statusText = result;
+                            });
+                          },
+                    style: OutlinedButton.styleFrom(minimumSize: const Size(0, 46)),
+                    child: Text(testing ? '测试中…' : '测试连接'),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(backgroundColor: _ink, foregroundColor: Colors.white, minimumSize: const Size(0, 46)),
+                    onPressed: () async {
+                      final base = controller.text.trim();
+                      await AppSettingsStore.update(
+                        AppSettingsStore.value.value.copyWith(
+                          musicApiBase: base.isEmpty ? kDefaultMusicApiBase : base,
+                        ),
+                      );
+                      if (sheetContext.mounted) Navigator.pop(sheetContext);
+                      _toast('API 地址已保存');
+                    },
+                    child: const Text('保存'),
+                  ),
+                ),
+              ]),
+            ]),
+          ),
         ),
       ),
     );
+    controller.dispose();
   }
-
   Future<void> _logout() async {
     await _secure.delete(key: _cookieKey);
     if (!mounted) return;
