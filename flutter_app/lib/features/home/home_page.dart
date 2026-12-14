@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import '../../app/widgets/global_side_menu.dart';
@@ -8,6 +9,7 @@ import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:dio/dio.dart';
 
+import '../../app/app_settings.dart';
 import '../../app/widgets/app_side_drawer.dart';
 
 /// Native Flutter port of the redesigned phone home from
@@ -36,6 +38,9 @@ class _HomePageState extends State<HomePage> {
   String _avatarPath = '';
   String _weather = '--';
   String _weatherDescription = '天气暂不可用';
+  String _weatherHumidity = '';
+  String _weatherWind = '';
+  bool _weatherLoading = false;
   List<_HomeMessage> _messages = const [];
   List<String> _recentPhotoPaths = const [];
   _HomeDiary? _latestDiary;
@@ -51,6 +56,8 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _loadWeather() async {
+    if (_weatherLoading) return;
+    setState(() => _weatherLoading = true);
     try {
       final response = await Dio().get(
         'https://wttr.in/?format=j1&lang=zh',
@@ -75,15 +82,25 @@ class _HomePageState extends State<HomePage> {
           desc = value.toString();
         }
       }
+      final humidity = (current['humidity'] ?? '').toString();
+      final wind = (current['windspeedKmph'] ?? '').toString();
+      final feels = (current['FeelsLikeC'] ?? '').toString();
       if (!mounted) return;
       setState(() {
         _weather = '$temp°';
         _weatherDescription = desc;
+        _weatherHumidity = humidity.isEmpty ? '' : '湿度 $humidity%';
+        _weatherWind = wind.isEmpty ? '' : '风 $wind km/h';
+        _weatherFeels = feels.isEmpty ? '' : '体感 $feels°';
+        _weatherLoading = false;
       });
     } catch (_) {
-      // 网络不可用时保持占位，不让首页报错。
+      if (!mounted) return;
+      setState(() => _weatherLoading = false);
     }
   }
+
+  String _weatherFeels = '';
 
   String _dayString(dynamic value) {
     DateTime? dt;
@@ -290,44 +307,131 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  void _openWeather() {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) => Container(
+        decoration: const BoxDecoration(
+          color: Color(0xFFFAFAFA),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+        ),
+        padding: const EdgeInsets.fromLTRB(22, 14, 22, 30),
+        child: SafeArea(
+          top: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 38,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFD8D8D8),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 18),
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _weather,
+                          style: const TextStyle(
+                            fontFamily: 'Georgia',
+                            fontSize: 52,
+                            height: 1,
+                            fontWeight: FontWeight.w300,
+                            color: _ink,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          _weatherDescription,
+                          style: const TextStyle(fontSize: 15, color: _body),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () {
+                      Navigator.of(sheetContext).pop();
+                      _loadWeather();
+                    },
+                    icon: const Icon(Icons.refresh_rounded, color: _muted),
+                    tooltip: '刷新天气',
+                  ),
+                ],
+              ),
+              const SizedBox(height: 18),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  if (_weatherFeels.isNotEmpty) _weatherChip(_weatherFeels),
+                  if (_weatherHumidity.isNotEmpty) _weatherChip(_weatherHumidity),
+                  if (_weatherWind.isNotEmpty) _weatherChip(_weatherWind),
+                  if (_weatherFeels.isEmpty && _weatherHumidity.isEmpty && _weatherWind.isEmpty)
+                    const _WeatherChip(text: '暂无更多天气信息'),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _weatherChip(String text) => _WeatherChip(text: text);
+
   @override
   Widget build(BuildContext context) {
     final days = _togetherDays;
-    return PopScope<Object?>(
-      canPop: false,
-      child: Scaffold(
-      backgroundColor: _paper,
-      drawer: const AppSideDrawer(active: 'home'),
-      drawerEnableOpenDragGesture: false,
-      drawerEdgeDragWidth: 0,
-      body: SafeArea(
-        bottom: false,
-        child: Stack(
+    return ValueListenableBuilder<AppSettings>(
+      valueListenable: AppSettingsStore.value,
+      builder: (context, settings, _) => PopScope<Object?>(
+        canPop: false,
+        child: Scaffold(
+        backgroundColor: _paper,
+        drawer: const AppSideDrawer(active: 'home'),
+        drawerEnableOpenDragGesture: false,
+        drawerEdgeDragWidth: 0,
+        body: Stack(
           children: [
+            if (settings.uiMaterial == UiMaterial.glass)
+              const Positioned.fill(child: _HomeGlassBackdrop()),
             Positioned.fill(
-              child: SingleChildScrollView(
-                physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(18, 16, 18, 108),
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 620),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        _buildTopBar(),
-                        const SizedBox(height: 18),
-                        _buildProfileCard(days),
-                        const SizedBox(height: 4),
-                        _buildStats(days),
-                        const SizedBox(height: 18),
-                        _buildWeatherAndMessages(),
-                        const SizedBox(height: 12),
-                        _buildQuoteAndPhotos(),
-                        if (_latestDiary != null) ...[
+              child: SafeArea(
+                bottom: false,
+                child: SingleChildScrollView(
+                  physics: const BouncingScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(18, 16, 18, 108),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 620),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _buildTopBar(),
+                          const SizedBox(height: 18),
+                          _buildProfileCard(days),
+                          const SizedBox(height: 4),
+                          _buildStats(days),
+                          const SizedBox(height: 18),
+                          _buildWeatherAndMessages(),
                           const SizedBox(height: 12),
-                          _buildRecentDiary(),
+                          _buildQuoteAndPhotos(),
+                          if (_latestDiary != null) ...[
+                            const SizedBox(height: 12),
+                            _buildRecentDiary(),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
                   ),
                 ),
@@ -341,7 +445,7 @@ class _HomePageState extends State<HomePage> {
             ),
           ],
         ),
-      ),
+        ),
       ),
     );
   }
@@ -513,20 +617,28 @@ class _HomePageState extends State<HomePage> {
           Expanded(
             child: _HomeCard(
               height: 132,
+              onTap: _openWeather,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const _Kicker('WEATHER'),
                   const SizedBox(height: 10),
-                  Text(
-                    _weather,
-                    style: const TextStyle(
-                      fontFamily: 'Georgia',
-                      fontSize: 29,
-                      height: 1,
-                      fontWeight: FontWeight.w300,
-                      color: _ink,
-                    ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          _weather,
+                          style: const TextStyle(
+                            fontFamily: 'Georgia',
+                            fontSize: 29,
+                            height: 1,
+                            fontWeight: FontWeight.w300,
+                            color: _ink,
+                          ),
+                        ),
+                      ),
+                      const Icon(Icons.chevron_right_rounded, size: 18, color: Color(0xFFC7C7C5)),
+                    ],
                   ),
                   const Spacer(),
                   Text(
@@ -704,6 +816,48 @@ class _HomePageState extends State<HomePage> {
       );
 }
 
+class _HomeGlassBackdrop extends StatelessWidget {
+  const _HomeGlassBackdrop();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Color(0xFFE3EBF0),
+            Color(0xFFF3E6E1),
+            Color(0xFFEDE7E9),
+            Color(0xFFE2E8EC),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _WeatherChip extends StatelessWidget {
+  const _WeatherChip({required this.text});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+      decoration: BoxDecoration(
+        color: const Color(0xFFEFEFED),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(
+        text,
+        style: const TextStyle(fontSize: 12, color: Color(0xFF3A3A3C)),
+      ),
+    );
+  }
+}
+
 class _HomeEditDialog extends StatefulWidget {
   const _HomeEditDialog({
     required this.initialValue,
@@ -800,30 +954,49 @@ class _HomeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      height: height,
+    final material = AppSettingsStore.value.value.uiMaterial;
+    final content = Padding(padding: padding, child: child);
+    final card = material == UiMaterial.glass
+        ? ClipRRect(
+            borderRadius: BorderRadius.circular(18),
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.42),
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: Colors.white.withValues(alpha: 0.6)),
+                ),
+                child: content,
+              ),
+            ),
+          )
+        : Container(
+            decoration: BoxDecoration(
+              color: material == UiMaterial.matte ? const Color(0xFFF0EFEC) : Colors.white,
+              borderRadius: BorderRadius.circular(18),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFF1C1C1E).withValues(alpha: material == UiMaterial.matte ? 0.04 : 0.05),
+                  blurRadius: 18,
+                  offset: const Offset(0, 6),
+                ),
+              ],
+            ),
+            child: content,
+          );
+    return SizedBox(
       width: double.infinity,
-      padding: padding,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF1C1C1E).withValues(alpha: 0.05),
-            blurRadius: 18,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
+      height: height,
       child: onTap == null
-          ? child
+          ? card
           : Material(
               color: Colors.transparent,
               borderRadius: BorderRadius.circular(18),
               child: InkWell(
                 onTap: onTap,
                 borderRadius: BorderRadius.circular(18),
-                child: child,
+                child: card,
               ),
             ),
     );
